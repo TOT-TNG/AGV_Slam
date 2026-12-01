@@ -194,6 +194,19 @@ def remove_session(session_id: str) -> None:
 # Main simulation loop
 # ═══════════════════════════════════════════════════════════════
 
+def reset_session_state(_st, agv_id: str = "") -> None:
+    """Đưa xe về trạng thái khởi đầu của một phiên chạy thử: coi như MŨI XE đang hướng theo chiều tiến của lộ trình người dùng chọn.
+    Xoá cả prev_tag (node xe vừa đi qua): nếu để nguyên, khi node đầu lộ trình trùng với node xe vừa ở trước đó thì chặng đầu bị
+    hiểu là 'quay lại node cũ' → ép XE LÙI dù người dùng chọn lộ trình theo chiều tiến (log 01/12: AGV02 ở 23, prev_tag=24, route 23→24
+    bị gửi DIR_BWD)."""
+    if not _st:
+        return
+    _st.last_transit_direction = ''
+    _st.task_lifecycle = None
+    _st.prev_tag = None
+    print(f"[SIM] {agv_id}: state reset (dir=fwd, lifecycle=None, prev_tag=None)")
+
+
 async def run_session(sess: SimSession) -> None:
     """
     Dispatch FULL PASS (toàn bộ chiều đi) thay vì từng node một.
@@ -212,11 +225,7 @@ async def run_session(sess: SimSession) -> None:
 
     # Reset trạng thái
     try:
-        _st = line_agv_handler.state_store.get(sess.agv_id)
-        if _st:
-            _st.last_transit_direction = ''
-            _st.task_lifecycle = None
-            print(f"[SIM] {sess.agv_id}: state reset (dir=fwd, lifecycle=None)")
+        reset_session_state(line_agv_handler.state_store.get(sess.agv_id), sess.agv_id)
     except Exception as _e:
         print(f"[SIM] state reset error: {_e}")
 
