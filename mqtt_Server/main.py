@@ -5498,7 +5498,7 @@ def _dispatch_go_to(agv_id: str, dest_node: str, start_node: str | None = None,
         # Lượt đi tới ĐIỂM CHỜ / TRẠM SẠC (kể cả chặng trung gian của chuỗi đi thang): chỉ ĐI QUA các node lấy/thả hàng
         # (trailer_empty_staging, trailer_staging, điểm cấp supply wait_sys/wait_user) — KHÔNG dừng. Cửa tự động và thang máy
         # vẫn xử lý bình thường (nhánh door_id bên dưới không bị ảnh hưởng).
-        _pass_through_pickups = _atq_pick.heading_to_special(agv_id)
+        _pass_through_pickups = _atq_pick.heading_to_special(agv_id) or _is_sim_agv   # chạy thử nghiệm cũng chỉ đi qua
 
         split_idx = None
         for _si in range(1, len(path) - 1):

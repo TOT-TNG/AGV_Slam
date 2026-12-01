@@ -5924,6 +5924,16 @@ class LineAGVHandler:
             return True
         return False
 
+    @staticmethod
+    def _is_sim_run(agv_id: str) -> bool:
+        """True nếu xe đang chạy 'Chạy thử nghiệm' (loop/ping-pong): chỉ ĐI QUA các node, bỏ qua mọi chức năng lấy/thả/móc đã
+        cấu hình (điểm nào cũng như nhau). Cửa tự động và thang máy vẫn xử lý bình thường."""
+        try:
+            from simulation_manager import _sim_active_agvs
+            return agv_id in _sim_active_agvs
+        except Exception:
+            return False
+
     def _maybe_preraise_tow_hook(self, agv_id: str, new_tag: str, state: "LineAGVState") -> None:
         """AGV kéo (tow): tới điểm lấy hàng cần NÂNG móc TRƯỚC 1 node — nâng
         ngay khi xe tới node LIỀN TRƯỚC đích lấy hàng trong route hiện tại (không
@@ -5932,6 +5942,8 @@ class LineAGVHandler:
         không khớp điều kiện, không ảnh hưởng các loại xe/chặng khác."""
         if not self._is_tow_agv(agv_id):
             return
+        if self._is_sim_run(agv_id):
+            return   # chạy thử nghiệm: không nâng/hạ móc
         if agv_registry.op_mode(agv_id) == "carry_fixed":
             return   # thùng cố định — không có móc để nâng trước
         route = self._routes.get(agv_id)
@@ -6695,7 +6707,7 @@ class LineAGVHandler:
             if _confirm_only_key_ws in _pending_confirm_only_legs:
                 _pending_confirm_only_legs.discard(_confirm_only_key_ws)   # dọn dấu, kể cả khi bị staging ghi đè
             if (agv_registry.get_config(agv_id).get('agv_type') in ('trailer', 'tow')
-                    and not _is_confirm_only_ws):
+                    and not _is_confirm_only_ws and not self._is_sim_run(agv_id)):
                 self._handle_trailer_hook_arrival(agv_id, state, route)
                 return
             # Genuine wait: đến điểm dừng thực sự → chờ xác nhận.
@@ -6800,7 +6812,7 @@ class LineAGVHandler:
             if _confirm_only_key_wu in _pending_confirm_only_legs:
                 _pending_confirm_only_legs.discard(_confirm_only_key_wu)
             if (agv_registry.get_config(agv_id).get('agv_type') in ('trailer', 'tow')
-                    and not _is_confirm_only_wu):
+                    and not _is_confirm_only_wu and not self._is_sim_run(agv_id)):
                 self._handle_trailer_hook_arrival(agv_id, state, _route_wu)
                 return
             if _route_wu:
