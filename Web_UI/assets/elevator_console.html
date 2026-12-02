@@ -421,7 +421,8 @@ function renderMaster(e, m, online) {
            m && m.diag && m.diag.rssi != null && m.diag.rssi < -75 ? 'stale' : ''],
           ['Relay master', 'Y2 giữ cửa · Y3 đóng nhanh · Y4/Y5/Y6 gọi tầng 1/2/3'], ['Nhà máy', esc(m ? m.factory : '—')]])
     + (errs.length || (m && m.door_sensor_valid === false)
-        ? `<div class="errbox" style="margin-top:6px">Master báo lỗi phần cứng: ${errs.map(x => esc(ERR_VI[x] || x)).join(' · ') || 'cảm biến cửa không hợp lệ'}. Trạng thái cửa/tầng có thể sai.</div>` : '');
+        ? `<div class="errbox" style="margin-top:6px">Master báo lỗi phần cứng: ${errs.map(x => esc(ERR_VI[x] || x)).join(' · ') || 'cảm biến cửa không hợp lệ'}. Trạng thái cửa/tầng có thể sai.</div>` : '')
+    + (m && m.raw ? `<details style="margin-top:6px"><summary>Tin thô master gửi (${m.raw_age_sec != null ? esc(m.raw_age_sec) + 's trước' : '—'})</summary><pre style="white-space:pre-wrap;word-break:break-all;font-size:11px">${esc(m.raw)}</pre></details>` : '');
 
   // master TỰ phát hiện cabin tới nơi (không có thông báo riêng): depart=null + doorHoldAuto + floor = tầng đích
   const dep = m && m.depart_phase, arrived = m && !dep && m.door_hold_auto && floor != null;

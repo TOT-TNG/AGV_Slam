@@ -24,6 +24,7 @@ except ImportError:
         sys.path.insert(0, _root)
     from elevator_coord import protocol as P
 
+RAW_LOG = os.getenv("UELEV_RAW_LOG", "0").strip().lower() in ("1", "true", "yes", "on")   # in MỌI tin thô (rất nhiều: ~1 tin/s/thiết bị)
 STATE_FRESH_SEC = 10.0      # state sống trong ngần này giây mới tính "đang gửi tin" (thiết bị gửi ~1 s/lần)
 HOLD_TTL_SEC = 30           # ttlS của holdDoor — master tự nhả nếu không được làm mới
 HOLD_REFRESH_SEC = 10.0     # làm mới trước khi hết TTL (khớp elevator_coord: ttl_refresh_s)
@@ -48,6 +49,9 @@ class _Dev:
         self.diag = {}              # state.diag: rssi, uptimeS…
         self.logged_link = None     # link đã in log gần nhất (chỉ log khi ĐỔI)
         self.logged_dep = None      # (pha depart, tầng đích) đã in log gần nhất
+        self.raw = ""               # payload state THÔ gần nhất (nguyên văn thiết bị gửi)
+        self.raw_at = None          # wall: lúc nhận raw
+        self.logged_err = None      # chuỗi errors[] đã in log gần nhất (chỉ log khi ĐỔI)
 
 
 class UelevHub:
@@ -100,11 +104,42 @@ class UelevHub:
                 d.bad = str(ex)
                 return
             d.any_at = time.time()
+            try:
+                d.raw = payload.decode("utf-8", "replace")
+            except Exception:
+                d.raw = repr(payload)
+            d.raw_at = time.time()
+            if RAW_LOG:
+                print(f"[UELEV][RAW] {d.elev}/{d.device}{' (retained)' if retained else ''}: {d.raw}")
+            self._log_errors(d)
             if not retained:
                 d.live_at = time.monotonic()
             self._log_link(d)
             self._log_acks(d)
             self._log_depart(d)
+
+    def _log_errors(self, d: _Dev) -> None:
+        """In NGUYÊN VĂN errors[] thiết bị báo (và sensors thô của master) khi tập lỗi ĐỔI — cảnh báo trên giao diện lấy từ đây."""
+        st = d.state
+        if st is None:
+            return
+        import json
+        try:
+            cur = json.dumps(st.errors or [], ensure_ascii=False, sort_keys=True)
+        except Exception:
+            cur = str(st.errors)
+        if cur == d.logged_err:
+            return
+        d.logged_err = cur
+        if st.errors:
+            extra = ""
+            if isinstance(st, P.MasterState):
+                extra = (f" | floor={st.floor} doorOpen={st.door_open} doorSensorValid={st.door_sensor_valid} "
+                         f"sensors={dict(st.sensors or {})}")
+            print(f"[UELEV] {d.elev}/{d.device} (factory={d.factory}) BÁO LỖI: errors={cur}{extra}")
+            print(f"[UELEV] {d.elev}/{d.device} state thô: {d.raw}")
+        else:
+            print(f"[UELEV] {d.elev}/{d.device} (factory={d.factory}): hết báo lỗi")
 
     def _log_depart(self, d: _Dev) -> None:
         """Master tự canh depart: log khi đổi pha (closing → calling → transit) và khi master báo ĐÃ TỚI
@@ -167,7 +202,8 @@ class UelevHub:
         now = time.monotonic()
         out = {"device": d.device, "kind": d.kind, "factory": d.factory, "link": self._link(d), "conn": d.conn,
                "last_seen_sec": None if d.live_at is None else round(now - d.live_at, 1),
-               "bad": d.bad, "errors": [], "actions": [], "diag": dict(d.diag)}
+               "bad": d.bad, "errors": [], "actions": [], "diag": dict(d.diag),
+               "raw": d.raw, "raw_age_sec": None if d.raw_at is None else round(time.time() - d.raw_at, 1)}
         with self._lock:
             sent = [{"id": p["aid"], "type": p["type"], "state": p["state"], "n": max(0, p["n"] - 1)}
                     for p in self._pending.values() if (p["elev"], p["device"]) == (d.elev, d.device)]

@@ -34,7 +34,7 @@ class Timing:
     # --- điều kiện chuyển pha ---
     arrival_stable_s: float = 0.5       # (đúng tầng + cửa mở) phải liên tục đủ lâu (cũ: delay 200 ms)
     wrong_floor_s: float = 1.0          # cabin ở tầng thật khác tầng mong đợi liên tục đủ lâu -> sai tầng
-    hold_verify_s: float = 5.0          # giữ cửa rồi kiểm lại (cũ: delay(5000))
+    hold_verify_s: float = 10.0         # giữ cửa rồi kiểm lại (khớp firmware master: 10 s; cũ: 5 s)
     hold_timeout_s: float = 0.0         # chờ thiết bị xác nhận doorHold; 0 = chờ tới khi được xác nhận
     # --- timeout theo pha ---
     queue_timeout_s: float = 0.0        # 0 = chờ vô hạn
