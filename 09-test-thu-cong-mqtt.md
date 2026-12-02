@@ -134,7 +134,7 @@ Trường quan trọng:
 | master | `elevator.floor` | Tầng hiện tại (0/null nếu chưa xác định) |
 | master | `elevator.doorHold` / `holdTtlS` / `doorHoldAuto` | Trạng thái Y2, TTL còn lại, giữ cửa do master tự bật |
 | master | `elevator.fastClose` / `callPulse` | Y3 đang xung / tầng đang xung Y4–Y6 |
-| master | `elevator.sensors` | X4..X7 thô, để chẩn đoán cảm biến tầng/cửa |
+| master | `elevator.sensors` | X4..X7 thô, để chẩn đoán cảm biến tầng/cửa. **Tất cả đều active-low. X4 (cửa): 0 = cửa MỞ, 1 = cửa ĐÓNG. X5/X6/X7: giá trị 0 = cabin đang ở tầng tương ứng (X5 = tầng 1, X6 = tầng 2, X7 = tầng 3), giá trị 1 = không ở tầng đó.** FMS không tự suy ra tầng từ các số này mà dùng `elevator.floor` do firmware master tính. |
 | master | `errors[]` | vd `FLOOR_SENSOR_INCONSISTENT` |
 
 Kiểm tra bằng mắt: đèn **Y1** nháy ngắn khi nhận lệnh mới, sáng liên tục khi đang gọi/giữ cửa.

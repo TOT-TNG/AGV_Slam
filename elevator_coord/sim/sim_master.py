@@ -188,9 +188,9 @@ class SimMaster(SimDevice):
 
     def _build_state(self) -> str:
         now = self.clock.monotonic()
-        sensors = {"x4": int(self._door_deb)}
+        sensors = {"x4": int(not self._door_deb)}   # cảm biến cửa ACTIVE-LOW như phần cứng thật: 0 = cửa MỞ, 1 = cửa ĐÓNG
         for i, fl in enumerate(sorted(self.floors)):
-            sensors[f"x{5 + i}"] = int(self._floor_deb == fl)
+            sensors[f"x{5 + i}"] = int(self._floor_deb != fl)   # cảm biến tầng ACTIVE-LOW như phần cứng thật: 0 = cabin đang ở tầng đó, 1 = không ở tầng đó
         st = P.MasterState(
             floor=self._floor_deb,
             door_open=self._door_deb if self.door_sensor_valid else None,

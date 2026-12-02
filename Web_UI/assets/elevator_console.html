@@ -416,7 +416,7 @@ function renderMaster(e, m, online) {
           ['Cửa', door, doorC],
           ['Giữ cửa', m && m.door_hold ? 'đang giữ' + (m.door_hold_auto ? ' (master tự giữ khi tới nơi)' : '') + (m.hold_ttl_s ? ` · còn ${esc(m.hold_ttl_s)}s` : '') : 'không'],
           ['Đang chạy lệnh đi tầng', esc(phase) + (m && m.depart_to != null ? ' → tầng ' + esc(m.depart_to) : '')],
-          ['Cảm biến (X4..X7 thô)', sensors],
+          ['Cảm biến (thô, mức thấp = active: X4 0 = cửa mở; X5–X7 0 = đang ở tầng đó)', sensors],
           ['Sóng Wi-Fi / thời gian chạy', m && m.diag && m.diag.rssi != null ? esc(m.diag.rssi) + ' dBm' + (m.diag.uptimeS != null ? ' · chạy ' + esc(fmtUp(m.diag.uptimeS)) : '') : '—',
            m && m.diag && m.diag.rssi != null && m.diag.rssi < -75 ? 'stale' : ''],
           ['Relay master', 'Y2 giữ cửa · Y3 đóng nhanh · Y4/Y5/Y6 gọi tầng 1/2/3'], ['Nhà máy', esc(m ? m.factory : '—')]])
