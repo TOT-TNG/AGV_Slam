@@ -222,6 +222,7 @@ class _AGVManagementScreenState extends State<AGVManagementScreen> {
     final mapId = agv['map_id']?.toString();
     final Set<String> selectedTeamNodes = {};
     String? selectedExtraNode;
+    bool loaded = false;   // lệnh dở: xe đã có hàng → bỏ bước lấy hàng
     List<Map<String, dynamic>> teamNodes = [];
     List<Map<String, dynamic>> allNodes = [];
     bool loading = true;
@@ -355,6 +356,15 @@ class _AGVManagementScreenState extends State<AGVManagementScreen> {
                             ]),
                           ),
                   ),
+                  CheckboxListTile(
+                    dense: true,
+                    controlAffinity: ListTileControlAffinity.leading,
+                    value: loaded,
+                    onChanged: (v) => setS(() => loaded = v ?? false),
+                    title: const Text('Xe đã có hàng (lệnh dở)', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                    subtitle: const Text('Lệnh trước bị hủy giữa đường: xe đi thẳng tới điểm giao rồi về trạm, không ghé điểm lấy hàng',
+                        style: TextStyle(fontSize: 11)),
+                  ),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                     decoration: BoxDecoration(border: Border(top: BorderSide(color: Colors.grey[200]!))),
@@ -379,7 +389,7 @@ class _AGVManagementScreenState extends State<AGVManagementScreen> {
                           ];
                           Navigator.pop(ctx);
                           _sendMultipleOrders(agvId, dests, mapId,
-                              teamNodeObjects: selectedTeamObjs);
+                              teamNodeObjects: selectedTeamObjs, loaded: loaded);
                         },
                       ),
                     ]),
@@ -439,6 +449,7 @@ class _AGVManagementScreenState extends State<AGVManagementScreen> {
     List<String> dests,
     String? mapId, {
     List<Map<String, dynamic>> teamNodeObjects = const [],
+    bool loaded = false,
   }) async {
     if (dests.isEmpty) return;
     final sessionId = _newSessionId();
@@ -453,12 +464,12 @@ class _AGVManagementScreenState extends State<AGVManagementScreen> {
       labels.add(t.isNotEmpty ? _teamLabel(t) : 'Node $d');
     }
     final destDesc = labels.join(', ');
-    final sessionLabel = 'Mobile → $destDesc';
+    final sessionLabel = (loaded ? 'Mobile (lệnh dở) → ' : 'Mobile → ') + destDesc;
 
     if (dests.length == 1) {
       await _sendOrder(agvId, dests.first, mapId,
           addCharge: true, sessionId: sessionId, sessionLabel: sessionLabel,
-          teamLabel: labels.first);
+          teamLabel: labels.first, loaded: loaded);
       return;
     }
 
@@ -473,6 +484,7 @@ class _AGVManagementScreenState extends State<AGVManagementScreen> {
           mapId: mapId,
           sessionId: sessionId,
           sessionLabel: sessionLabel,
+          loaded: loaded,
         );
         ok++;
       } catch (_) { fail++; }
@@ -485,6 +497,7 @@ class _AGVManagementScreenState extends State<AGVManagementScreen> {
         mapId: mapId,
         sessionId: sessionId,
         sessionLabel: sessionLabel,
+        loaded: loaded,
       );
     } catch (_) {}
 
@@ -498,7 +511,7 @@ class _AGVManagementScreenState extends State<AGVManagementScreen> {
 
   Future<void> _sendOrder(String agvId, String dest, String? mapId,
       {bool addCharge = true, String? sessionId, String? sessionLabel,
-       String? teamLabel}) async {
+       String? teamLabel, bool loaded = false}) async {
     _showSnack('Đang gửi lệnh…', Colors.blue);
     try {
       final sid = sessionId ?? _newSessionId();
@@ -512,6 +525,7 @@ class _AGVManagementScreenState extends State<AGVManagementScreen> {
         mapId: mapId,
         sessionId: sid,
         sessionLabel: slbl,
+        loaded: loaded,
       );
       if (addCharge) {
         await ApiService.dispatchCommand(
@@ -520,6 +534,7 @@ class _AGVManagementScreenState extends State<AGVManagementScreen> {
           mapId: mapId,
           sessionId: sid,
           sessionLabel: slbl,
+          loaded: loaded,
         );
       }
       final s = r['status']?.toString() ?? '';
@@ -566,6 +581,15 @@ class _AGVManagementScreenState extends State<AGVManagementScreen> {
     try {
       await ApiService.goCharge(agvId);
       _showSnack('$agvId → trạm sạc', Colors.green);
+      _fetchAgvs();
+    } on ApiException catch (e) { _showSnack('Lỗi: ${e.message}', Colors.red); }
+  }
+
+  Future<void> _resumeCommand(String agvId) async {
+    try {
+      final r = await ApiService.resumeCommand(agvId);
+      final dest = r['dest_node']?.toString();
+      _showSnack('$agvId tiếp tục lệnh từ node ${r['from_node']}${dest != null && dest != 'null' ? ' → $dest' : ''}', Colors.green);
       _fetchAgvs();
     } on ApiException catch (e) { _showSnack('Lỗi: ${e.message}', Colors.red); }
   }
@@ -690,6 +714,7 @@ class _AGVManagementScreenState extends State<AGVManagementScreen> {
                               onCancel: () => _cancelOrder(agv['agv_id']?.toString() ?? ''),
                               onCharge: () => _goCharge(agv['agv_id']?.toString() ?? ''),
                               onWait: () => _goWait(agv['agv_id']?.toString() ?? ''),
+                              onResume: () => _resumeCommand(agv['agv_id']?.toString() ?? ''),
                             );
                           },
                         ),
@@ -774,6 +799,7 @@ class _AgvCard extends StatefulWidget {
   final VoidCallback onCancel;
   final VoidCallback onCharge;
   final VoidCallback onWait;
+  final VoidCallback onResume;
 
   const _AgvCard({
     required this.agv,
@@ -786,6 +812,7 @@ class _AgvCard extends StatefulWidget {
     required this.onCancel,
     required this.onCharge,
     required this.onWait,
+    required this.onResume,
   });
 
   @override
@@ -993,7 +1020,8 @@ class _AgvCardState extends State<_AgvCard> {
                           color: const Color(0xFFF8FAFF),
                           border: Border(top: BorderSide(color: Colors.grey[100]!)),
                         ),
-                        child: Row(children: [
+                        child: Column(children: [
+                         Row(children: [
                           _ActionBtn(label: 'Gửi lệnh', icon: Icons.send, color: const Color(0xFF1565C0),
                               onPressed: isOffline ? null : widget.onSendOrder),
                           const SizedBox(width: 6),
@@ -1005,6 +1033,12 @@ class _AgvCardState extends State<_AgvCard> {
                           const SizedBox(width: 6),
                           _ActionBtn(label: 'Khu chờ', icon: Icons.pause_circle_outline, color: Colors.orange,
                               onPressed: isOffline ? null : widget.onWait),
+                         ]),
+                         const SizedBox(height: 6),
+                         Row(children: [
+                          _ActionBtn(label: 'Tiếp tục lệnh', icon: Icons.play_circle_outline, color: const Color(0xFF689F38),
+                              onPressed: isOffline ? null : widget.onResume),
+                         ]),
                         ]),
                       ),
                   ],

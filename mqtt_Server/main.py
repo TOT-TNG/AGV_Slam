@@ -3521,6 +3521,64 @@ async def api_go_wait(req: AgvActionRequest):
         raise HTTPException(status_code=400, detail=str(e))
 
 
+def _resume_agv_command(agv_id: str) -> dict:
+    """TIẾP TỤC lệnh CHƯA bị huỷ từ VỊ TRÍ HIỆN TẠI của xe (xe đứng giữa đường vì lỗi/đi sai/dừng/lặp off_route…).
+    - Có lệnh đang chạy (go_to/go_charge/go_wait): bỏ route cũ, dựng lại lệnh từ node xe đang đứng tới đích cũ (giữ session).
+    - Không có lệnh đang chạy nhưng còn lệnh trong hàng đợi: chạy lệnh đầu hàng đợi.
+    Lệnh đã bị người dùng huỷ thì không còn trong hàng đợi → không có gì để tiếp tục."""
+    from task_queue import agv_task_queue as _q
+    from line_agv_handler import line_agv_handler as _lah, _release_all_line_edges
+    st = _lah.state_store.get(agv_id)
+    if st is None or st.current_tag in (None, 0):
+        raise ValueError("Chưa biết vị trí xe — hãy đặt lại vị trí (set-tag) hoặc cho xe quét thẻ rồi thử lại")
+    if st.driving:
+        raise ValueError("Xe đang chạy — chờ xe dừng hẳn rồi bấm Tiếp tục")
+    if st.task_lifecycle or st.hook_pending:
+        raise ValueError("Xe đang chờ xác nhận lấy/giao hàng hoặc móc — hãy xác nhận bước đó thay vì Tiếp tục")
+    run = _q.get_running(agv_id)
+    if run:
+        cmd = str(run.get("command") or "")
+        if cmd not in ("go_to", "go_charge", "go_wait"):
+            raise ValueError(f"Lệnh đang chạy ({cmd}) do hệ thống thang máy điều khiển — không tiếp tục thủ công được")
+        dest = run.get("dest_node")
+        if cmd == "go_to":
+            if not dest:
+                raise ValueError("Lệnh đang chạy không có đích — không dựng lại được")
+            if str(st.current_tag) == str(dest):
+                raise ValueError(f"Xe đã đứng ở đích {dest} — chờ xác nhận hoặc hoàn tất lệnh")
+        _lah.clear_route(agv_id)
+        _release_all_line_edges(agv_id)
+        st.current_edge_pair = None
+        _q.insert_next(agv_id, cmd, dest_node=(str(dest) if dest else None))
+        _q.on_agv_completed(agv_id, notes="manual_resume")
+        return {"resumed": True, "mode": "rebuild_running", "command": cmd, "dest_node": dest,
+                "from_node": str(st.current_tag)}
+    if _q.queue_size(agv_id) > 0:
+        _q.on_agv_completed(agv_id, notes="manual_resume")
+        return {"resumed": True, "mode": "start_queue", "from_node": str(st.current_tag)}
+    raise ValueError("Không có lệnh dang dở để tiếp tục (lệnh đã hoàn tất hoặc đã bị huỷ)")
+
+
+@app.post("/api/agv/resume-command")
+async def api_resume_command(req: AgvActionRequest):
+    """Tiếp tục lệnh dang dở (chưa huỷ) của AGV từ vị trí hiện tại."""
+    try:
+        print(f"[API] Tiếp tục lệnh dang dở: AGV={req.agv_id}")
+        result = await asyncio.to_thread(_resume_agv_command, req.agv_id.strip())
+        asyncio.create_task(broadcast_update({
+            "type": "external_command", "action": "RESUME", "agv_id": req.agv_id,
+            "timestamp": datetime.now(ZoneInfo("Asia/Ho_Chi_Minh")).isoformat(),
+        }))
+        return result
+    except ValueError as e:
+        raise HTTPException(status_code=409, detail=str(e))
+    except Exception as e:
+        print("[ERROR] /api/agv/resume-command:")
+        import traceback
+        traceback.print_exc()
+        raise HTTPException(status_code=400, detail=str(e))
+
+
 @app.post("/api/agv/cancel-order")
 async def api_cancel_order(req: AgvActionRequest):
     """
@@ -4790,6 +4848,17 @@ def _dispatch_go_to(agv_id: str, dest_node: str, start_node: str | None = None,
         )
         from line_agv_handler import line_agv_handler, traffic_coordinator as _tc_dispatch
         path         = [str(n.get("nodeId") or n) for n in route_nodes]
+        # Chạy thử nghiệm: 1 lệnh cho cả chiều đi — đi qua ĐÚNG các node người dùng chọn (không dừng giữa chừng), thay vì đường ngắn nhất
+        try:
+            from simulation_manager import _sim_active_agvs as _sa_v, _sim_via as _sv_v, build_path_via as _bpv
+            if agv_id in _sa_v and _sv_v.get(agv_id) and path:
+                _g_v = getattr(map_manager, "line_graph", None) or getattr(map_manager, "graph", None)
+                _vp = _bpv(_g_v, path[0], _sv_v[agv_id], dest_node) if _g_v is not None else None
+                if _vp and _vp != path:
+                    print(f"[SIM] {agv_id}: đi qua các node đã chọn {path} → {_vp}")
+                    path = _vp
+        except Exception as _e_v:
+            print(f"[SIM] {agv_id}: dựng đường qua node đã chọn lỗi (dùng đường ngắn nhất): {_e_v}")
 
         # ── MỚI: xe KHÔNG lùi được (đầu kéo/rơ-moóc) — nếu path vừa lập cần
         # LÙI ngay từ đầu (path[1]==prev_tag) mà KHÔNG phải trường hợp an toàn
@@ -5498,7 +5567,8 @@ def _dispatch_go_to(agv_id: str, dest_node: str, start_node: str | None = None,
         # Lượt đi tới ĐIỂM CHỜ / TRẠM SẠC (kể cả chặng trung gian của chuỗi đi thang): chỉ ĐI QUA các node lấy/thả hàng
         # (trailer_empty_staging, trailer_staging, điểm cấp supply wait_sys/wait_user) — KHÔNG dừng. Cửa tự động và thang máy
         # vẫn xử lý bình thường (nhánh door_id bên dưới không bị ảnh hưởng).
-        _pass_through_pickups = _atq_pick.heading_to_special(agv_id) or _is_sim_agv   # chạy thử nghiệm cũng chỉ đi qua
+        _pass_through_pickups = (_atq_pick.heading_to_special(agv_id) or _is_sim_agv      # chạy thử nghiệm cũng chỉ đi qua
+                                 or _is_loaded_session(session_id))                          # lệnh dở: xe đã có hàng
 
         split_idx = None
         for _si in range(1, len(path) - 1):
@@ -7045,6 +7115,24 @@ class ExecuteDispatchRequest(BaseModel):
     start_node:    str | None = None    # override vị trí xuất phát
     session_id:    str | None = None    # nhóm các bước của cùng 1 lượt workflow
     session_label: str | None = None    # tên workflow / nhãn hiển thị
+    loaded:        bool = False         # LỆNH DỞ: xe ĐÃ CÓ HÀNG sẵn (đã lấy trước khi lệnh cũ bị huỷ) → bỏ bước lấy hàng, đi thẳng tới điểm giao
+
+
+# Các session "lệnh dở – xe đã có hàng": trong session này xe CHỈ ĐI QUA mọi điểm lấy/cấp hàng (không dừng), vì hàng đã trên xe.
+_loaded_sessions: dict = {}
+
+
+def _mark_loaded_session(session_id) -> None:
+    if not session_id:
+        return
+    now = time.time()
+    for _k in [k for k, t in _loaded_sessions.items() if now - t > 6 * 3600]:
+        _loaded_sessions.pop(_k, None)
+    _loaded_sessions[str(session_id)] = now
+
+
+def _is_loaded_session(session_id) -> bool:
+    return bool(session_id) and str(session_id) in _loaded_sessions
 
 
 async def _finalize_supply_batch(key: tuple) -> None:
@@ -7057,6 +7145,10 @@ async def _finalize_supply_batch(key: tuple) -> None:
     agv_id, session_id = key
     session_label = batch.get("session_label")
     cmds = batch["commands"]   # [(command, dest_node, start_node), ...] theo thứ tự nhận
+    _loaded_bt = bool(batch.get("loaded"))
+    if _loaded_bt:
+        _mark_loaded_session(session_id)
+        print(f"[BATCH] {agv_id}: LỆNH DỞ (xe đã có hàng) — bỏ bước lấy hàng, đi thẳng tới điểm giao")
 
     from task_queue import agv_task_queue, CMD_GO_TO, CMD_GO_CHARGE
     from mqtt_client import get_agv_runtime_info
@@ -7132,6 +7224,8 @@ async def _finalize_supply_batch(key: tuple) -> None:
             if sup and sup not in required:
                 required.append(str(sup))
     required = _sort_supplies_by_distance(required, current_node)
+    if _loaded_bt:
+        required = []                      # hàng đã trên xe — không ghé điểm cấp
 
     # Xe rơ-moóc: nếu móc CHƯA đang hạ (= chưa có hàng rỗng gắn sẵn từ chặng
     # trước), phải LẤY RỖNG tại node cố định (trailer_empty_staging) TRƯỚC
@@ -7157,7 +7251,7 @@ async def _finalize_supply_batch(key: tuple) -> None:
         # trình móc ngược nhau — xem line_agv_handler._is_tow_agv).
         _is_trailer_family_bt = _agv_type_bt in ('trailer', 'tow')
         _hook_attached_target_bt = 'raised' if _agv_type_bt == 'tow' else 'lowered'
-        if _is_trailer_family_bt and _has_delivery_leg:
+        if _is_trailer_family_bt and _has_delivery_leg and not _loaded_bt:
             _map_id_bt = info.get("resolved_map_id") or info.get("raw_map") if info else None
             from line_agv_handler import line_agv_handler as _lah_bt
             _lstate_bt = _lah_bt.state_store.get(agv_id)
@@ -7369,6 +7463,12 @@ async def execute_dispatch(req: ExecuteDispatchRequest):
             detail=f"AGV {agv_id} đang bị khóa do pin yếu — chỉ cho phép lệnh 'go_charge'",
         )
 
+    # Lệnh dở (xe đã có hàng) luôn cần session để các node lấy hàng trên đường bị bỏ qua
+    if req.loaded and command == CMD_GO_TO and not req.session_id:
+        req.session_id = "loaded-" + uuid.uuid4().hex[:8]
+    if req.loaded and req.session_id:
+        _mark_loaded_session(req.session_id)
+
     # ── Gom lệnh cả lượt cấp hàng (Line AGV + session_id) ─────────────────────
     # Chờ ~1s thu thập đủ các lệnh cùng session rồi sinh lệnh lấy hàng tại TẤT CẢ
     # điểm cấp TRƯỚC, mới giao. Tránh xe chạy khi chưa biết đủ lượt → đi tới-lui.
@@ -7379,6 +7479,8 @@ async def execute_dispatch(req: ExecuteDispatchRequest):
         batch = _supply_batch.setdefault(
             key, {"commands": [], "task": None, "session_label": req.session_label})
         batch["commands"].append((command, req.dest_node, req.start_node))
+        if req.loaded:
+            batch["loaded"] = True
         _old_task = batch.get("task")
         if _old_task:
             _old_task.cancel()

@@ -134,6 +134,20 @@ class ApiService {
 
   // ── Tasks ────────────────────────────────────────────────────────────────
 
+  /// POST /api/agv/resume-command → tiếp tục lệnh CHƯA bị huỷ từ vị trí hiện tại của xe
+  static Future<Map<String, dynamic>> resumeCommand(String agvId) async {
+    final base = await baseUrl;
+    final response = await http
+        .post(
+          Uri.parse('$base/api/agv/resume-command'),
+          headers: await _headers(json: true),
+          body: jsonEncode({'agv_id': agvId}),
+        )
+        .timeout(const Duration(seconds: 15));
+    _assertOk(response);
+    return jsonDecode(response.body) as Map<String, dynamic>;
+  }
+
   /// GET /api/tasks?limit=N&status=X
   static Future<List<Map<String, dynamic>>> getTasks({int limit = 200, String? status}) async {
     final base = await baseUrl;
@@ -157,6 +171,7 @@ class ApiService {
     String? sessionId,
     String? sessionLabel,
     String? startNode,
+    bool loaded = false,
   }) async {
     final base = await baseUrl;
     final response = await http
@@ -171,6 +186,7 @@ class ApiService {
             if (sessionId != null)    'session_id':     sessionId,
             if (sessionLabel != null) 'session_label':  sessionLabel,
             if (startNode != null)    'start_node':     startNode,
+            if (loaded)               'loaded':         true,
           }),
         )
         .timeout(const Duration(seconds: 15));

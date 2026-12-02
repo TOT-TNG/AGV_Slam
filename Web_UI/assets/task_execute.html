@@ -192,7 +192,7 @@
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
           <div>
             <div style="font-size:10px;color:#8c909f;margin-bottom:4px" data-i18n="sched_agv_lbl">AGV</div>
-            <select id="sim-agv" style="width:100%;background:#fff;color:#111;border:1px solid #c0c8d8;border-radius:8px;padding:5px 8px;font-size:12px;outline:none">
+            <select id="sim-agv" onchange="simOnAgvChange()" style="width:100%;background:#fff;color:#111;border:1px solid #c0c8d8;border-radius:8px;padding:5px 8px;font-size:12px;outline:none">
               <option value="" data-i18n-opt="sel_agv">-- Chọn AGV --</option>
             </select>
           </div>
@@ -663,6 +663,9 @@
         onmouseover="this.style.background='rgba(147,0,10,.4)'" onmouseout="this.style.background='rgba(255,80,80,.08)'">
         <span class="material-symbols-outlined" style="font-size:14px">emergency</span><span data-i18n="emg_stop">DỪNG KHẨN CẤP</span>
       </button>
+      <label style="display:flex;align-items:center;gap:5px;font-size:11px;color:#cbd5e1;cursor:pointer" title="Lệnh dở: xe đã có hàng sẵn (lệnh trước bị huỷ giữa đường) — bỏ bước lấy hàng, đi thẳng tới điểm giao rồi về trạm">
+        <input type="checkbox" id="mission-loaded"> Xe đã có hàng (lệnh dở)
+      </label>
       <button id="start-btn" onclick="startMission()" disabled
         style="padding:8px 20px;border-radius:9px;background:rgba(34,197,94,.08);border:1px solid rgba(34,197,94,.15);color:rgba(255,255,255,.25);font-weight:700;font-size:12px;cursor:not-allowed;display:flex;align-items:center;gap:6px;letter-spacing:.04em;transition:all .2s">
         <span data-i18n="start_mission">BẮT ĐẦU NHIỆM VỤ</span>
@@ -725,6 +728,10 @@
 
     <!-- Actions -->
     <div style="display:flex;gap:7px;margin-top:12px;flex-wrap:wrap">
+      <button onclick="resumeCommand()" id="btn-resume-cmd" title="Làm tiếp lệnh chưa bị huỷ từ vị trí xe đang đứng"
+        style="width:100%;padding:9px;border-radius:8px;background:rgba(163,230,53,.12);border:1px solid rgba(163,230,53,.4);color:#a3e635;font-size:12px;font-weight:700;cursor:pointer">
+        <span class="material-symbols-outlined" style="font-size:14px;vertical-align:middle">play_circle</span> Tiếp tục lệnh dang dở (từ vị trí hiện tại)
+      </button>
       <button onclick="cancelRunning()" id="btn-cancel-running"
         style="flex:1;padding:8px;border-radius:8px;background:rgba(255,80,80,.1);border:1px solid rgba(255,80,80,.3);color:#ffb4ab;font-size:11px;font-weight:700;cursor:pointer;min-width:120px">
         <span class="material-symbols-outlined" style="font-size:13px;vertical-align:middle">cancel</span> <span data-i18n="btn_cancel_run">Hủy lệnh đang chạy</span>
@@ -1678,8 +1685,12 @@ function _buildAgvPop(){
       <div style="font-size:9px;color:#8c909f;letter-spacing:.08em;text-transform:uppercase;margin-bottom:5px">Gửi lệnh</div>
       <select id="agv-pop-dest" style="width:100%;background:#fff;color:#111;border:1px solid #c0c8d8;border-radius:6px;padding:5px 6px;font-size:11px">${_popDestOptions()}</select>
       ${_isMonitorView()?'<div style="font-size:9px;color:#64748a;margin:3px 0 0">hoặc bấm node trên bản đồ để điền</div>':''}
+      <label style="display:flex;align-items:center;gap:5px;margin-top:5px;font-size:10px;color:#cbd5e1;cursor:pointer" title="Dùng khi lệnh trước bị huỷ giữa đường và xe ĐÃ lấy hàng: xe đi thẳng tới điểm giao rồi về trạm, không ghé điểm lấy hàng">
+        <input type="checkbox" id="agv-pop-loaded"> Xe đã có hàng (lệnh dở — bỏ bước lấy hàng)
+      </label>
       <button onclick="_popSend('go_to')" style="margin-top:6px;width:100%;padding:7px;border-radius:6px;border:1px solid #4ade8077;background:#4ade8026;color:#4ade80;font-size:11px;font-weight:700;cursor:pointer;font-family:inherit">▶ Đi tới điểm / tổ này</button>
       <div style="display:flex;gap:4px;margin-top:5px">${btn('go_charge','⚡','Sạc','#fbbf24')}${btn('go_wait','⏸','Về chờ','#60a5fa')}${btn('stop','■','Dừng','#f87171')}${btn('resume','↻','Tiếp','#a3e635')}</div>
+      <button onclick="_popSend('resume_cmd')" title="Làm tiếp lệnh CHƯA bị huỷ từ vị trí xe đang đứng (xe lỗi/đi sai/dừng giữa đường)" style="margin-top:5px;width:100%;padding:7px;border-radius:6px;border:1px solid #a3e63577;background:#a3e63522;color:#a3e635;font-size:11px;font-weight:700;cursor:pointer;font-family:inherit">⏯ Tiếp tục lệnh dang dở</button>
       <div id="agv-pop-msg" style="min-height:14px;margin-top:6px;font-size:10px"></div>
     </div>`;
   el.style.display='block';
@@ -1732,10 +1743,25 @@ async function _popSend(cmd){
   };
   try{
     let d, label;
+    if(cmd==='resume_cmd'){
+      d=await post('/api/agv/resume-command',{agv_id:id});
+      say(`✓ ${id}: tiếp tục lệnh từ node ${d.from_node}`+(d.dest_node?` → ${d.dest_node}`:''),true);
+      setTimeout(loadAgvs,500);
+      return;
+    }
     if(cmd==='go_to'){
       const v=(document.getElementById('agv-pop-dest')||{}).value||'';
       if(!v){ say('Chưa chọn điểm đến.',false); return; }
       const [kind,x,y]=v.split('|');
+      if((document.getElementById('agv-pop-loaded')||{}).checked){       // LỆNH DỞ: xe đã có hàng → đi thẳng tới điểm giao rồi về trạm
+        const dest=kind==='team'?y:x;
+        const sid=(crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2));
+        d=await post('/api/execute/dispatch',{agv_id:id,command:'go_to',dest_node:dest,session_id:sid,session_label:'Lệnh dở (xe đã có hàng)',loaded:true});
+        await post('/api/execute/dispatch',{agv_id:id,command:'go_charge',session_id:sid,session_label:'Lệnh dở (xe đã có hàng)',loaded:true});
+        say(`✓ ${id}: lệnh dở — đi thẳng tới node ${dest} rồi về trạm`,true);
+        setTimeout(loadAgvs,800);
+        return;
+      }
       const carry=a.op_mode==='carry_hook'||a.op_mode==='carry_fixed';
       const towLike=!carry&&(a.agv_type_raw==='trailer'||a.agv_type_raw==='tow');
       if(kind==='team'&&towLike){            // xe kéo/rơ-moóc + đích là Tổ → chu trình 5 chặng như màn hình Thực hiện tác vụ
@@ -3091,6 +3117,7 @@ async function doDispatch(){
     const payload={
       agv_id:selAgv.agv_id, command:s.cmd, dest_node:destNode, start_node:startNode,
       session_id:sessionId, session_label:sessionLabel,
+      loaded:!!(document.getElementById('mission-loaded')||{}).checked,
     };
     try{
       const r=await fetch(`${API}/api/execute/dispatch`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
@@ -3104,7 +3131,7 @@ async function doDispatch(){
   if(sentCount>0 && hasMoveStep && !lastStepIsCharge){
     try{
       const r=await fetch(`${API}/api/execute/dispatch`,{method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({agv_id:selAgv.agv_id,command:'go_charge',session_id:sessionId,session_label:sessionLabel})});
+        body:JSON.stringify({agv_id:selAgv.agv_id,command:'go_charge',session_id:sessionId,session_label:sessionLabel,loaded:!!(document.getElementById('mission-loaded')||{}).checked})});
       if(r.ok){ sentCount++; const d=await r.json(); if(d.status==='queued'&&!firstQueued) firstQueued=d; }
     }catch(e){ console.warn('[AUTO_CHARGE]',e); }
   }
@@ -3210,6 +3237,17 @@ async function cancelRunning(){
   const d = await r.json();
   toast(d.cancelled ? `${_t('cancel_run_ok')} — ${selAgv.agv_id}` : _t('cancel_run_empty'),'warn');
   await refreshQueueManager(); setTimeout(loadAgvs,300);
+}
+
+async function resumeCommand(){
+  if(!selAgv) return;
+  try{
+    const r=await fetch(`${API}/api/agv/resume-command`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({agv_id:selAgv.agv_id})});
+    const d=await r.json().catch(()=>({}));
+    if(!r.ok){ toast('✗ '+(d.detail||('HTTP '+r.status)),'error'); return; }
+    toast(`✓ ${selAgv.agv_id}: tiếp tục lệnh từ node ${d.from_node}`+(d.dest_node?` → ${d.dest_node}`:''),'success');
+    setTimeout(async()=>{ await loadAgvs(); try{ await refreshQueueManager(); }catch(e){} },700);
+  }catch(e){ toast(_t('toast_conn_err'),'error'); }
 }
 
 async function cancelAllQueue(){
@@ -3635,6 +3673,19 @@ const _origRenderMap = typeof renderMap === 'function' ? renderMap : null;
 // ══════════════════════════════════════════════════════════════
 // SIMULATION — Controls
 // ══════════════════════════════════════════════════════════════
+// Mỗi xe có phiên chạy thử riêng (server đã hỗ trợ nhiều xe song song). Đổi xe trong ô chọn → nạp trạng thái PHIÊN CỦA XE ĐÓ:
+// nút Bắt đầu chỉ bị khoá khi CHÍNH xe này đang chạy, không khoá khi xe khác đang chạy.
+async function simOnAgvChange() {
+  simStopPolling();
+  simSessionId = null;
+  simRouteData = null;
+  simUpdateControls('idle');
+  const box = document.getElementById('sim-status-box');
+  if (box) box.style.display = 'none';
+  renderMap();
+  await simRefreshStatus();
+}
+
 async function simStart() {
   const agvId  = document.getElementById('sim-agv').value;
   const cycles = parseInt(document.getElementById('sim-cycles').value) || 10;

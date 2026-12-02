@@ -56,6 +56,19 @@ class SimSession:
         # loop: A→B→C→...→Z (rồi quay lại A ở cycle mới)
         return self.route
 
+    def cycle_legs(self) -> list:
+        """Các CHẶNG của 1 vòng: [(node đích, [node trung gian theo thứ tự đã chọn], số bước trong full_sequence)]. Mỗi chặng gửi
+        MỘT lệnh duy nhất tới node cuối của chiều đi → xe chạy liền qua các node giữa, chỉ dừng ở node cuối chặng.
+        pingpong: đầu→cuối, cuối→đầu. loop: đầu→cuối (chặng về node đầu của vòng sau là chặng 'tới node đầu')."""
+        r = self.route
+        n = len(r)
+        legs = [(r[0], [], 1)]
+        if n >= 2:
+            legs.append((r[-1], list(r[1:-1]), n - 1))
+            if self.route_type == "pingpong":
+                legs.append((r[0], list(reversed(r))[1:-1], n - 1))
+        return legs
+
     @property
     def current_dest(self) -> Optional[str]:
         seq = self.full_sequence
@@ -194,6 +207,44 @@ def remove_session(session_id: str) -> None:
 # Main simulation loop
 # ═══════════════════════════════════════════════════════════════
 
+# Node trung gian của chặng đang chạy theo từng AGV (main._dispatch_go_to đọc để đi ĐÚNG các node người dùng chọn thay vì đường ngắn nhất)
+_sim_via: dict = {}
+
+
+def build_path_via(graph, current, via, dest):
+    """Đường đi từ `current` tới `dest` qua lần lượt các node `via` CÒN Ở PHÍA TRƯỚC (gần `dest` hơn vị trí hiện tại), nối bằng đường ngắn
+    nhất giữa từng cặp. Trả None nếu không dựng được hoặc đường lặp node (caller dùng đường ngắn nhất như cũ)."""
+    try:
+        import networkx as nx
+        cur, dest = str(current), str(dest)
+
+        def _d(a, b):
+            try:
+                return nx.shortest_path_length(graph, a, b, weight="weight")
+            except Exception:
+                return None
+
+        dcur = _d(cur, dest)
+        remaining = []
+        for v in via or []:
+            v = str(v)
+            if v in (cur, dest) or v not in graph:
+                continue
+            dv = _d(v, dest)
+            if dcur is None or (dv is not None and dv < dcur):
+                remaining.append(v)
+        pts = [cur] + remaining + [dest]
+        path = [cur]
+        for a, b in zip(pts, pts[1:]):
+            seg = nx.shortest_path(graph, a, b, weight="weight")
+            path += [str(x) for x in seg[1:]]
+        if len(set(path)) != len(path):
+            return None
+        return path
+    except Exception:
+        return None
+
+
 def reset_session_state(_st, agv_id: str = "") -> None:
     """Đưa xe về trạng thái khởi đầu của một phiên chạy thử: coi như MŨI XE đang hướng theo chiều tiến của lộ trình người dùng chọn.
     Xoá cả prev_tag (node xe vừa đi qua): nếu để nguyên, khi node đầu lộ trình trùng với node xe vừa ở trước đó thì chặng đầu bị
@@ -243,7 +294,7 @@ async def run_session(sess: SimSession) -> None:
                 return False
             while sess.status == "paused":
                 await asyncio.sleep(0.5)
-            if time.time() - wait_start > 600:
+            if time.time() - wait_start > 1800:     # 1 chặng giờ là cả chiều đi, có thể dài hơn 10 phút
                 sess.error_count += 1
                 return False
             _st = line_agv_handler.state_store.get(sess.agv_id)
@@ -282,36 +333,46 @@ async def run_session(sess: SimSession) -> None:
             while sess.status == "paused":
                 await asyncio.sleep(0.3)
 
-            dest = sess.current_dest
-            if not dest:
-                break
-
             label = f"Mô phỏng vòng {sess.current_cycle+1}/{sess.total_cycles}"
-            sess.dispatch_count += 1
-            print(f"[SIM] {sess.agv_id}: cycle={sess.current_cycle+1} "
-                  f"step={sess.current_step}/{len(sess.full_sequence)-1} → {dest}")
-
-            try:
-                cmd, dispatched = await asyncio.to_thread(
-                    _sim_dispatch, agv_task_queue,
-                    sess.agv_id, CMD_GO_TO, dest,
-                    sess.session_id, label,
-                )
-                if not dispatched and getattr(cmd, 'status', '') in ('failed', 'cancelled'):
-                    sess.error_count += 1
-                    await asyncio.sleep(2)
+            for dest, via, nsteps in sess.cycle_legs():
+                if sess.status == "stopped":
+                    break
+                while sess.status == "paused":
+                    await asyncio.sleep(0.3)
+                _st_now = line_agv_handler.state_store.get(sess.agv_id)
+                if _st_now is not None and str(_st_now.current_tag or "") == str(dest) and not _st_now.task_lifecycle:
+                    # đã đứng sẵn ở đích của chặng (vd chặng 'tới node đầu' sau khi ping-pong về đầu) → không gửi lệnh
+                    for _ in range(nsteps):
+                        sess.advance_step()
                     continue
-            except Exception as e:
-                sess.error_count += 1
-                print(f"[SIM] dispatch error → {e!r}")
-                await asyncio.sleep(2)
-                continue
-
-            ok = await _wait_and_confirm(dest)
-            if not ok and sess.status != "stopped":
-                sess.error_count += 1
-
-            sess.advance_step()
+                _leg_done = False
+                while not _leg_done and sess.status != "stopped":
+                    sess.dispatch_count += 1
+                    print(f"[SIM] {sess.agv_id}: cycle={sess.current_cycle+1} step={sess.current_step}/"
+                          f"{len(sess.full_sequence)-1} → {dest} (qua {via if via else 'không node trung gian'})")
+                    _sim_via[sess.agv_id] = list(via)
+                    try:
+                        cmd, dispatched = await asyncio.to_thread(
+                            _sim_dispatch, agv_task_queue,
+                            sess.agv_id, CMD_GO_TO, dest,
+                            sess.session_id, label,
+                        )
+                        if not dispatched and getattr(cmd, 'status', '') in ('failed', 'cancelled'):
+                            sess.error_count += 1
+                            await asyncio.sleep(2)
+                            continue
+                    except Exception as e:
+                        sess.error_count += 1
+                        print(f"[SIM] dispatch error → {e!r}")
+                        await asyncio.sleep(2)
+                        continue
+                    ok = await _wait_and_confirm(dest)
+                    if not ok and sess.status != "stopped":
+                        sess.error_count += 1
+                    _leg_done = True
+                _sim_via.pop(sess.agv_id, None)
+                for _ in range(nsteps):
+                    sess.advance_step()
 
         if sess.status == "running":
             sess.status = "completed"
@@ -328,3 +389,4 @@ async def run_session(sess: SimSession) -> None:
     finally:
         _agv_sessions.pop(sess.agv_id, None)
         _sim_active_agvs.discard(sess.agv_id)
+        _sim_via.pop(sess.agv_id, None)

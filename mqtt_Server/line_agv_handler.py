@@ -6906,6 +6906,12 @@ class LineAGVHandler:
                     print(f"[LINE_AGV] {agv_id}: gửi Telegram cảnh báo vòng lặp off_route lỗi: {_e_tg_bl}")
                 try:
                     from task_queue import agv_task_queue as _atq_bl
+                    if dest_node:
+                        # Giữ CHẶNG ĐANG DỞ ở đầu hàng đợi (không tự chạy) để người vận hành bấm "Tiếp tục" sau khi xử lý xe,
+                        # thay vì mất lệnh và phải gửi lại từ đầu.
+                        from task_queue import CMD_GO_TO as _CGT_bl, CMD_GO_CHARGE as _CGC_bl
+                        _atq_bl.insert_next(agv_id, _CGC_bl if task_type in ("return_charge",) else _CGT_bl,
+                                            dest_node=str(dest_node))
                     _atq_bl.on_agv_completed(agv_id, notes='off_route_bounce_loop', auto_dispatch=False)
                 except Exception as _e_atq_bl:
                     print(f"[LINE_AGV] {agv_id}: dừng queue sau vòng lặp off_route lỗi: {_e_atq_bl}")
