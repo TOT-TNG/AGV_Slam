@@ -110,6 +110,7 @@ from line_agv_plan_builder import (
     ACTION_HOOK_LOWER,
     ACTION_DIR_BWD,
     ACTION_RUN,
+    ACTION_LIDAR_OFF,
     ACTION_WAIT_CHARGE,
     ACTION_TURN_R,
     ACTION_TURN_L,
@@ -5490,6 +5491,21 @@ class LineAGVHandler:
             print(f"[TRAFFIC] {agv_id}: flex_park error: {_e}")
             return False
 
+    @staticmethod
+    def _reverse_leg_lidar_off(node_tag: str, final_node: str) -> bool:
+        """Đoạn LÙI node_tag → final_node có cấu hình TẮT LIDAR không: node_tag đặt "Tắt LIDAR", hoặc cạnh node_tag→final_node (xe lùi qua cạnh)
+        tắt chiều lùi / cả 2 chiều. Dùng cho kế hoạch gửi tiếp tay (không đi qua bộ tạo kế hoạch chính nên không tự đọc cấu hình)."""
+        try:
+            from mqtt_client import map_manager as _mm_rl
+            from line_agv_plan_builder import build_edge_lidar as _bel
+            na = getattr(_mm_rl, "node_actions", {}) or {}
+            if str((na.get(str(node_tag)) or {}).get("lidar_off", "no")).lower() == "yes":
+                return True
+            el = _bel(getattr(_mm_rl, "roads", []) or [])
+            return el.get(f"{node_tag}_{final_node}") in ("both", "bwd")
+        except Exception:
+            return False
+
     def _send_reverse_into_charger(
         self, agv_id: str, route: "LineAGVRoute", node_tag: str, final_node: str,
     ) -> None:
@@ -5499,14 +5515,18 @@ class LineAGVHandler:
         — nó sẽ tính lại TỪ ĐẦU node_tag (rẽ lại lần nữa dù xe đã rẽ xong, xoay lố
         thêm 90°) — chỉ cần phần CÒN LẠI: đổi chiều lùi rồi chạy thẳng vào đích."""
         import uuid as _uuid_rc
+        steps_rc = [{"t": int(node_tag), "a": ACTION_DIR_BWD, "v": 0}]
+        if self._reverse_leg_lidar_off(node_tag, final_node):
+            # Xe đã dừng ở WAIT_SYS giữa chừng nên LIDAR_OFF của kế hoạch đầu (sau DIR_BWD) chưa kịp chạy: gửi lại ở đây để LIDAR chiều lùi tắt
+            steps_rc.append({"t": int(node_tag), "a": ACTION_LIDAR_OFF, "v": 0})
+        steps_rc += [
+            {"t": int(node_tag),   "a": ACTION_RUN,         "v": 0},
+            {"t": int(final_node), "a": ACTION_WAIT_CHARGE, "v": 0},
+        ]
         plan = {
             "c": "plan",
             "id": str(_uuid_rc.uuid4())[:8],
-            "d": [
-                {"t": int(node_tag),   "a": ACTION_DIR_BWD,     "v": 0},
-                {"t": int(node_tag),   "a": ACTION_RUN,         "v": 0},
-                {"t": int(final_node), "a": ACTION_WAIT_CHARGE, "v": 0},
-            ],
+            "d": steps_rc,
         }
         route.sent_cmd_id = plan["id"]
         route.sent_at      = time.time()
