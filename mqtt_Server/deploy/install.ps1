@@ -19,10 +19,17 @@ function Test-Cmd($name) {
     return [bool](Get-Command $name -ErrorAction SilentlyContinue)
 }
 
+# 'python' co the chi la shortcut Microsoft Store (App execution alias) - khong chay duoc that. Kiem tra bang --version.
+function Test-RealPython {
+    $c = Get-Command python -ErrorAction SilentlyContinue
+    if (-not $c -or $c.Source -like "*\WindowsApps\*") { return $false }
+    try { $v = & python --version 2>&1; return ($LASTEXITCODE -eq 0 -and "$v" -match "Python 3") } catch { return $false }
+}
+
 if (-not (Test-Cmd "winget")) {
     Write-Host "[INSTALL] Khong tim thay 'winget'. Tu cai Python/PostgreSQL/Mosquitto thu cong roi chay lai script." -ForegroundColor Yellow
 } else {
-    if (-not (Test-Cmd "python")) {
+    if (-not (Test-RealPython)) {
         Write-Host "[INSTALL] Cai Python..."
         winget install -e --id Python.Python.3.12 --accept-source-agreements --accept-package-agreements
     } else {
