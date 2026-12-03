@@ -52,6 +52,7 @@ class _Dev:
         self.raw = ""               # payload state THÔ gần nhất (nguyên văn thiết bị gửi)
         self.raw_at = None          # wall: lúc nhận raw
         self.logged_err = None      # chuỗi errors[] đã in log gần nhất (chỉ log khi ĐỔI)
+        self.logged_ms = None       # (floor, doorOpen, doorSensorValid, sensors) master đã in log gần nhất (chỉ log khi ĐỔI)
 
 
 class UelevHub:
@@ -112,11 +113,43 @@ class UelevHub:
             if RAW_LOG:
                 print(f"[UELEV][RAW] {d.elev}/{d.device}{' (retained)' if retained else ''}: {d.raw}")
             self._log_errors(d)
+            self._log_master_state(d)
             if not retained:
                 d.live_at = time.monotonic()
             self._log_link(d)
             self._log_acks(d)
             self._log_depart(d)
+
+    def _log_master_state(self, d: _Dev) -> None:
+        """In tầng/cửa MASTER BÁO (elevator.floor, doorOpen) cùng 4 chân cảm biến thô mỗi khi bộ giá trị này ĐỔI (không in định kỳ). Có kèm nhận xét khi
+        chân cảm biến và giá trị firmware tự suy ra MÂU THUẪN (cảm biến active-low: X4=0 cửa mở, X5/X6/X7=0 đang ở tầng 1/2/3) — hay gặp khi firmware
+        chưa suy ra đúng tầng/cửa từ chân dù chân đã đúng; lúc đó điều phối thang không bao giờ cho xe vào cabin."""
+        st = d.state
+        if not isinstance(st, P.MasterState):
+            return
+        sensors = dict(st.sensors or {})
+        key = (st.floor, st.door_open, st.door_sensor_valid, tuple(sorted(sensors.items())))
+        if key == d.logged_ms:
+            return
+        d.logged_ms = key
+        raw = ", ".join(f"{k}={v}" for k, v in sorted(sensors.items())) or "không có"
+        hints = []
+        try:
+            at = [int(k[1:]) - 4 for k, v in sensors.items() if k.lower().startswith("x") and k[1:].isdigit() and int(k[1:]) >= 5 and int(v) == 0]
+            if len(at) == 1 and st.floor != at[0]:
+                hints.append(f"chân báo cabin ở tầng {at[0]} (X{at[0] + 4}=0) nhưng master báo tầng={st.floor}")
+            elif len(at) > 1:
+                hints.append(f"{len(at)} chân tầng cùng =0 (mâu thuẫn)")
+            if "x4" in {k.lower() for k in sensors}:
+                x4 = int({k.lower(): v for k, v in sensors.items()}["x4"])
+                if x4 == 0 and st.door_open is not True:
+                    hints.append(f"chân X4=0 (cửa MỞ) nhưng master báo doorOpen={st.door_open}")
+                elif x4 == 1 and st.door_open is True:
+                    hints.append("chân X4=1 (cửa ĐÓNG) nhưng master báo doorOpen=True")
+        except Exception:
+            pass
+        print(f"[UELEV] {d.elev}/{d.device} tầng={st.floor} cửa(doorOpen)={st.door_open} cảm biến cửa hợp lệ={st.door_sensor_valid} | chân: {raw}"
+              + (f" | ⚠ {'; '.join(hints)} — firmware chưa suy ra đúng từ chân" if hints else ""))
 
     def _log_errors(self, d: _Dev) -> None:
         """In NGUYÊN VĂN errors[] thiết bị báo (và sensors thô của master) khi tập lỗi ĐỔI — cảnh báo trên giao diện lấy từ đây."""
