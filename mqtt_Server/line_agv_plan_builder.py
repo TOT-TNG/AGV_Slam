@@ -531,6 +531,9 @@ def _build_steps(
         if is_pre_final:
             print(f"[PLAN] {_agv} | node {tag}: DIR_BWD inserted (final_approach_bwd → dest={full_path[w_end]})")
 
+# LIDAR sau khi ĐỔI CHIỀU (DIR_BWD): xe có lidar trước và lidar sau; lệnh LIDAR_OFF chỉ tắt lidar của chiều đang chạy tại lúc gửi. Khi xe quay
+# 180° tại node rồi chuyển sang LÙI, lidar phía sau (chiều mới) vẫn BẬT → báo vật cản ngay (xe quay xong lùi về trạm). Vì vậy nếu LIDAR
+# đang cần TẮT (node/cạnh cấu hình tắt, hoặc đang trong chuỗi rẽ-quay đầu) thì gửi LẠI LIDAR_OFF NGAY SAU DIR_BWD, trước RUN.
         # ── Sinh steps ────────────────────────────────────────────────────────
         if turn_at_current is not None:
             # Nếu là node đầu tiên (global_i==0), không có N-1 prep → tự chèn LIDAR_OFF
@@ -558,6 +561,7 @@ def _build_steps(
                     # đích thay vì lùi (đúng lỗi thực tế: rẽ đúng nhưng không lùi).
                     steps.append({"t": tag, "a": ACTION_WAIT_SYS, "v": 0})
                     steps.append({"t": tag, "a": ACTION_DIR_BWD, "v": 0})
+                    steps.append({"t": tag, "a": ACTION_LIDAR_OFF, "v": 0})   # lidar chiều lùi (xem ghi chú đầu khối)
                 steps.append({"t": tag, "a": ACTION_RUN, "v": 0})
                 incoming_lidar_off = True   # LIDAR đã OFF cho rẽ tiếp
             else:
@@ -571,6 +575,8 @@ def _build_steps(
                     # Xem giải thích ở nhánh trên (PROTOCOL_GUIDE.md "Đổi chiều lùi").
                     steps.append({"t": tag, "a": ACTION_WAIT_SYS, "v": 0})
                     steps.append({"t": tag, "a": ACTION_DIR_BWD, "v": 0})
+                    if force_lidar_off:
+                        steps.append({"t": tag, "a": ACTION_LIDAR_OFF, "v": 0})   # lidar chiều lùi (xem ghi chú đầu khối)
                 steps.append({"t": tag, "a": ACTION_RUN, "v": 0})
 
         else:
@@ -598,6 +604,7 @@ def _build_steps(
                     # Xem giải thích ở trên (PROTOCOL_GUIDE.md "Đổi chiều lùi").
                     steps.append({"t": tag, "a": ACTION_WAIT_SYS, "v": 0})
                     steps.append({"t": tag, "a": ACTION_DIR_BWD, "v": 0})
+                    steps.append({"t": tag, "a": ACTION_LIDAR_OFF, "v": 0})   # lidar chiều lùi (xem ghi chú đầu khối)
                 steps.append({"t": tag, "a": ACTION_RUN, "v": 0})
                 incoming_lidar_off = True   # LIDAR đã OFF cho rẽ
             else:
@@ -619,8 +626,13 @@ def _build_steps(
                         incoming_lidar_off = True   # giữ tắt xuyên suốt lùi+chạy
                     # PROTOCOL_GUIDE.md "Đổi chiều lùi": dừng hẳn (WAIT_SYS)
                     # TRƯỚC khi đổi DIR_BWD — bắt buộc, không phải tuỳ chọn.
+                    if force_lidar_off and not _pre_final_needs_180spin:
+                        steps.append({"t": tag, "a": ACTION_LIDAR_OFF, "v": 0})
+                        incoming_lidar_off = True
                     steps.append({"t": tag, "a": ACTION_WAIT_SYS, "v": 0})
                     steps.append({"t": tag, "a": ACTION_DIR_BWD, "v": 0})
+                    if force_lidar_off or _pre_final_needs_180spin:
+                        steps.append({"t": tag, "a": ACTION_LIDAR_OFF, "v": 0})   # lidar chiều lùi (xem ghi chú đầu khối)
                     steps.append({"t": tag, "a": ACTION_RUN,     "v": 0})
                 else:
                     if not _skip_first_speed:
@@ -735,9 +747,14 @@ def build_edge_lidar(roads: list) -> dict:
         ldir = str(r.get("lidar_off_dir") or "none").strip().lower()
         if ldir in ("fwd", "bwd", "both"):
             result[f"{src}_{dst}"] = ldir
+            if ldir == "both":
+                # "Tắt cả 2 chiều" = áp dụng cho CẢ hai thứ tự đi qua cạnh (src→dst VÀ dst→src). Trước đây chỉ có key src_dst nên xe đi
+                # ngược cạnh (dst→src) vẫn BẬT lidar → báo vật cản dù cạnh đã cấu hình tắt cả 2 chiều.
+                result.setdefault(f"{dst}_{src}", "both")
         elif r.get("lidar_off"):
             # Fallback dữ liệu cũ (boolean): coi là cả 2 chiều
             result[f"{src}_{dst}"] = "both"
+            result.setdefault(f"{dst}_{src}", "both")
     return result
 
 
