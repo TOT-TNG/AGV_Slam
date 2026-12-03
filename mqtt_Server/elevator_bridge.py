@@ -64,6 +64,9 @@ AREA_CLEAR_TIMEOUT_S = float(os.getenv("ELEVATOR_AREA_CLEAR_TIMEOUT_S", "90") or
 AREA_ORPHAN_S = 30.0        # khóa còn mà không có chuyến nào chạy / không ai nhận → nhả (dự phòng)
 REVOKED_WARN_S = 30.0       # bị thu hồi quyền vào cabin quá lâu mà xe chưa vào → cảnh báo (không tự huỷ ride)
 ORPHAN_S = 8.0              # chủ ride không còn lệnh thang nào trong hàng đợi quá lâu → huỷ ride
+OFFLINE_RELEASE_S = float(os.getenv("ELEVATOR_AGV_OFFLINE_RELEASE_S", "60") or 60)
+#   xe OFFLINE quá chừng này mà chuyến thang chưa xong → huỷ chuyến + nhả khóa vùng/giữ cửa, GIỮ hàng đợi lệnh của xe và
+#   đặt xe vào trạng thái TẠM DỪNG lệnh thang (không tự đặt lại thang tới khi người vận hành bấm "Tiếp tục lệnh").
 RIDE_RETRY_S = 10.0         # ride lỗi khi xe CHƯA vào cabin: chờ chừng này rồi đặt lại thang (KHÔNG xoá hàng đợi của xe)
 
 
@@ -248,6 +251,8 @@ class _Ctx:
     revoked_at: float = 0.0       # lúc BOARD_REVOKED (0 = không bị thu hồi)
     revoked_warned: bool = False  # đã cảnh báo "bị thu hồi quá lâu mà xe chưa vào cabin" (log 1 lần)
     warned: bool = False          # đã log việc agv_boarded/agv_exited chưa được nhận (chỉ log 1 lần)
+    offline_since: float = 0.0    # lúc bắt đầu thấy xe offline (0 = đang online)
+    offline_warned: bool = False  # đã cảnh báo "xe offline TRONG cabin" (chỉ 1 lần mỗi đợt offline)
 
 
 class ElevatorBridge(_LegacyCoordinator):
@@ -265,6 +270,9 @@ class ElevatorBridge(_LegacyCoordinator):
         self._areas: Dict[str, dict] = {}
         self._retry: Dict[str, dict] = {}        # agv_id -> lần thử lại sau lỗi thang (không xoá hàng đợi)
         self._retry_n: Dict[str, int] = {}
+        # agv_id -> {"why", "since"}: xe TẠM DỪNG lệnh thang (offline lâu / thang bị reset): không đặt/gọi lại thang tự động,
+        # hàng đợi lệnh vẫn giữ nguyên; chỉ người vận hành bấm "Tiếp tục lệnh" (resume_agv) mới đặt lại thang.
+        self._paused: Dict[str, dict] = {}
         self._persisted: Dict[str, dict] = {}   # agv_id -> ngữ cảnh chuyến thang đã lưu DB (chiều vào/ra, plan thoát...) để NHẬN LẠI sau khi khởi động lại
         self._thread: Optional[threading.Thread] = None
         self._autostart = autostart_thread
@@ -478,6 +486,8 @@ class ElevatorBridge(_LegacyCoordinator):
             print(f"[ELEVATOR] {eid}: uelev_v2 chưa có cấu hình thang (map chưa nạp?) — không đặt được")
             return False
         import floor_nav
+        if agv_id in self._paused:
+            return False                          # tạm dừng lệnh thang: không đặt chuyến (lệnh được giữ, chạy lại khi "Tiếp tục")
         fa = floor_id.partition(">")[0]
         with self._lock:
             ctx = self._ctx.get(agv_id)
@@ -524,6 +534,8 @@ class ElevatorBridge(_LegacyCoordinator):
     def request_open(self, eid: str, floor_id: str, agv_id: str) -> bool:
         if not self._ensure():
             return False
+        if agv_id in self._paused:
+            return False                          # tạm dừng lệnh thang: không gọi thang
         fa = floor_id.partition(">")[0]
         with self._lock:
             ctx = self._ctx.get(agv_id)
@@ -687,6 +699,9 @@ class ElevatorBridge(_LegacyCoordinator):
         for agv_id, info in list(self._retry.items()):
             if now < info["due"]:
                 continue
+            if agv_id in self._paused and info["kind"] != "adopt":
+                info["due"] = now + 2.0         # tạm dừng: giữ lịch thử lại nhưng chưa chạy (resume_agv sẽ cho chạy)
+                continue
             try:
                 if info["kind"] == "adopt":
                     # Ride lỗi khi xe còn TRONG CABIN: nhận lại chuyến (xe đã ở trong — không cần xe online)
@@ -745,6 +760,9 @@ class ElevatorBridge(_LegacyCoordinator):
         now = time.monotonic()
         with self._lock:
             ctxs = list(self._ctx.values())
+        self._watch_offline(ctxs)
+        with self._lock:
+            ctxs = list(self._ctx.values())
         for ctx in ctxs:
             if ctx.exited or ctx.finished:
                 continue
@@ -770,6 +788,105 @@ class ElevatorBridge(_LegacyCoordinator):
                 print(f"[ELEVATOR] {ctx.eid}: {ctx.agv} đã ra khỏi cabin và không còn lệnh thang — huỷ chuyến mồ côi {ctx.ride_id}, nhả thang")
                 with self._lock:
                     self._supersede_ctx(ctx, "orphan_left_cabin")
+
+    # ── Xe offline / thang bị reset: nhả thang, TẠM DỪNG lệnh thang (giữ hàng đợi) ───────────────────────────
+    def is_paused(self, agv_id: str) -> bool:
+        return agv_id in self._paused
+
+    def paused_agvs(self) -> dict:
+        return {a: dict(v) for a, v in self._paused.items()}
+
+    def pause_agv(self, agv_id: str, why: str) -> None:
+        """Đặt xe vào trạng thái TẠM DỪNG lệnh thang. Log + cảnh báo đúng 1 lần (chỉ khi trạng thái đổi)."""
+        first = agv_id not in self._paused
+        self._paused[agv_id] = {"why": why, "since": self._mono()}
+        self._retry.pop(agv_id, None)
+        self._retry_n.pop(agv_id, None)
+        if first:
+            print(f"[ELEVATOR] {agv_id}: TẠM DỪNG lệnh thang ({why}) — giữ hàng đợi, KHÔNG tự đặt/gọi lại thang; "
+                  f"bấm 'Tiếp tục lệnh' khi xe sẵn sàng")
+            self._io.alert(agv_id, "ELEVATOR_PAUSED", f"Lệnh thang tạm dừng: {why}. Bấm 'Tiếp tục lệnh' khi xe sẵn sàng.")
+
+    def resume_agv(self, agv_id: str) -> bool:
+        """Người vận hành bấm 'Tiếp tục lệnh': bỏ tạm dừng và đặt lại thang cho lệnh thang đang treo của xe.
+        Trả True nếu xe đang ở trạng thái tạm dừng (đã được xử lý)."""
+        if agv_id not in self._paused:
+            return False
+        self._paused.pop(agv_id, None)
+        self._io.clear_alert(agv_id, "ELEVATOR_PAUSED")
+        print(f"[ELEVATOR] {agv_id}: TIẾP TỤC lệnh thang — đặt lại thang")
+        if agv_id in self._retry:
+            self._retry[agv_id]["due"] = self._mono()          # lệnh lỗi đã hẹn thử lại → chạy ngay
+            return True
+        import floor_nav
+        run = self._io.running(agv_id)
+        if run and run.get("command") == floor_nav.CMD_ELEV_BOOK:
+            self._io.insert_next(agv_id, floor_nav.CMD_ELEV_BOOK, run.get("dest_node"))
+            self._io.complete(agv_id, "elevator_resume")
+        elif run:
+            self._retry_ride_now(agv_id)
+        return True
+
+    def _release_offline_ctx(self, ctx: "_Ctx", offline_s: float) -> None:
+        """Xe offline quá OFFLINE_RELEASE_S: huỷ chuyến + nhả khóa vùng/giữ cửa thang, tạm dừng lệnh thang. Gọi KHÔNG giữ khóa."""
+        with self._lock:
+            if self._ctx.get(ctx.agv) is not ctx:
+                return
+            print(f"[ELEVATOR] {ctx.eid}: {ctx.agv} OFFLINE {offline_s:.0f}s — huỷ chuyến {ctx.ride_id}, nhả thang cho xe khác")
+            self._supersede_ctx(ctx, "agv_offline")
+        self.pause_agv(ctx.agv, f"xe offline {offline_s:.0f}s")
+
+    def _watch_offline(self, ctxs: list) -> None:
+        now = self._mono()
+        for ctx in ctxs:
+            if ctx.exited or ctx.finished:
+                continue
+            if self._io.agv_available(ctx.agv):
+                if ctx.offline_since:
+                    ctx.offline_since, ctx.offline_warned = 0.0, False
+                    self._io.clear_alert(ctx.agv, "ELEVATOR_AGV_OFFLINE_IN_CABIN")
+                continue
+            if ctx.offline_since <= 0:
+                ctx.offline_since = now
+                continue
+            off = now - ctx.offline_since
+            if off < OFFLINE_RELEASE_S:
+                continue
+            if ctx.boarded:
+                # xe offline TRONG cabin: không tự nhả (xe chắn cửa — cần người đưa xe ra), chỉ cảnh báo 1 lần
+                if not ctx.offline_warned:
+                    ctx.offline_warned = True
+                    msg = (f"Thang {ctx.eid}: {ctx.agv} offline {off:.0f}s khi đang TRONG cabin — cần người đưa xe ra "
+                           f"(thang không tự đóng cửa được khi xe còn chắn)")
+                    print(f"[ELEVATOR] ⚠️ {msg}")
+                    self._io.alert(ctx.agv, "ELEVATOR_AGV_OFFLINE_IN_CABIN", msg)
+                continue
+            self._release_offline_ctx(ctx, off)
+
+    def on_elevator_reset(self, eid: str) -> list:
+        """Người vận hành RESET thang `eid`: huỷ mọi chuyến CHƯA vào cabin của thang đó, nhả khóa vùng, đóng giữ cửa; các xe bị
+        ảnh hưởng chuyển sang TẠM DỪNG lệnh thang (hàng đợi giữ nguyên). Xe đang TRONG cabin giữ nguyên (xử lý bằng nhận lại chuyến).
+        Trả về danh sách xe bị tạm dừng."""
+        affected = []
+        with self._lock:
+            ctxs = [c for c in self._ctx.values() if c.eid == eid]
+            for c in ctxs:
+                if c.boarded and not c.exited:
+                    print(f"[ELEVATOR] {eid}: reset thang nhưng {c.agv} đang TRONG cabin — giữ chuyến (xe cần được đưa ra)")
+                    continue
+                self._supersede_ctx(c, "elevator_reset")
+                affected.append(c.agv)
+            # xe có lệnh thang đã hẹn thử lại (ride lỗi) cũng không được tự đặt lại sau khi reset
+            for agv_id, r in list(self._retry.items()):
+                if r.get("kind") != "adopt" and agv_id not in affected and not self._ctx.get(agv_id):
+                    affected.append(agv_id)
+        with self._lock:
+            inside = any(c.eid == eid and c.boarded and not c.exited for c in self._ctx.values())
+        if not inside:                       # có xe đang trong cabin → vẫn giữ khóa vùng (xe đó còn chắn)
+            self._release_area(eid, "thang bị reset")
+        for agv_id in affected:
+            self.pause_agv(agv_id, f"thang {eid} bị reset")
+        return affected
 
     def _left_cabin(self, ctx: "_Ctx") -> bool:
         """Thẻ hiện tại của xe nằm NGOÀI các node cabin của chuyến (xe biết vị trí)."""

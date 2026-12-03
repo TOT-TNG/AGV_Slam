@@ -130,6 +130,25 @@ check(calls == [("go_to", "20"), ("go_charge", None)], f"lệnh dở: đi thẳn
 check(M._is_loaded_session("L1"), "session L1 được đánh dấu pass-through")
 AR.agv_registry.get_config = orig_cfg
 
+print("[test] lệnh THANG đang tạm dừng (xe offline lâu / thang reset) → Tiếp tục = bỏ tạm dừng + đặt lại thang")
+import elevator_coordinator as _ecm
+class _FakeEC:
+    def __init__(self): self.paused = {A}; self.resumed = []
+    def is_paused(self, a): return a in self.paused
+    def resume_agv(self, a): self.paused.discard(a); self.resumed.append(a); return True
+_fec = _FakeEC(); _orig_ec = _ecm.elevator_coordinator; _ecm.elevator_coordinator = _fec
+_orig_av = mc._line_agv_available
+st = reset(tag=5); Q._running[A] = None
+mc._line_agv_available = lambda a: False
+try:
+    M._resume_agv_command(A); check(False, "xe offline phải bị từ chối")
+except ValueError as e:
+    check("offline" in str(e) and not _fec.resumed, f"offline → từ chối, vẫn tạm dừng: {e}")
+mc._line_agv_available = lambda a: True
+r = M._resume_agv_command(A)
+check(r.get("mode") == "elevator_resume" and _fec.resumed == [A], f"online → resume_agv gọi: {r}")
+_ecm.elevator_coordinator = _orig_ec; mc._line_agv_available = _orig_av
+
 print()
 print(f"KẾT QUẢ: {_p} pass, {_f} fail")
 raise SystemExit(1 if _f else 0)

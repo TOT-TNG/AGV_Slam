@@ -3533,6 +3533,19 @@ def _resume_agv_command(agv_id: str) -> dict:
         raise ValueError("Chưa biết vị trí xe — hãy đặt lại vị trí (set-tag) hoặc cho xe quét thẻ rồi thử lại")
     if st.driving:
         raise ValueError("Xe đang chạy — chờ xe dừng hẳn rồi bấm Tiếp tục")
+    # Lệnh THANG đang tạm dừng (xe offline lâu / thang bị reset): bỏ tạm dừng và đặt lại thang cho đúng lệnh thang đang treo
+    try:
+        from elevator_coordinator import elevator_coordinator as _ec_rs
+        if getattr(_ec_rs, "is_paused", lambda _a: False)(agv_id):
+            from mqtt_client import _line_agv_available as _avail_rs
+            if not _avail_rs(agv_id):
+                raise ValueError("Xe đang offline — bật xe/chờ xe online rồi bấm Tiếp tục")
+            _ec_rs.resume_agv(agv_id)
+            return {"resumed": True, "mode": "elevator_resume", "from_node": str(st.current_tag)}
+    except ValueError:
+        raise
+    except Exception as _e_er:
+        print(f"[RESUME] {agv_id}: tiếp tục lệnh thang lỗi: {type(_e_er).__name__}: {_e_er}")
     if st.task_lifecycle or st.hook_pending:
         raise ValueError("Xe đang chờ xác nhận lấy/giao hàng hoặc móc — hãy xác nhận bước đó thay vì Tiếp tục")
     run = _q.get_running(agv_id)
@@ -7992,7 +8005,18 @@ async def elevator_console_action(req: ElevatorActionRequest):
         if r.get("error"):      # thiết bị chưa từng báo tin trên broker → không biết factory/topic để gửi
             raise HTTPException(422, f"{r['error']}. Kiểm tra mã thang trong danh mục có trùng mã trên topic MQTT không (vd ELV01).")
         raise HTTPException(502, "Gửi lệnh MQTT thất bại (server chưa kết nối broker?)")
-    return {"success": True, **r}
+    paused: list = []
+    if act == "reset":
+        # Reset thang = huỷ chuyến của các xe CHƯA vào cabin + nhả khóa vùng/giữ cửa; lệnh của xe giữ nguyên nhưng TẠM DỪNG
+        # (không tự gọi lại thang) tới khi người vận hành bấm "Tiếp tục lệnh".
+        try:
+            from elevator_coordinator import elevator_coordinator as _ec_rs
+            _fn_rs = getattr(_ec_rs, "on_elevator_reset", None)
+            if _fn_rs is not None:
+                paused = list(_fn_rs(eid) or [])
+        except Exception as _e_rs:
+            print(f"[ELEVATOR] {eid}: xử lý sau reset thang lỗi: {type(_e_rs).__name__}: {_e_rs}")
+    return {"success": True, **r, **({"paused_agvs": paused} if act == "reset" else {})}
 
 
 @app.delete("/api/elevators/catalog/{elevator_id}")
