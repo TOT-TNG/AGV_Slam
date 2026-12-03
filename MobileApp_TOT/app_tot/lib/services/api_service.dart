@@ -172,6 +172,7 @@ class ApiService {
     String? sessionLabel,
     String? startNode,
     bool loaded = false,
+    bool cargo = true,
   }) async {
     final base = await baseUrl;
     final response = await http
@@ -187,6 +188,7 @@ class ApiService {
             if (sessionLabel != null) 'session_label':  sessionLabel,
             if (startNode != null)    'start_node':     startNode,
             if (loaded)               'loaded':         true,
+            if (!cargo)               'cargo':          false,
           }),
         )
         .timeout(const Duration(seconds: 15));

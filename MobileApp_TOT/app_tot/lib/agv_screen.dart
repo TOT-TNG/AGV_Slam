@@ -578,9 +578,33 @@ class _AGVManagementScreenState extends State<AGVManagementScreen> {
   }
 
   Future<void> _goCharge(String agvId) async {
+    // Hỏi xe đang có hàng hay không: có hàng → quy trình cũ (có thể ghé điểm tập kết thả hàng rồi mới về trạm);
+    // không hàng → về thẳng trạm.
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Về sạc — $agvId'),
+        content: Text('Xe đang có hàng không?' + String.fromCharCode(10) + String.fromCharCode(10) + '• Có hàng: về điểm tập kết thả hàng rồi mới về trạm (theo cấu hình xe).' + String.fromCharCode(10) + '• Không có hàng: về thẳng trạm sạc.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Hủy')),
+          OutlinedButton(onPressed: () => Navigator.pop(ctx, 'cargo'), child: const Text('Có hàng')),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF4CAF50)),
+            onPressed: () => Navigator.pop(ctx, 'nocargo'),
+            child: const Text('Không có hàng', style: TextStyle(color: Colors.white)),
+          ),
+        ],
+      ),
+    );
+    if (choice == null) return;
     try {
-      await ApiService.goCharge(agvId);
-      _showSnack('$agvId → trạm sạc', Colors.green);
+      await ApiService.dispatchCommand(
+        agvId: agvId,
+        command: 'go_charge',
+        sessionLabel: choice == 'cargo' ? 'Mobile → về sạc (có hàng)' : 'Mobile → về thẳng trạm (không hàng)',
+        cargo: choice == 'cargo',
+      );
+      _showSnack(choice == 'cargo' ? '$agvId → về sạc (có hàng)' : '$agvId → về thẳng trạm sạc', Colors.green);
       _fetchAgvs();
     } on ApiException catch (e) { _showSnack('Lỗi: ${e.message}', Colors.red); }
   }

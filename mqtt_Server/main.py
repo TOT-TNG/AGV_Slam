@@ -1708,7 +1708,7 @@ async def lifespan(app: FastAPI):
                         return send_line_command(cmd.agv_id, "run")
                     return send_instant_action(cmd.agv_id, "RESUME")
                 if cmd.command == CMD_GO_CHARGE:
-                    _stg_drop = _carry_return_staging(cmd.agv_id)
+                    _stg_drop = _charge_cmd_staging(cmd)
                     if _stg_drop:
                         # Chế độ carry_hook + drop_cart: ghé điểm thả cố định (tự thả xe
                         # hàng, tự đi tiếp) rồi mới về sạc → đổi lệnh đang chạy thành
@@ -6487,6 +6487,15 @@ async def _find_trailer_empty_staging_node(map_id: str, near_node: str | None = 
 _carry_cart_dropped: set = set()   # agv_id đã đi thả xe hàng ở lượt "về trạm" này (chặn lặp)
 
 
+def _charge_cmd_staging(cmd) -> str | None:
+    """Điểm thả/tập kết cần ghé TRƯỚC khi về sạc cho lệnh go_charge này. Lệnh KHÔNG CÓ HÀNG (dest_node = cờ CHARGE_NO_CARGO) → None:
+    về thẳng trạm. Lệnh có hàng → quy trình cũ (_carry_return_staging: chỉ khi xe carry_hook + drop_cart và đang kéo hàng)."""
+    from task_queue import CHARGE_NO_CARGO
+    if str(getattr(cmd, "dest_node", None) or "") == CHARGE_NO_CARGO:
+        return None
+    return _carry_return_staging(cmd.agv_id)
+
+
 def _carry_return_staging(agv_id: str) -> str | None:
     """Xe kéo ở chế độ carry_hook + return_mode=drop_cart, đang kéo xe hàng (móc
     đã nâng) và được lệnh "về trạm sạc" → trả node 'trailer_staging' (điểm thả cố
@@ -7115,6 +7124,7 @@ class ExecuteDispatchRequest(BaseModel):
     start_node:    str | None = None    # override vị trí xuất phát
     session_id:    str | None = None    # nhóm các bước của cùng 1 lượt workflow
     session_label: str | None = None    # tên workflow / nhãn hiển thị
+    cargo:         bool = True          # go_charge: True = xe CÓ hàng (quy trình cũ: ghé điểm thả/tập kết rồi về trạm nếu cấu hình drop_cart); False = về thẳng trạm
     loaded:        bool = False         # LỆNH DỞ: xe ĐÃ CÓ HÀNG sẵn (đã lấy trước khi lệnh cũ bị huỷ) → bỏ bước lấy hàng, đi thẳng tới điểm giao
 
 
@@ -7462,6 +7472,10 @@ async def execute_dispatch(req: ExecuteDispatchRequest):
             status_code=409,
             detail=f"AGV {agv_id} đang bị khóa do pin yếu — chỉ cho phép lệnh 'go_charge'",
         )
+
+    if command == "go_charge" and not req.cargo:
+        from task_queue import CHARGE_NO_CARGO
+        req.dest_node = CHARGE_NO_CARGO          # về sạc KHÔNG CÓ HÀNG: đi thẳng trạm
 
     # Lệnh dở (xe đã có hàng) luôn cần session để các node lấy hàng trên đường bị bỏ qua
     if req.loaded and command == CMD_GO_TO and not req.session_id:

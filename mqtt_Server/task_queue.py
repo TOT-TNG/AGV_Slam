@@ -24,6 +24,10 @@ CMD_RESUME    = "resume"
 # Lệnh thang máy (xem floor_nav.py / elevator_coordinator.py): dest_node mang tham số dạng chuỗi
 from floor_nav import CMD_ELEV_BOOK, CMD_ELEV_CALL, CMD_ELEV_RIDE, CMD_ELEV_RELEASE
 
+# Lệnh go_charge KHÔNG CÓ HÀNG: dest_node mang cờ này (go_charge không dùng dest_node nên dùng làm cờ — lưu DB + giữ qua mọi đường dựng lại
+# lệnh: off_route, resume…). Xe đi thẳng về trạm, không ghé điểm thả/tập kết dù cấu hình return_mode=drop_cart.
+CHARGE_NO_CARGO = "no_cargo"
+
 CMD_LABELS = {
     CMD_GO_TO:     "Đi đến điểm",
     CMD_GO_CHARGE: "Đi sạc pin",
@@ -70,8 +74,10 @@ class QueuedCommand:
             "cmd_id":        self.cmd_id,
             "agv_id":        self.agv_id,
             "command":       self.command,
-            "command_label": CMD_LABELS.get(self.command, self.command),
-            "dest_node":     self.dest_node,
+            "command_label": (CMD_LABELS.get(self.command, self.command)
+                              + (" (không hàng)" if self.command == CMD_GO_CHARGE and self.dest_node == CHARGE_NO_CARGO else "")),
+            "no_cargo":      bool(self.command == CMD_GO_CHARGE and self.dest_node == CHARGE_NO_CARGO),
+            "dest_node":     (None if (self.command == CMD_GO_CHARGE and self.dest_node == CHARGE_NO_CARGO) else self.dest_node),   # cờ nội bộ — không hiển thị như một node
             "queued_at":     self.queued_at,
             "started_at":    self.started_at,
             "completed_at":  self.completed_at,
@@ -339,6 +345,9 @@ class AGVTaskQueue:
         Kế thừa session_id từ lệnh đang chạy để không bị tách nhóm.
         """
         running = self._running.get(agv_id)
+        if (command == CMD_GO_CHARGE and running is not None and running.command == CMD_GO_CHARGE
+                and running.dest_node == CHARGE_NO_CARGO):
+            dest_node = CHARGE_NO_CARGO        # dựng lại lệnh về sạc (off_route/resume…) vẫn giữ "không có hàng"
         cmd = QueuedCommand(
             cmd_id=str(uuid.uuid4())[:8],
             agv_id=agv_id,
