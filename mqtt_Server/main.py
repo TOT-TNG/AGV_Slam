@@ -5727,6 +5727,22 @@ def _dispatch_go_to(agv_id: str, dest_node: str, start_node: str | None = None,
                     # Staging transit: đi đến vị trí chờ tạm, không dừng lấy hàng giữa đường.
                     # Việc lấy hàng sẽ xảy ra khi dispatch delivery thực sự sau staging.
                     continue
+                if (_acfg == 'wait_user'
+                        and (_node_cfg.get('team') not in (None, '') or _node_cfg.get('supply_group'))
+                        and str(_node_cfg.get('trailer_staging') or '').lower() != 'yes'
+                        and str(path[_si]) != str(dest_node)):
+                    # Node TỔ trung gian: chỉ dừng nếu là đích của chính lượt này (hoặc của lệnh
+                    # cùng session đang xếp hàng); tổ khác trên đường → đi ngang qua.
+                    _qd = set()
+                    if session_id:
+                        try:
+                            _qd = {str(x) for x in _atq_pick.session_queued_dests(agv_id, session_id, "go_to")}
+                        except Exception:
+                            _qd = set()
+                    if str(path[_si]) not in _qd:
+                        print(f"[DISPATCH] {agv_id}: bỏ qua node tổ {path[_si]} "
+                              f"(không phải tổ đích {dest_node}) — đi ngang qua")
+                        continue
                 if _acfg == 'wait_sys' and session_id:
                     # Lượt cấp hàng: chỉ dừng tại điểm cấp THỰC SỰ cần cho lượt này
                     # (tổ đang giao + các tổ đang chờ). Tránh dừng nhầm tại supply node

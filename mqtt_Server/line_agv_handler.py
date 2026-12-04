@@ -5909,10 +5909,17 @@ class LineAGVHandler:
           - roundtrip  : luôn False (hành vi cũ)."""
         try:
             mode = agv_registry.op_mode(agv_id)
-            if mode == "roundtrip":
-                return False
             from mqtt_client import map_manager as _mm_cs
             act = (getattr(_mm_cs, 'node_actions', {}) or {}).get(str(tag)) or {}
+            # Node TỔ (điểm giao, DROPOFF có 'team'): nâng/hạ móc do người làm thủ công →
+            # chỉ dừng chờ xác nhận, KHÔNG tự hạ/nâng móc, mọi chế độ.
+            if (act.get('team') not in (None, '')
+                    and str(act.get('locationType') or '').upper() == 'DROPOFF'
+                    and str(act.get('trailer_staging') or '').strip().lower() != 'yes'
+                    and not self._is_tow_pickup_target(agv_id, str(tag))):
+                return True
+            if mode == "roundtrip":
+                return False
             if str(act.get('trailer_staging') or '').strip().lower() == 'yes':
                 return False
             if mode == "carry_fixed":
