@@ -27,6 +27,8 @@ ACTION_LIDAR_ON    = 21   # Bật cảm biến vật cản (sau TURN xong)
 ACTION_WAIT_CHARGE = 35   # Đến trạm sạc: đèn vàng + cảm biến, chờ
 ACTION_HOOK_RAISE  = 30   # Nâng móc (xe rơ-moóc/đầu kéo) — gửi qua instantActions, không phải trong plan
 ACTION_HOOK_LOWER  = 31   # Hạ móc (xe rơ-moóc/đầu kéo) — bình thường do cảm biến xe tự làm, không server gửi
+ACTION_MUSIC_SUPPLY = 24  # Nhạc cấp liệu — đặt TRƯỚC bước dừng (WAIT_SYS/WAIT_USER) cùng thẻ, firmware mới: dừng không còn tự bật nhạc
+ACTION_MUSIC_ARRIVE = 37  # Nhạc đến tổ / cấp hàng (nhạc WAIT_USER trước đây) — đặt TRƯỚC bước dừng cùng thẻ; đặt SAU WAIT_USER thì không phát
 ACTION_REVERSE_BLIND = 36 # Lùi mù theo thời gian (v = ms) — chỉ dùng khi xe rơ-moóc rời trạm sạc để quay đầu
 
 SPEED_FAST     = 120   # byte mặc định khi edge không cấu hình speed
@@ -43,6 +45,28 @@ def ms_to_speed_byte(speed_ms: float) -> int:
     if speed_ms <= 0:
         return SPEED_FAST
     return max(10, min(255, int(speed_ms * _SPEED_FACTOR)))
+
+
+def arrival_music_action(node_cfg: dict | None, wait_action: int, task_type: str = "delivery") -> int | None:
+    """Mã nhạc cần chèn TRƯỚC bước dừng ở node đích, hoặc None (không nhạc).
+    Chỉ node ĐẶC BIỆT cần người xác nhận mới có nhạc:
+      • điểm cấp hàng (supply_group)                                     → 24 nhạc cấp liệu
+      • node có cấu hình Tổ (team) / lấy hàng rỗng (trailer_empty_staging) / thả hàng đầy (trailer_staging) /
+        vai trò lấy-thả (trailer_role pickup|drop)                       → 37 nhạc đến tổ / cấp hàng
+    Node thường, đoạn lùi tạm (transit), về trạm sạc, thang máy/cửa tự động: KHÔNG nhạc. Chỉ áp dụng khi bước dừng là
+    WAIT_USER hoặc WAIT_SYS."""
+    if wait_action not in (ACTION_WAIT_USER, ACTION_WAIT_SYS) or task_type in ("transit", "return_charge"):
+        return None
+    cfg = node_cfg or {}
+    if cfg.get("supply_group"):
+        return ACTION_MUSIC_SUPPLY
+    team = cfg.get("team")
+    if (team not in (None, "")
+            or str(cfg.get("trailer_role") or "").strip().lower() in ("drop", "pickup")
+            or str(cfg.get("trailer_staging") or "").strip().lower() == "yes"
+            or str(cfg.get("trailer_empty_staging") or "").strip().lower() == "yes"):
+        return ACTION_MUSIC_ARRIVE
+    return None
 
 
 def _act_name(a: int | None) -> str:
@@ -415,8 +439,12 @@ def _build_steps(
                     _arr = ACTION_WAIT_CHARGE
                 else:
                     _arr = ACTION_WAIT_SYS
+                _music = arrival_music_action(node_cfg, _arr, task_type)
+                if _music is not None:
+                    steps.append({"t": tag, "a": _music, "v": 0})      # nhạc PHẢI đứng trước bước dừng cùng thẻ
                 steps.append({"t": tag, "a": _arr, "v": 0})
-                print(f"[PLAN] {_agv} | node {tag}: {_act_name(_arr)} (arrival, task={task_type}, arrival_cfg={arrival_cfg!r})")
+                print(f"[PLAN] {_agv} | node {tag}: {_act_name(_arr)} (arrival, task={task_type}, arrival_cfg={arrival_cfg!r})"
+                      f"{f' + nhạc {_music}' if _music is not None else ''}")
             else:
                 steps.append({"t": tag, "a": ACTION_WAIT_SYS, "v": 0})
             break
