@@ -464,6 +464,17 @@ class AGVTaskQueue:
     def restore_pending(self) -> list:
         return sorted(self._restore_pending)
 
+    def drop_restored(self, agv_id: str) -> int:
+        """Người vận hành gửi lệnh MỚI trong lúc hàng đợi KHÔI PHỤC sau khi khởi động lại còn chờ chạy: huỷ các lệnh cũ đó (lệnh mới
+        thay thế) — nếu không chúng nằm phía sau chuỗi mới và chạy nhầm sang đích cũ. Trả về số lệnh đã huỷ (0 nếu không có)."""
+        if agv_id not in self._restore_pending:
+            return 0
+        self._restore_pending.discard(agv_id)
+        n = self.cancel_queue(agv_id)
+        if n:
+            print(f"[QUEUE] {agv_id}: lệnh MỚI của người vận hành thay thế {n} lệnh khôi phục cũ — đã huỷ lệnh cũ")
+        return n
+
     def pop_restored(self, agv_id: str) -> bool:
         """Bỏ AGV khỏi danh sách chờ khôi phục. True nếu trước đó đang chờ."""
         had = agv_id in self._restore_pending

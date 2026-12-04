@@ -4585,8 +4585,18 @@ def _dispatch_go_to(agv_id: str, dest_node: str, start_node: str | None = None,
         # Thay vì raise error, notify queue để chạy lệnh kế tiếp
         print(f"[DISPATCH] {agv_id}: đã ở tại {dest_node} — auto-complete, dispatch tiếp")
         try:
-            from task_queue import agv_task_queue as _atq_done
-            _atq_done.on_agv_completed(agv_id, notes="already_at_dest")
+            from task_queue import agv_task_queue as _atq_done, CMD_GO_TO as _CGT_done
+            # CHỈ hoàn tất đúng lệnh go_to tới đích này. Lệnh đang chạy lúc này có thể đã là lệnh KHÁC (sự kiện "xe tới thẻ" đã hoàn
+            # tất go_to này và lệnh kế đã được lấy ra chạy) — hoàn tất nhầm sẽ lấy 2 lệnh khỏi hàng đợi cùng lúc, gửi 2 plan ngược
+            # chiều (đã gây xe quay về phía thang sau khi ra khỏi cabin).
+            _run_done = _atq_done._running.get(agv_id)
+            if (_run_done is not None and _run_done.command == _CGT_done
+                    and str(_run_done.dest_node) == str(dest_node)):
+                _atq_done.on_agv_completed(agv_id, notes="already_at_dest")
+            else:
+                print(f"[DISPATCH] {agv_id}: lệnh đang chạy không phải go_to {dest_node} "
+                      f"({getattr(_run_done, 'command', None)} {getattr(_run_done, 'dest_node', None)}) — "
+                      f"đã được hoàn tất bởi sự kiện tới nơi, không hoàn tất lần nữa")
         except Exception:
             pass
         return True
@@ -7523,6 +7533,14 @@ async def execute_dispatch(req: ExecuteDispatchRequest):
         from task_queue import CHARGE_NO_CARGO
         req.dest_node = CHARGE_NO_CARGO          # về sạc KHÔNG CÓ HÀNG: đi thẳng trạm
 
+    # Lệnh MỚI thay thế hàng đợi khôi phục sau khi server khởi động lại (chưa chạy): huỷ lệnh cũ để không chạy nhầm sang đích cũ
+    _dropped_restored = 0
+    if command in (CMD_GO_TO, "go_charge", "go_wait"):
+        try:
+            _dropped_restored = await asyncio.to_thread(agv_task_queue.drop_restored, agv_id)
+        except Exception as _e_dr:
+            print(f"[QUEUE] {agv_id}: huỷ lệnh khôi phục cũ lỗi: {_e_dr}")
+
     # ── Loại lệnh: đi từ điểm tới điểm (point) hay giao hàng (delivery) ──────────────────────────
     if command in (CMD_GO_TO, "go_charge", "go_wait"):
         _ms = (req.mission or "").strip().lower()
@@ -7567,6 +7585,7 @@ async def execute_dispatch(req: ExecuteDispatchRequest):
             "command":    command,
             "dest_node":  req.dest_node,
             "status":     "collecting",
+            "dropped_restored": _dropped_restored,
             "queue_size": agv_task_queue.queue_size(agv_id),
             "message":    f"Đang gom lệnh cấp hàng cho {agv_id}…",
         }
@@ -7598,6 +7617,7 @@ async def execute_dispatch(req: ExecuteDispatchRequest):
         "dest_node":  req.dest_node,
         "start_node": req.start_node,
         "status":     "dispatched" if dispatched else "queued",
+        "dropped_restored": _dropped_restored,
         "queue_size": agv_task_queue.queue_size(agv_id),
         "message":    (
             f"Lệnh đã được gửi đến {agv_id}"
