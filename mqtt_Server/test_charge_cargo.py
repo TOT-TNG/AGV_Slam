@@ -71,7 +71,7 @@ check(n.dest_node is None, "insert_next khi lệnh chạy là go_charge có hàn
 print("[test] API dispatch: cargo=false → dest_node mang cờ")
 class Rq:
     agv_id = A; command = "go_charge"; dest_node = None; start_node = None; session_id = None; session_label = None
-    loaded = False; cargo = False
+    loaded = False; cargo = False; mission = None
 AR.agv_registry.all_ids = lambda: [A]
 AR.agv_registry.is_line = lambda a: True
 Q._running[A] = None; Q._queues.pop(A, None)

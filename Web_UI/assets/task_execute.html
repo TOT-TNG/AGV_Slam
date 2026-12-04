@@ -663,6 +663,13 @@
         onmouseover="this.style.background='rgba(147,0,10,.4)'" onmouseout="this.style.background='rgba(255,80,80,.08)'">
         <span class="material-symbols-outlined" style="font-size:14px">emergency</span><span data-i18n="emg_stop">DỪNG KHẨN CẤP</span>
       </button>
+      <label style="display:flex;align-items:center;gap:5px;font-size:11px;color:#cbd5e1" title="Loại lệnh. Đi tới điểm: xe chỉ đi từ vị trí hiện tại tới điểm chọn rồi DỪNG (không lấy hàng, không tự về trạm). Giao hàng: lấy hàng ở điểm lấy hàng rỗng → giao → về thẳng trạm. Thang máy và cửa tự động luôn được dùng khi cần.">
+        Loại lệnh
+        <select id="mission-type" style="background:#0f1623;color:#e2e8f0;border:1px solid rgba(255,255,255,.15);border-radius:6px;padding:3px 6px;font-size:11px">
+          <option value="point">Đi tới điểm</option>
+          <option value="delivery">Giao hàng</option>
+        </select>
+      </label>
       <label style="display:flex;align-items:center;gap:5px;font-size:11px;color:#cbd5e1;cursor:pointer" title="Lệnh dở: xe đã có hàng sẵn (lệnh trước bị huỷ giữa đường) — bỏ bước lấy hàng, đi thẳng tới điểm giao rồi về trạm">
         <input type="checkbox" id="mission-loaded"> Xe đã có hàng (lệnh dở)
       </label>
@@ -1376,11 +1383,29 @@ function onWorkflowChange(){
     el.innerHTML=selWf.steps.map((s,i)=>`<div><span style="color:#424754">${i+1}.</span> ${s.label||s.type||s.action||JSON.stringify(s)}</div>`).join('');
   } else { el.style.display='none'; }
   wfSteps = parseWfSteps(selWf);
+  applyDefaultMission();
   selNodes = {};
   activeStepIdx = wfSteps.findIndex(s=>s.needsDest);
   if(activeStepIdx < 0) activeStepIdx = 0;
   renderStepSelectors();
   renderMap(); updateSummary(); updateStartBtn();
+}
+
+// ── Loại lệnh: "point" (đi từ điểm tới điểm, tới đích là dừng) | "delivery" (giao hàng: lấy hàng → giao → về thẳng trạm) ──
+function defaultMissionFor(wf){
+  if(!wf) return 'point';
+  try{ const saved=localStorage.getItem('wfMission_'+wf.template_id); if(saved==='point'||saved==='delivery') return saved; }catch(e){}
+  const hasCharge=(wfSteps||[]).some(s=>s.cmd==='go_charge');
+  const n=(wf.name||'').toLowerCase();
+  return (hasCharge || /giao|cấp hàng|cap hang|deliver|supply/.test(n)) ? 'delivery' : 'point';
+}
+function applyDefaultMission(){
+  const el=document.getElementById('mission-type'); if(!el) return;
+  el.value=defaultMissionFor(selWf);
+}
+function currentMission(){
+  const el=document.getElementById('mission-type');
+  return (el&&el.value==='delivery')?'delivery':'point';
 }
 
 // ── Parse workflow thành danh sách bước có cấu trúc ───────────────────────
@@ -1758,8 +1783,8 @@ async function _popSend(cmd){
       if((document.getElementById('agv-pop-loaded')||{}).checked){       // LỆNH DỞ: xe đã có hàng → đi thẳng tới điểm giao rồi về trạm
         const dest=kind==='team'?y:x;
         const sid=(crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2));
-        d=await post('/api/execute/dispatch',{agv_id:id,command:'go_to',dest_node:dest,session_id:sid,session_label:'Lệnh dở (xe đã có hàng)',loaded:true});
-        await post('/api/execute/dispatch',{agv_id:id,command:'go_charge',session_id:sid,session_label:'Lệnh dở (xe đã có hàng)',loaded:true});
+        d=await post('/api/execute/dispatch',{agv_id:id,command:'go_to',dest_node:dest,session_id:sid,session_label:'Lệnh dở (xe đã có hàng)',loaded:true,mission:'delivery'});
+        await post('/api/execute/dispatch',{agv_id:id,command:'go_charge',session_id:sid,session_label:'Lệnh dở (xe đã có hàng)',loaded:true,mission:'delivery'});
         say(`✓ ${id}: lệnh dở — đi thẳng tới node ${dest} rồi về trạm`,true);
         setTimeout(loadAgvs,800);
         return;
@@ -1771,7 +1796,7 @@ async function _popSend(cmd){
         label=`Tổ ${x} (chu trình rơ-moóc)`;
       }else{
         const dest=kind==='team'?y:x;
-        d=await post('/api/execute/dispatch',{agv_id:id,command:'go_to',dest_node:dest,session_label:'Lệnh từ bản đồ'});
+        d=await post('/api/execute/dispatch',{agv_id:id,command:'go_to',dest_node:dest,session_label:'Lệnh từ bản đồ',mission:'point'});
         label=`đi tới node ${dest}`;
       }
     }else{
@@ -3046,6 +3071,10 @@ function updateStartBtn(){
 }
 
 // ── Execute ────────────────────────────────────────────────────────────────
+document.addEventListener('change',e=>{
+  if(e.target&&e.target.id==='mission-type'&&selWf){ try{ localStorage.setItem('wfMission_'+selWf.template_id,e.target.value); }catch(_){} }
+});
+
 function startMission(){
   if(!selAgv||!selWf||!wfSteps.length) return;
   if(wfSteps.filter(s=>s.needsDest).some(s=>!selNodes[s.idx])) return;
@@ -3110,6 +3139,7 @@ async function doDispatch(){
   let firstQueued=null, sentCount=0, failCount=0;
   const hasMoveStep=wfSteps.some(s=>s.cmd==='go_to');
   const lastStepIsCharge=wfSteps.length>0&&wfSteps[wfSteps.length-1].cmd==='go_charge';
+  const mission=currentMission();     // point = tới đích là dừng | delivery = lấy hàng → giao → về thẳng trạm
 
   // Sinh session_id chung cho toàn bộ lượt dispatch này
   const sessionId = crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36)+Math.random().toString(36).slice(2);
@@ -3121,8 +3151,8 @@ async function doDispatch(){
     const startNode=(i===0&&selStartNode)?String(selStartNode.name_id):null;
     const payload={
       agv_id:selAgv.agv_id, command:s.cmd, dest_node:destNode, start_node:startNode,
-      session_id:sessionId, session_label:sessionLabel,
-      loaded:!!(document.getElementById('mission-loaded')||{}).checked,
+      session_id:sessionId, session_label:sessionLabel, mission,
+      loaded:mission==='delivery'&&!!(document.getElementById('mission-loaded')||{}).checked,
     };
     try{
       const r=await fetch(`${API}/api/execute/dispatch`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
@@ -3133,10 +3163,10 @@ async function doDispatch(){
     }catch(e){ toast(`✗ ${_t('toast_step')} ${i+1}: ${_t('toast_err_conn')}`,'error'); failCount++; }
   }
   // Tự động về trạm sạc sau khi hoàn thành tất cả điểm đích
-  if(sentCount>0 && hasMoveStep && !lastStepIsCharge){
+  if(mission==='delivery' && sentCount>0 && hasMoveStep && !lastStepIsCharge){
     try{
       const r=await fetch(`${API}/api/execute/dispatch`,{method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({agv_id:selAgv.agv_id,command:'go_charge',session_id:sessionId,session_label:sessionLabel,loaded:!!(document.getElementById('mission-loaded')||{}).checked})});
+        body:JSON.stringify({agv_id:selAgv.agv_id,command:'go_charge',session_id:sessionId,session_label:sessionLabel,mission:'delivery',loaded:!!(document.getElementById('mission-loaded')||{}).checked})});
       if(r.ok){ sentCount++; const d=await r.json(); if(d.status==='queued'&&!firstQueued) firstQueued=d; }
     }catch(e){ console.warn('[AUTO_CHARGE]',e); }
   }
@@ -4458,6 +4488,7 @@ async function multiDispatch() {
           map_id:    currentMapId,
           session_id:    sessionId,
           session_label: sessionLabel,
+          mission:       'delivery',
           label:     step.type === 'pickup'
             ? `${_t('multi_pickup_cmd')} ${step.teams.join(',')}`
             : `${_t('multi_deliver_cmd')} ${step.team}`,
@@ -4471,7 +4502,7 @@ async function multiDispatch() {
     await fetch(`${API}/api/execute/dispatch`, {
       method: 'POST',
       headers: {'Content-Type':'application/json'},
-      body: JSON.stringify({ agv_id: agvId, command: 'go_charge', map_id: currentMapId,
+      body: JSON.stringify({ agv_id: agvId, command: 'go_charge', map_id: currentMapId, mission: 'delivery',
                              session_id: sessionId, session_label: sessionLabel, label: _t('multi_charge_cmd') })
     });
   } catch(e) {}

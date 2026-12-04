@@ -5581,7 +5581,8 @@ def _dispatch_go_to(agv_id: str, dest_node: str, start_node: str | None = None,
         # (trailer_empty_staging, trailer_staging, điểm cấp supply wait_sys/wait_user) — KHÔNG dừng. Cửa tự động và thang máy
         # vẫn xử lý bình thường (nhánh door_id bên dưới không bị ảnh hưởng).
         _pass_through_pickups = (_atq_pick.heading_to_special(agv_id) or _is_sim_agv      # chạy thử nghiệm cũng chỉ đi qua
-                                 or _is_loaded_session(session_id))                          # lệnh dở: xe đã có hàng
+                                 or _is_loaded_session(session_id)                           # lệnh dở: xe đã có hàng
+                                 or _is_point_session(session_id))                           # lệnh đi điểm→điểm: chỉ ĐI QUA mọi điểm lấy/thả
 
         split_idx = None
         for _si in range(1, len(path) - 1):
@@ -7139,6 +7140,19 @@ class ExecuteDispatchRequest(BaseModel):
     session_label: str | None = None    # tên workflow / nhãn hiển thị
     cargo:         bool = True          # go_charge: True = xe CÓ hàng (quy trình cũ: ghé điểm thả/tập kết rồi về trạm nếu cấu hình drop_cart); False = về thẳng trạm
     loaded:        bool = False         # LỆNH DỞ: xe ĐÃ CÓ HÀNG sẵn (đã lấy trước khi lệnh cũ bị huỷ) → bỏ bước lấy hàng, đi thẳng tới điểm giao
+    mission:       str | None = None    # "point" = đi từ điểm tới điểm (tới đích là DỪNG, không lấy hàng/không tự về trạm) | "delivery" = giao hàng (lấy hàng → giao → về thẳng trạm). Không gửi: có session_id → delivery (như cũ), không có → point
+
+
+# Loại lệnh được mã hoá ngay trong session_id (đi theo lệnh vào hàng đợi, lưu DB, kế thừa qua insert_next/off_route/khôi phục
+# sau khi khởi động lại — không cần thêm cột DB): session bắt đầu bằng "pt-" = lệnh ĐI TỪ ĐIỂM TỚI ĐIỂM.
+POINT_SESSION_PREFIX = "pt-"
+# Chiều VỀ của lệnh giao hàng: mặc định về THẲNG trạm (không lấy hàng đầy / không thả staging dọc đường). Đặt =1 để bật lại
+# chu trình cũ của xe rơ-moóc/xe kéo (lấy đầy theo từng Tổ → thả staging → sạc).
+DELIVERY_FULL_PICKUP_ON_RETURN = os.getenv("DELIVERY_FULL_PICKUP_ON_RETURN", "0").strip().lower() in ("1", "true", "yes", "on")
+
+
+def _is_point_session(session_id) -> bool:
+    return bool(session_id) and str(session_id).startswith(POINT_SESSION_PREFIX)
 
 
 # Các session "lệnh dở – xe đã có hàng": trong session này xe CHỈ ĐI QUA mọi điểm lấy/cấp hàng (không dừng), vì hàng đã trên xe.
@@ -7290,6 +7304,20 @@ async def _finalize_supply_batch(key: tuple) -> None:
     except Exception as _e_bt:
         print(f"[BATCH] {agv_id}: kiem tra lay hang rong (xe ro-moc) loi: {_e_bt}")
 
+    # Xe CHỞ (carry) cũng lấy hàng ở điểm cấu hình "lấy hàng rỗng" (trailer_empty_staging) trước khi đi giao — khi các đích KHÔNG có
+    # điểm cấp riêng theo Tổ (supply_group): nếu đích có điểm cấp thì giữ cách cũ (lấy ở điểm cấp của Tổ đó).
+    if (not _is_trailer_family_bt and _has_delivery_leg and not _loaded_bt and not required):
+        try:
+            _map_id_cy = info.get("resolved_map_id") or info.get("raw_map") if info else None
+            if _map_id_cy:
+                _empty_cy = await _find_trailer_empty_staging_node(
+                    str(_map_id_cy), near_node=current_node, exclude_agv=agv_id)
+                if _empty_cy and str(_empty_cy) != str(current_node)                         and str(_empty_cy) not in {str(d) for (c, d, s) in cmds if c == CMD_GO_TO and d}:
+                    _trailer_pickup_node = str(_empty_cy)
+                    print(f"[BATCH] {agv_id}: xe chở — lấy hàng ở điểm lấy hàng rỗng {_trailer_pickup_node} trước khi giao")
+        except Exception as _e_cy:
+            print(f"[BATCH] {agv_id}: tìm điểm lấy hàng rỗng cho xe chở lỗi: {_e_cy}")
+
     # Sắp xếp lại thứ tự thả rỗng theo khoảng cách: node nào GẶP TRƯỚC trên
     # đường đi ra (tính từ vị trí hiện tại/vừa rời trạm) thì ghé TRƯỚC (chỉ
     # xác nhận thủ công), node XA NHẤT trên đường ra ghé CUỐI (thả thật).
@@ -7338,7 +7366,7 @@ async def _finalize_supply_batch(key: tuple) -> None:
     # nhiên đi ngang các node lấy đầy theo đúng thứ tự ngược đó trong 1 VÒNG DUY
     # NHẤT, không cần quay lại đường cũ.
     _full_pickup_nodes: list[str] = []
-    if _is_trailer_family_bt and _map_id_bt:
+    if _is_trailer_family_bt and _map_id_bt and DELIVERY_FULL_PICKUP_ON_RETURN:
         _seen_full_pickup: set[str] = set()
         for d in _all_drop_dests_pretrim:
             _d_na = na.get(str(d)) or {}
@@ -7402,7 +7430,8 @@ async def _finalize_supply_batch(key: tuple) -> None:
         from line_agv_handler import _pending_empty_pickup_legs as _pepl_bt
         # Đánh dấu TRƯỚC khi enqueue — arrival handler cần thấy dấu này ngay
         # khi xe tới (cùng pattern với execute_trailer_roundtrip / _dispatch_go_to).
-        _pepl_bt.add((agv_id, _trailer_pickup_node))
+        if _is_trailer_family_bt:        # dấu "điểm lấy rỗng" chỉ dùng cho luồng móc (rơ-moóc/xe kéo); xe chở chỉ dừng chờ xác nhận
+            _pepl_bt.add((agv_id, _trailer_pickup_node))
         final.append((CMD_GO_TO, _trailer_pickup_node, None))
     final.extend((CMD_GO_TO, str(sup), None) for sup in required)
 
@@ -7422,6 +7451,10 @@ async def _finalize_supply_batch(key: tuple) -> None:
             continue
         if _idx == _charge_idx and _post_pickup_nodes:
             final.extend((CMD_GO_TO, _pk, None) for _pk in _post_pickup_nodes)
+        if c == CMD_GO_CHARGE and not d and _has_delivery_leg:
+            # Chiều VỀ của lệnh giao hàng: về THẲNG trạm (hàng đã giao) — không ghé điểm thả/tập kết (drop_cart) nữa.
+            from task_queue import CHARGE_NO_CARGO as _CNC_bt
+            d = _CNC_bt
         final.append((c, d, s))
     if _charge_idx is None and _post_pickup_nodes:
         final.extend((CMD_GO_TO, _pk, None) for _pk in _post_pickup_nodes)
@@ -7490,6 +7523,23 @@ async def execute_dispatch(req: ExecuteDispatchRequest):
         from task_queue import CHARGE_NO_CARGO
         req.dest_node = CHARGE_NO_CARGO          # về sạc KHÔNG CÓ HÀNG: đi thẳng trạm
 
+    # ── Loại lệnh: đi từ điểm tới điểm (point) hay giao hàng (delivery) ──────────────────────────
+    if command in (CMD_GO_TO, "go_charge", "go_wait"):
+        _ms = (req.mission or "").strip().lower()
+        if _ms not in ("point", "delivery"):
+            _ms = "delivery" if ((req.session_id and not _is_point_session(req.session_id)) or req.loaded) else "point"
+        if _ms == "point":
+            # Tới đích là DỪNG: không gom lượt cấp hàng, không chèn lấy hàng, không tự về trạm, đi thẳng qua mọi điểm lấy/thả
+            # hàng dọc đường. Thang máy và cửa tự động vẫn dùng bình thường (nằm trong _dispatch_go_to).
+            if not _is_point_session(req.session_id):
+                req.session_id = POINT_SESSION_PREFIX + (str(req.session_id) if req.session_id else uuid.uuid4().hex[:8])
+            req.loaded = False
+        else:
+            if _is_point_session(req.session_id):
+                req.session_id = str(req.session_id)[len(POINT_SESSION_PREFIX):] or None
+            if not req.session_id:
+                req.session_id = ("loaded-" if req.loaded else "dv-") + uuid.uuid4().hex[:8]
+
     # Lệnh dở (xe đã có hàng) luôn cần session để các node lấy hàng trên đường bị bỏ qua
     if req.loaded and command == CMD_GO_TO and not req.session_id:
         req.session_id = "loaded-" + uuid.uuid4().hex[:8]
@@ -7500,7 +7550,7 @@ async def execute_dispatch(req: ExecuteDispatchRequest):
     # Chờ ~1s thu thập đủ các lệnh cùng session rồi sinh lệnh lấy hàng tại TẤT CẢ
     # điểm cấp TRƯỚC, mới giao. Tránh xe chạy khi chưa biết đủ lượt → đi tới-lui.
     # Chỉ gom go_to/go_charge/go_wait; stop/resume vẫn xử lý tức thì.
-    if (agv_registry.is_line(agv_id) and req.session_id
+    if (agv_registry.is_line(agv_id) and req.session_id and not _is_point_session(req.session_id)
             and command in (CMD_GO_TO, "go_charge", "go_wait")):
         key = (agv_id, req.session_id)
         batch = _supply_batch.setdefault(

@@ -485,6 +485,7 @@ class _AGVManagementScreenState extends State<AGVManagementScreen> {
           sessionId: sessionId,
           sessionLabel: sessionLabel,
           loaded: loaded,
+          mission: 'delivery',
         );
         ok++;
       } catch (_) { fail++; }
@@ -498,6 +499,7 @@ class _AGVManagementScreenState extends State<AGVManagementScreen> {
         sessionId: sessionId,
         sessionLabel: sessionLabel,
         loaded: loaded,
+        mission: 'delivery',
       );
     } catch (_) {}
 
@@ -526,6 +528,7 @@ class _AGVManagementScreenState extends State<AGVManagementScreen> {
         sessionId: sid,
         sessionLabel: slbl,
         loaded: loaded,
+        mission: 'delivery',
       );
       if (addCharge) {
         await ApiService.dispatchCommand(
@@ -535,6 +538,7 @@ class _AGVManagementScreenState extends State<AGVManagementScreen> {
           sessionId: sid,
           sessionLabel: slbl,
           loaded: loaded,
+          mission: 'delivery',
         );
       }
       final s = r['status']?.toString() ?? '';

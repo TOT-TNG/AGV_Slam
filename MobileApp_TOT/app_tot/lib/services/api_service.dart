@@ -173,6 +173,7 @@ class ApiService {
     String? startNode,
     bool loaded = false,
     bool cargo = true,
+    String? mission,   // 'point' = đi tới điểm rồi dừng | 'delivery' = giao hàng (lấy hàng → giao → về thẳng trạm)
   }) async {
     final base = await baseUrl;
     final response = await http
@@ -189,6 +190,7 @@ class ApiService {
             if (startNode != null)    'start_node':     startNode,
             if (loaded)               'loaded':         true,
             if (!cargo)               'cargo':          false,
+            if (mission != null)      'mission':        mission,
           }),
         )
         .timeout(const Duration(seconds: 15));

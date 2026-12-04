@@ -96,7 +96,7 @@ check(M._is_loaded_session("L1") and not M._is_loaded_session("Z") and not M._is
 
 print("[test] dispatch loaded không session → tự sinh session loaded-…")
 class Rq:
-    agv_id = A; command = "go_to"; dest_node = "9"; start_node = None; session_id = None; session_label = None; loaded = True
+    agv_id = A; command = "go_to"; dest_node = "9"; start_node = None; session_id = None; session_label = None; loaded = True; mission = None
 M._supply_batch.clear()
 orig_is_line = AR.agv_registry.is_line
 AR.agv_registry.is_line = lambda a: True
@@ -126,7 +126,7 @@ check(calls[:1] == [("go_to", "10")], f"bình thường: ghé điểm cấp 10 t
 calls.clear()
 M._supply_batch[(A, "L1")] = {"commands": [("go_to", "20", None), ("go_charge", None, None)], "task": None, "session_label": "x", "loaded": True}
 asyncio.run(M._finalize_supply_batch((A, "L1")))
-check(calls == [("go_to", "20"), ("go_charge", None)], f"lệnh dở: đi thẳng giao rồi về sạc: {calls}")
+check(calls == [("go_to", "20"), ("go_charge", "no_cargo")], f"lệnh dở: đi thẳng giao rồi về sạc: {calls}")
 check(M._is_loaded_session("L1"), "session L1 được đánh dấu pass-through")
 AR.agv_registry.get_config = orig_cfg
 
