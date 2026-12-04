@@ -34,7 +34,9 @@ class Timing:
     # --- điều kiện chuyển pha ---
     arrival_stable_s: float = 0.5       # (đúng tầng + cửa mở) phải liên tục đủ lâu (cũ: delay 200 ms)
     wrong_floor_s: float = 1.0          # cabin ở tầng thật khác tầng mong đợi liên tục đủ lâu -> sai tầng
-    hold_verify_s: float = 10.0         # giữ cửa rồi kiểm lại (khớp firmware master: 10 s; cũ: 5 s)
+    hold_verify_s: float = 10.0         # giữ cửa rồi kiểm lại: MỨC CHỜ TỐI ĐA (khớp firmware master: 10 s; cũ: 5 s)
+    hold_door_stable_s: float = 2.0     # có cảm biến cửa: đúng tầng + doorOpen liên tục chừng này là cho xe vào (không chờ đủ hold_verify_s).
+                                        # 0 = tắt (luôn chờ cố định hold_verify_s như cũ). Không có cảm biến cửa hợp lệ: chờ cố định hold_verify_s.
     hold_timeout_s: float = 0.0         # chờ thiết bị xác nhận doorHold; 0 = chờ tới khi được xác nhận
     # --- timeout theo pha ---
     queue_timeout_s: float = 0.0        # 0 = chờ vô hạn

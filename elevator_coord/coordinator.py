@@ -455,7 +455,8 @@ class ElevatorUnit:
             self._fail(r, "elevator_timeout", now)
 
     def _st_holding(self, r: Ride, now: float) -> None:
-        if self._master_gone(now):
+        # Cabin hay rớt sóng ngay lúc cửa mở/đóng (vùng chết Wi-Fi) → dung sai dài như pha BOARDING, không fail sớm.
+        if self.master.unavailable_for(now) > max(self.t.device_offline_s, self.t.boarding_offline_s):
             return self._fail(r, "master_offline", now)
         m = self.master.device_id
         c = self._cmd(r, "hold", m, P.ACT_HOLD_DOOR, {"ttlS": self.t.hold_ttl_s}, now)
@@ -470,10 +471,24 @@ class ElevatorUnit:
         self._keepalive(r, "hold", m, P.ACT_HOLD_DOOR, {"ttlS": self.t.hold_ttl_s}, now, send_first=False)
         if self._wrong_floor(r, r.from_floor, now):
             return self._begin_recovery(r, now)
-        if now - r.phase["hold_ok_at"] < self.t.hold_verify_s:
-            return
-        if not (ms.floor == r.from_floor and self._door_ok(ms)):
-            return self._begin_recovery(r, now)       # cabin rời đi/cửa đóng trong lúc kiểm lại
+        elapsed = now - r.phase["hold_ok_at"]
+        if ms.door_sensor_valid and self.t.hold_door_stable_s > 0:
+            # Có cảm biến cửa thật: đúng tầng đón + cửa MỞ liên tục hold_door_stable_s là cho xe vào ngay (không chờ mù đủ
+            # hold_verify_s). doorOpen chập chờn thì đếm lại từ đầu. Quá hold_verify_s mà vẫn chưa đạt → khắc phục.
+            ok = ms.floor == r.from_floor and ms.door_open is True
+            if not self._stable(r, "hold_door", ok, now, self.t.hold_door_stable_s):
+                if elapsed < self.t.hold_verify_s:
+                    return
+                return self._begin_recovery(r, now)
+            if "hold_door_ok_logged" not in r.phase:
+                r.phase["hold_door_ok_logged"] = True
+                log.info("%s: cửa mở ổn định %.1fs sau khi giữ cửa (%.1fs) — cho xe vào", r.ride_id,
+                         self.t.hold_door_stable_s, elapsed)
+        else:
+            if elapsed < self.t.hold_verify_s:
+                return
+            if not (ms.floor == r.from_floor and self._door_ok(ms)):
+                return self._begin_recovery(r, now)       # cabin rời đi/cửa đóng trong lúc kiểm lại
         if r.data.get("hall_used"):
             caller = self.callers[r.from_floor]
             rc = self._cmd(r, "rel_hall", caller.device_id, P.ACT_RELEASE_HALL, None, now)

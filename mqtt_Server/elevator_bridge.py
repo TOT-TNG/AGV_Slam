@@ -251,6 +251,8 @@ class _Ctx:
     revoked_at: float = 0.0       # lúc BOARD_REVOKED (0 = không bị thu hồi)
     revoked_warned: bool = False  # đã cảnh báo "bị thu hồi quá lâu mà xe chưa vào cabin" (log 1 lần)
     warned: bool = False          # đã log việc agv_boarded/agv_exited chưa được nhận (chỉ log 1 lần)
+    ready_at: float = 0.0         # lúc xe tới node chờ (request_open) — mốc đo thời gian tới BOARD_ALLOWED
+    exit_allowed_at: float = 0.0  # lúc EXIT_ALLOWED — mốc đo thời gian tới khi xe ra khỏi cabin
     offline_since: float = 0.0    # lúc bắt đầu thấy xe offline (0 = đang online)
     offline_warned: bool = False  # đã cảnh báo "xe offline TRONG cabin" (chỉ 1 lần mỗi đợt offline)
 
@@ -549,6 +551,8 @@ class ElevatorBridge(_LegacyCoordinator):
             if peek and not ctx.w_b:
                 ctx.w_b = str(peek[3] or "")
             if self._coord is not None:
+                if not ctx.ready_at:
+                    ctx.ready_at = time.monotonic()
                 self._coord.agv_ready(ctx.ride_id)           # xe tới node chờ → được gọi Bộ gọi tầng
             if ctx.board_allowed and not ctx.revoked:
                 done_now = True
@@ -1057,7 +1061,8 @@ class ElevatorBridge(_LegacyCoordinator):
             corridor = [str(ctx.cab_b), str(ctx.w_b)]
         self._areas[ctx.eid] = {"agv": ctx.agv, "nodes": set(corridor), "since": self._mono(),
                                 "timeout": AREA_CLEAR_TIMEOUT_S, "why": "xe đang thoát hành lang thang"}
-        print(f"[ELEVATOR] {ctx.eid}: khóa vùng thang giữ tới khi {ctx.agv} đi qua mốc thoát (ra khỏi hành lang {corridor})")
+        _dt_x = f" — {time.monotonic() - ctx.exit_allowed_at:.1f}s sau EXIT_ALLOWED" if ctx.exit_allowed_at else ""
+        print(f"[ELEVATOR] {ctx.eid}: khóa vùng thang giữ tới khi {ctx.agv} đi qua mốc thoát (ra khỏi hành lang {corridor}){_dt_x}")
         d_out = ctx.exit_dir or ("bwd" if ctx.entry_dir == "fwd" else "fwd")
         self._set_cabin_floor(ctx.cab_b, ctx.fb)
         self._io.sync_exit_state(ctx.agv, ctx.cab_b, d_out)
@@ -1104,7 +1109,8 @@ class ElevatorBridge(_LegacyCoordinator):
             ctx.board_allowed, ctx.revoked = True, False
             ctx.revoked_at = 0.0
             self._set_cabin_floor(ctx.cab_a, ctx.fa)        # cabin ở tầng đón: hướng rẽ tới/ra node chờ tính theo mặt cabin này
-            print(f"[ELEVATOR] {ctx.eid}: cabin mở cửa tầng {ctx.fa} — {ctx.agv} được VÀO")
+            _dt_b = f" (sau {time.monotonic() - ctx.ready_at:.1f}s kể từ lúc xe tới node chờ)" if ctx.ready_at else ""
+            print(f"[ELEVATOR] {ctx.eid}: cabin mở cửa tầng {ctx.fa} — {ctx.agv} được VÀO{_dt_b}")
             if ctx.waiting_call:
                 ctx.waiting_call = False
                 self._register_tail(ctx)
@@ -1120,6 +1126,7 @@ class ElevatorBridge(_LegacyCoordinator):
         elif ev.type == T.EXIT_ALLOWED:
             ctx.exit_allowed = True
             ctx.last_run_at = time.monotonic()
+            ctx.exit_allowed_at = ctx.last_run_at
             self._set_cabin_floor(ctx.cab_b, ctx.fb)
             print(f"[ELEVATOR] {ctx.eid}: tới tầng {ctx.fb} và mở cửa — {ctx.agv} được RA (gửi run)")
             self._io.send_run(ctx.agv)
