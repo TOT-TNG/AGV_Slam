@@ -1,4 +1,4 @@
-"""Test: lệnh GIAO HÀNG (batch): lấy hàng ở điểm lấy hàng rỗng (cả xe chở) → giao → về THẲNG trạm.
+"""Test: lệnh GIAO HÀNG (batch): lấy hàng ở điểm lấy hàng rỗng (cả xe chở) → giao → ghé điểm thả hàng → về trạm.
 Chạy: PYTHONIOENCODING=utf-8 python test_delivery_batch.py"""
 import asyncio
 
@@ -63,18 +63,18 @@ def run(agv_type, na, cmds, loaded=False, full=False):
 
 DELIVER = [(CMD_GO_TO, "20", None), (CMD_GO_CHARGE, None, None)]
 
-print("[test] xe CHỞ, đích không có điểm cấp riêng: lấy hàng ở điểm lấy rỗng → giao → về THẲNG trạm")
+print("[test] xe CHỞ, đích không có điểm cấp riêng: lấy hàng ở điểm lấy rỗng → giao → ghé điểm thả → về trạm")
 r = run("carry", {"20": {"team": 3}}, DELIVER)
-check(r == [(CMD_GO_TO, "5"), (CMD_GO_TO, "20"), (CMD_GO_CHARGE, CHARGE_NO_CARGO)], f"{r}")
+check(r == [(CMD_GO_TO, "5"), (CMD_GO_TO, "20"), (CMD_GO_TO, "81"), (CMD_GO_CHARGE, None)], f"{r}")
 
 print("[test] xe CHỞ, đích CÓ điểm cấp (supply_group): giữ cách cũ — lấy ở điểm cấp, không thêm điểm lấy rỗng")
 na = {"20": {"team": 3}, "10": {"arrival_action": "wait_sys", "supply_group": [3]}}
 r = run("carry", na, DELIVER)
-check(r[0] == (CMD_GO_TO, "10") and (CMD_GO_TO, "5") not in r, f"{r}")
+check(r[0] == (CMD_GO_TO, "10") and (CMD_GO_TO, "5") not in r and r[-2:] == [(CMD_GO_TO, "81"), (CMD_GO_CHARGE, None)], f"{r}")
 
 print("[test] xe CHỞ, lệnh dở (đã có hàng): không lấy hàng")
 r = run("carry", {"20": {"team": 3}}, DELIVER, loaded=True)
-check((CMD_GO_TO, "5") not in r and r[0] == (CMD_GO_TO, "20"), f"{r}")
+check((CMD_GO_TO, "5") not in r and r == [(CMD_GO_TO, "20"), (CMD_GO_TO, "81"), (CMD_GO_CHARGE, None)], f"{r}")
 
 print("[test] xe CHỞ đang đứng sẵn ở điểm lấy rỗng: không đi lại")
 mc.get_agv_runtime_info = lambda a: {"current_node": "5", "resolved_map_id": "M1", "agv_state": {}}
@@ -86,16 +86,27 @@ print("[test] chỉ có go_charge (không giao gì): không lấy hàng, giữ n
 r = run("carry", {}, [(CMD_GO_CHARGE, None, None)])
 check(r == [(CMD_GO_CHARGE, None)], f"{r}")
 
-print("[test] xe rơ-moóc/kéo: lấy rỗng → giao → về THẲNG trạm (KHÔNG lấy đầy/thả staging nữa)")
+print("[test] xe rơ-moóc/kéo: lấy rỗng → giao → ghé điểm THẢ hàng (staging) → về trạm (KHÔNG lấy đầy theo Tổ)")
 na_t = {"20": {"trailer_role": "drop", "trailer_drop_teams": [3]}}
 r = run("tow", na_t, DELIVER)
-check(r == [(CMD_GO_TO, "5"), (CMD_GO_TO, "20"), (CMD_GO_CHARGE, CHARGE_NO_CARGO)], f"{r}")
+check(r == [(CMD_GO_TO, "5"), (CMD_GO_TO, "20"), (CMD_GO_TO, "81"), (CMD_GO_CHARGE, None)], f"{r}")
 check(not _resolve_calls, f"không tìm điểm lấy đầy: {_resolve_calls}")
+
+print("[test] xe kéo có móc ĐANG NÂNG sẵn (về trạm thẳng nên móc còn nâng): giao hàng VẪN đi lấy hàng rỗng trước")
+from line_agv_handler import line_agv_handler as _H
+_st = _H.state_store.get_or_create(A)
+for hs in ("raised", "lowered", None):
+    _st.hook_state = hs
+    r = run("tow", na_t, DELIVER)
+    check(r == [(CMD_GO_TO, "5"), (CMD_GO_TO, "20"), (CMD_GO_TO, "81"), (CMD_GO_CHARGE, None)], f"hook_state={hs}: {r}")
+_st.hook_state = "raised"
+r = run("tow", na_t, DELIVER, loaded=True)
+check((CMD_GO_TO, "5") not in r, f"tick 'xe đã có hàng' thì bỏ lấy hàng: {r}")
 
 print("[test] bật DELIVERY_FULL_PICKUP_ON_RETURN=1: chu trình cũ (lấy đầy → staging) trở lại")
 r = run("tow", na_t, DELIVER, full=True)
 check((CMD_GO_TO, "30") in r and (CMD_GO_TO, "81") in r, f"{r}")
-check(r[-1] == (CMD_GO_CHARGE, CHARGE_NO_CARGO), "vẫn về thẳng trạm ở cuối")
+check(r[-1] == (CMD_GO_CHARGE, None) and r.count((CMD_GO_TO, "81")) == 1, "staging chỉ ghé 1 lần, rồi về trạm")
 
 AR.agv_registry.get_config = orig_cfg
 print()

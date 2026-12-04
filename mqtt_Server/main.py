@@ -7300,10 +7300,11 @@ async def _finalize_supply_batch(key: tuple) -> None:
         _hook_attached_target_bt = 'raised' if _agv_type_bt == 'tow' else 'lowered'
         if _is_trailer_family_bt and _has_delivery_leg and not _loaded_bt:
             _map_id_bt = info.get("resolved_map_id") or info.get("raw_map") if info else None
-            from line_agv_handler import line_agv_handler as _lah_bt
-            _lstate_bt = _lah_bt.state_store.get(agv_id)
-            _hook_state_bt = getattr(_lstate_bt, 'hook_state', None) if _lstate_bt else None
-            if _hook_state_bt != _hook_attached_target_bt and _map_id_bt:
+            # Lệnh GIAO HÀNG luôn đi lấy hàng ở điểm lấy hàng rỗng TRƯỚC — KHÔNG phụ thuộc trạng thái móc hiện tại. (Trước đây bỏ bước
+            # này khi móc đã nâng; nhưng chiều về giờ là về THẲNG trạm nên xe về sạc với móc còn nâng → lần giao sau bị bỏ qua lấy hàng.)
+            # Việc nâng/hạ móc tại điểm lấy do quy trình móc sẵn có xử lý: móc đã nâng sẵn thì thôi, đang hạ thì nâng
+            # (_maybe_preraise_tow_hook + _handle_trailer_hook_arrival). Muốn bỏ lấy hàng: tick "Xe đã có hàng (lệnh dở)".
+            if _map_id_bt:
                 _empty_node_bt = await _find_trailer_empty_staging_node(
                     str(_map_id_bt), near_node=current_node, exclude_agv=agv_id)
                 if _empty_node_bt and str(_empty_node_bt) != str(current_node):
@@ -7431,6 +7432,21 @@ async def _finalize_supply_batch(key: tuple) -> None:
         if _staging_bt and _staging_bt not in _post_pickup_nodes:
             _post_pickup_nodes.append(_staging_bt)
 
+    # Chiều VỀ của lệnh GIAO HÀNG: phải ghé điểm THẢ hàng (trailer_staging, gần trạm) để thả rồi mới về trạm sạc. (Không còn lấy đầy
+    # theo từng Tổ — xem DELIVERY_FULL_PICKUP_ON_RETURN.) Việc nâng/hạ móc tại Tổ là thủ công; tại điểm thả quy trình móc sẵn có tự xử lý.
+    if _has_delivery_leg and not _post_pickup_nodes:
+        try:
+            _map_id_dr = info.get("resolved_map_id") or info.get("raw_map") if info else None
+            if _map_id_dr:
+                _dest_nodes_dr = [str(d) for (c, d, s) in cmds if c == CMD_GO_TO and d]
+                _stg_dr = await _find_trailer_staging_node(
+                    str(_map_id_dr), near_node=(_dest_nodes_dr[-1] if _dest_nodes_dr else current_node), exclude_agv=agv_id)
+                if _stg_dr and str(_stg_dr) not in _dest_nodes_dr:
+                    _staging_bt = str(_stg_dr)
+                    _post_pickup_nodes.append(_staging_bt)
+        except Exception as _e_dr:
+            print(f"[BATCH] {agv_id}: tìm điểm thả hàng chiều về lỗi: {_e_dr}")
+
     # Lệnh cuối: [lấy hàng rỗng xe rơ-moóc (nếu cần)] + [lấy hàng tại điểm cấp carry]
     # + [TẤT CẢ lệnh giao gốc, bỏ pickup tường minh trùng] + [TẤT CẢ lấy-đầy-theo-tổ
     # theo thứ tự xa staging trước + staging cuối cùng — chèn ngay TRƯỚC lệnh
@@ -7461,10 +7477,6 @@ async def _finalize_supply_batch(key: tuple) -> None:
             continue
         if _idx == _charge_idx and _post_pickup_nodes:
             final.extend((CMD_GO_TO, _pk, None) for _pk in _post_pickup_nodes)
-        if c == CMD_GO_CHARGE and not d and _has_delivery_leg:
-            # Chiều VỀ của lệnh giao hàng: về THẲNG trạm (hàng đã giao) — không ghé điểm thả/tập kết (drop_cart) nữa.
-            from task_queue import CHARGE_NO_CARGO as _CNC_bt
-            d = _CNC_bt
         final.append((c, d, s))
     if _charge_idx is None and _post_pickup_nodes:
         final.extend((CMD_GO_TO, _pk, None) for _pk in _post_pickup_nodes)
