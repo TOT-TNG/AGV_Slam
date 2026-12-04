@@ -6,7 +6,7 @@ from collections import deque
 
 import main as M
 import mqtt_client as mc
-from task_queue import agv_task_queue as Q, QueuedCommand, CMD_GO_TO, STATUS_RUNNING, STATUS_QUEUED
+from task_queue import agv_task_queue as Q, QueuedCommand, CMD_GO_TO, CMD_GO_CHARGE, STATUS_RUNNING, STATUS_QUEUED
 import agv_registry as AR
 
 _p = _f = 0
@@ -87,6 +87,28 @@ print("[test] không có hàng đợi khôi phục → dropped_restored = 0, l�
 reset()
 res3 = asyncio.run(M.execute_dispatch(Rq()))
 check(res3.get("dropped_restored") == 0 and res3["status"] == "dispatched", f"{res3.get('status')}")
+
+print("[test] expect_cmd_id: chỉ hoàn tất ĐÚNG lệnh (vd bước nhả thang không hoàn tất nhầm go_to đang chạy)")
+reset()
+Q._running[A] = mk("go7", CMD_GO_TO, "7", STATUS_RUNNING)
+Q._queues[A] = deque([mk("chg", CMD_GO_CHARGE, None)])
+Q.on_agv_completed(A, notes="elevator_released", expect_cmd_id="rel")       # rel đã xong từ trước
+check(Q._running[A] is not None and Q._running[A].cmd_id == "go7" and len(Q._queues[A]) == 1,
+      f"go_to 7 vẫn chạy, go_charge chưa bị kéo ra: {Q._running[A] and Q._running[A].cmd_id} q={len(Q._queues[A])}")
+Q.on_agv_completed(A, notes="x", expect_cmd_id="go7")
+check(Q._running[A] is not None and Q._running[A].cmd_id == "chg", "đúng lệnh thì hoàn tất và chạy lệnh kế")
+
+print("[test] hai luồng cùng hoàn tất đúng 1 lệnh: chỉ lấy ĐÚNG 1 lệnh kế (không chạy chồng)")
+import threading
+reset()
+Q._running[A] = mk("go33", CMD_GO_TO, "33", STATUS_RUNNING)
+Q._queues[A] = deque([mk("rel", "elev_release", "ELV01"), mk("go7", CMD_GO_TO, "7"), mk("chg", CMD_GO_CHARGE, None)])
+sent.clear()
+ts = [threading.Thread(target=lambda: Q.on_agv_completed(A, notes="t", expect_cmd_id="go33")) for _ in range(8)]
+[t.start() for t in ts]; [t.join() for t in ts]
+check(Q._running[A] is not None and Q._running[A].cmd_id == "rel" and len(Q._queues[A]) == 2,
+      f"chỉ 'rel' được chạy, còn 2 lệnh trong hàng đợi: {Q._running[A] and Q._running[A].cmd_id} q={len(Q._queues[A])}")
+check(sent.count(("elev_release", "ELV01")) == 1 and len(sent) == 1, f"chỉ dispatch 1 lần: {sent}")
 
 print()
 print(f"KẾT QUẢ: {_p} pass, {_f} fail")

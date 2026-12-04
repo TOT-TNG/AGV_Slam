@@ -5824,7 +5824,7 @@ class LineAGVHandler:
             self._routes.pop(agv_id, None)
             traffic_coordinator.deregister(agv_id)
             print(f"[LINE_AGV] {agv_id}: tới node {state.current_tag} (chặng đi thang) — tự động đi tiếp: {q[0].get('command')}")
-            _atq_el.on_agv_completed(agv_id, notes="elev_leg")
+            _atq_el.on_agv_completed(agv_id, notes="elev_leg", expect_cmd_id=run.get("cmd_id"))   # chỉ hoàn tất ĐÚNG chặng đã nhận diện (luồng dispatch có thể đã hoàn tất nó)
             return True
         except Exception as e:
             print(f"[LINE_AGV] {agv_id}: kiểm tra chặng thang lỗi: {type(e).__name__}: {e}")

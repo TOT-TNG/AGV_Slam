@@ -956,6 +956,23 @@ class ElevatorBridge(_LegacyCoordinator):
             agv_id=agv_id, initial_prev_tag=str(wa))
         return plan["d"]
 
+    @staticmethod
+    def _exit_lidar_cfg(cab: int, wb: int, exit_dir: str) -> tuple:
+        """(tắt lidar đoạn cabin→thẻ thoát?, node thẻ thoát cũng tắt lidar?) theo cấu hình map: node cabin lidar_off=yes, hoặc cạnh
+        cabin→thẻ thoát có lidar_off_dir khớp chiều ra ('both' hoặc đúng chiều)."""
+        try:
+            import floor_nav
+            from line_agv_plan_builder import build_edge_lidar
+            mm = floor_nav._mm()
+            na = getattr(mm, "node_actions", None) or {}
+            node_off = str((na.get(str(cab)) or {}).get("lidar_off", "no")).lower() == "yes"
+            wb_off = str((na.get(str(wb)) or {}).get("lidar_off", "no")).lower() == "yes"
+            eld = build_edge_lidar(getattr(mm, "roads", None) or []).get(f"{cab}_{wb}")
+            edge_off = eld is not None and (eld == "both" or eld == exit_dir)
+            return (node_off or edge_off), wb_off
+        except Exception:
+            return False, False
+
     def plan_tail(self, agv_id: str, order: dict):
         ctx = self._ctx.get(agv_id)
         if ctx is None or not ctx.tail or ctx.exited or not isinstance(order, dict) or order.get("c") != "plan":
@@ -989,12 +1006,27 @@ class ElevatorBridge(_LegacyCoordinator):
                 return order
         else:
             d_out = ACT_DIR_FWD if xp["exit_dir"] == "fwd" else ACT_DIR_BWD
-            tail = [{"t": cab, "a": ACT_LIDAR_ON, "v": 0}, {"t": cab, "a": d_out, "v": 0}]
-            if LIDAR_GATE_ACTION:
-                tail.append({"t": cab, "a": LIDAR_GATE_ACTION, "v": 0})
-            tail += [{"t": cab, "a": ACT_RUN, "v": 0}, {"t": wb, "a": ACT_WAIT_SYS, "v": 0}]
+            lidar_off_exit, lidar_off_wb = self._exit_lidar_cfg(cab, wb, xp["exit_dir"])
+            if lidar_off_exit:
+                # Node cabin hoặc cạnh cabin→thẻ thoát được cấu hình TẮT lidar: giữ lidar TẮT suốt đoạn ra (gửi lại LIDAR_OFF sau khi
+                # đổi chiều — lidar sau không tự tắt theo hướng cũ), chỉ bật lại khi tới thẻ thoát (trừ khi node đó cũng tắt).
+                tail = [{"t": cab, "a": d_out, "v": 0}, {"t": cab, "a": ACT_LIDAR_OFF, "v": 0}]
+                if LIDAR_GATE_ACTION:
+                    tail.append({"t": cab, "a": LIDAR_GATE_ACTION, "v": 0})
+                tail.append({"t": cab, "a": ACT_RUN, "v": 0})
+                if not lidar_off_wb:
+                    tail.append({"t": wb, "a": ACT_LIDAR_ON, "v": 0})
+                tail.append({"t": wb, "a": ACT_WAIT_SYS, "v": 0})
+            else:
+                tail = [{"t": cab, "a": ACT_LIDAR_ON, "v": 0}, {"t": cab, "a": d_out, "v": 0}]
+                if LIDAR_GATE_ACTION:
+                    tail.append({"t": cab, "a": LIDAR_GATE_ACTION, "v": 0})
+                tail += [{"t": cab, "a": ACT_RUN, "v": 0}, {"t": wb, "a": ACT_WAIT_SYS, "v": 0}]
         # Bản ĐỘC LẬP của đoạn đuôi (bắt đầu bằng DIR) — gửi như plan mới nếu `run` không thoát được WAIT_SYS ở cabin
-        ctx.exit_steps = ([dict(s) for s in tail] if xp["turns"] else [tail[1], tail[0]] + tail[2:])
+        if xp["turns"] or tail[0].get("a") in (ACT_DIR_FWD, ACT_DIR_BWD):
+            ctx.exit_steps = [dict(s) for s in tail]
+        else:
+            ctx.exit_steps = [tail[1], tail[0]] + tail[2:]
         out = dict(order)
         out["d"] = list(steps) + tail
         how = {"reverse": "đổi chiều", "straight": "đi thẳng xuyên cabin", "turn": f"quay {''.join(xp['turns'])}"}[xp["kind"]]

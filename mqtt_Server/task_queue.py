@@ -9,6 +9,7 @@ Persistence: ghi vào bảng agv_task_executions trong PostgreSQL.
 from __future__ import annotations
 
 import asyncio
+import threading
 import time
 import uuid
 from collections import deque
@@ -113,6 +114,9 @@ class AGVTaskQueue:
         # AGV có hàng đợi vừa KHÔI PHỤC từ DB sau khi server khởi động lại, chờ xe sẵn sàng (online, đứng yên, biết vị trí)
         # rồi mới chạy lệnh đầu (xem restore_from_rows / pop_restored).
         self._restore_pending: set[str] = set()
+        # Hoàn tất lệnh có thể bị gọi đồng thời từ nhiều luồng (sự kiện xe tới thẻ, luồng dispatch, bước nhả thang...). Không có khoá thì
+        # 2 luồng cùng đọc "lệnh đang chạy" rồi cùng lấy lệnh kế ra → 2 lệnh chạy chồng nhau (vd lệnh về sạc đè lệnh ghé điểm thả hàng).
+        self._cmpl_lock = threading.RLock()
         # Chuẩn bị lệnh đầu của hàng đợi vừa khôi phục TRƯỚC khi chạy (nạp bản đồ, nhận lại chuyến thang, gọi lại thang...). Gắn bởi
         # main.py. Mọi đường kích hàng đợi — người vận hành xác nhận trên web, bấm xác nhận/tiếp tục trực tiếp trên xe (HMI),
         # hay tự động khi xe sẵn sàng — đều đi qua on_agv_completed nên cùng chạy hàm này: kết quả y hệt nhau.
@@ -263,7 +267,22 @@ class AGVTaskQueue:
             return cmd, False
 
     def on_agv_completed(self, agv_id: str, notes: str = "",
-                         auto_dispatch: bool = True) -> None:
+                         auto_dispatch: bool = True, expect_cmd_id: Optional[str] = None) -> None:
+        """Hoàn tất lệnh đang chạy rồi chạy lệnh kế (xem _on_agv_completed_locked). Thread-safe.
+
+        expect_cmd_id: CHỈ hoàn tất nếu lệnh đang chạy ĐÚNG là lệnh này; nếu lệnh đó đã được hoàn tất bởi luồng khác (lệnh đang chạy giờ là
+        lệnh khác hoặc không có) thì bỏ qua — tránh hoàn tất nhầm lệnh KẾ TIẾP."""
+        with self._cmpl_lock:
+            if expect_cmd_id is not None:
+                _r = self._running.get(agv_id)
+                if _r is None or _r.cmd_id != expect_cmd_id:
+                    print(f"[QUEUE] {agv_id}: bỏ qua hoàn tất cmd={expect_cmd_id} — đã hoàn tất trước đó "
+                          f"(đang chạy: {_r.cmd_id if _r else None})")
+                    return
+            self._on_agv_completed_locked(agv_id, notes, auto_dispatch)
+
+    def _on_agv_completed_locked(self, agv_id: str, notes: str = "",
+                                 auto_dispatch: bool = True) -> None:
         """Gọi khi AGV hoàn thành lệnh. Tự dispatch lệnh tiếp theo nếu có.
 
         auto_dispatch=False: chỉ HOÀN THÀNH lệnh hiện tại + GIẢI PHÓNG xe, KHÔNG pop

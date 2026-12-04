@@ -1745,7 +1745,7 @@ async def lifespan(app: FastAPI):
                     else:   # CMD_ELEV_RELEASE
                         ok_el = _ec_q.release(str(cmd.dest_node), cmd.agv_id)
                         if ok_el:
-                            _queue.on_agv_completed(cmd.agv_id, notes="elevator_released")
+                            _queue.on_agv_completed(cmd.agv_id, notes="elevator_released", expect_cmd_id=cmd.cmd_id)   # chỉ hoàn tất ĐÚNG lệnh nhả thang này
                     if not ok_el:
                         # Lỗi giữa chuỗi đi thang (đặt/gọi/đi thang không được): KHÔNG xoá hàng đợi (mất lệnh dang dở) — giữ
                         # nguyên các lệnh còn lại (xe không tự đi tiếp vì lệnh kế chỉ chạy khi lệnh này xong) và đặt lịch
@@ -4592,7 +4592,7 @@ def _dispatch_go_to(agv_id: str, dest_node: str, start_node: str | None = None,
             _run_done = _atq_done._running.get(agv_id)
             if (_run_done is not None and _run_done.command == _CGT_done
                     and str(_run_done.dest_node) == str(dest_node)):
-                _atq_done.on_agv_completed(agv_id, notes="already_at_dest")
+                _atq_done.on_agv_completed(agv_id, notes="already_at_dest", expect_cmd_id=_run_done.cmd_id)
             else:
                 print(f"[DISPATCH] {agv_id}: lệnh đang chạy không phải go_to {dest_node} "
                       f"({getattr(_run_done, 'command', None)} {getattr(_run_done, 'dest_node', None)}) — "
