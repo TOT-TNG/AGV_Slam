@@ -202,6 +202,7 @@ class Rig:
             if kind == "goto":
                 if ctx and ctx.tail and tag == ctx.cab_a:
                     plan = {"c": "plan", "id": "p1", "d": [{"t": int(ctx.cab_a) - 1, "a": 7, "v": 0},
+                                                           {"t": int(ctx.cab_a), "a": 21, "v": 0},
                                                            {"t": int(ctx.cab_a), "a": 1, "v": 0}]}
                     self.plans[agv] = self.bridge.plan_tail(agv, plan)
                 self.agvs[agv]["tag"] = tag
@@ -265,6 +266,25 @@ check("fwd không áp dụng cho chiều lùi", (5, LON) in tail and (5, LOFF) n
 print("5) node thẻ thoát cũng tắt lidar: không bật lại ở đó")
 tail, ex = run_chain({"5": {"lidar_off": "yes"}, "24": {"lidar_off": "yes"}})
 check("không LIDAR_ON ở thẻ thoát", (24, LON) not in tail and tail[-1] == (24, WSYS), tail)
+
+print("6) chỉ CẠNH cabin→thẻ thoát tắt lidar: bỏ luôn LIDAR_ON mà plan vào chèn ở thẻ cabin (không bật lại lúc chờ trong thang)")
+tail, ex = run_chain(roads=[{"id_source": "5", "id_dest": "24", "lidar_off_dir": "both"}])
+check("không còn LIDAR_ON nào ở thẻ cabin", (5, LON) not in tail and (5, WSYS) in tail, tail)
+
+print("7) xe đang CHẠY ra khỏi cabin (thẻ chưa đổi): không gửi plan đè; đứng yên thì mới gửi")
+mm.node_actions, mm.roads = {"5": {"lidar_off": "yes"}}, []
+rig = Rig()
+rig.add_agv("A", "1")
+rig.start_chain("A", "22")
+rig.run_until(lambda: rig.plans.get("A") is not None, 300)
+ctx = rig.bridge._ctx["A"]
+ctx.boarded, ctx.exit_allowed, ctx.last_run_at, ctx.exit_plan_at = True, True, -1e9, -1e9
+rig.agvs["A"]["tag"] = ctx.cab_a
+n = len(rig.io.sent_plans)
+rig.bridge.on_agv_state("A", ctx.cab_a, True)
+check("driving=True → không gửi", len(rig.io.sent_plans) == n, rig.io.sent_plans)
+rig.bridge.on_agv_state("A", ctx.cab_a, False)
+check("driving=False → gửi plan ra", len(rig.io.sent_plans) == n + 1, rig.io.sent_plans)
 
 print()
 print(f"KẾT QUẢ: {PASS} pass, {FAIL} fail")

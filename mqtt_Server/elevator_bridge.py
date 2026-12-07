@@ -1008,6 +1008,9 @@ class ElevatorBridge(_LegacyCoordinator):
             d_out = ACT_DIR_FWD if xp["exit_dir"] == "fwd" else ACT_DIR_BWD
             lidar_off_exit, lidar_off_wb = self._exit_lidar_cfg(cab, wb, xp["exit_dir"])
             if lidar_off_exit:
+                # Đoạn VÀO cabin tắt lidar thì builder tự chèn LIDAR_ON khi tới thẻ cabin (nếu node cabin không đánh dấu tắt)
+                # → lidar bật suốt lúc đứng chờ trong thang. Bỏ bước bật đó: tắt liên tục từ lúc vào tới lúc ra.
+                steps = [s for s in steps if not (s.get("t") == cab and s.get("a") == ACT_LIDAR_ON)]
                 # Node cabin hoặc cạnh cabin→thẻ thoát được cấu hình TẮT lidar: giữ lidar TẮT suốt đoạn ra (gửi lại LIDAR_OFF sau khi
                 # đổi chiều — lidar sau không tự tắt theo hướng cũ), chỉ bật lại khi tới thẻ thoát (trừ khi node đó cũng tắt).
                 # LIDAR_OFF đặt TRƯỚC cả bước đổi chiều (lidar vẫn bật trong lúc đổi chiều → báo OBSTACLE ngay sau `run`)
@@ -1050,7 +1053,8 @@ class ElevatorBridge(_LegacyCoordinator):
             self._mark_boarded(ctx, f"xe tới thẻ cabin {t}")
         elif ctx.boarded and not ctx.exited and ctx.w_b and t == str(ctx.w_b):
             self._mark_exited(ctx)
-        elif ctx.exit_allowed and not ctx.exited and ctx.cab_a and t == str(ctx.cab_a):
+        elif ctx.exit_allowed and not ctx.exited and not driving and ctx.cab_a and t == str(ctx.cab_a):
+            # xe ĐANG CHẠY ra (thẻ vẫn là cabin tới khi chạm thẻ thoát) → không gửi lại plan/run đè lên
             now = time.monotonic()
             if ctx.exit_steps and now - ctx.last_run_at >= RUN_RESEND_S and now - ctx.exit_plan_at >= 2 * RUN_RESEND_S \
                     and self._io.agv_available(agv_id):
