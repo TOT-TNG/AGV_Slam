@@ -8,7 +8,8 @@ import 'services/ws_service.dart';
 import 'services/agv_status.dart';
 import 'services/factory_info.dart';
 import 'widgets/confirm_step.dart';
-import 'widgets/factory_banner.dart';
+import 'widgets/factory_title.dart';
+import 'map_screen.dart';
 
 class AGVManagementScreen extends StatefulWidget {
   const AGVManagementScreen({super.key});
@@ -651,8 +652,7 @@ class _AGVManagementScreenState extends State<AGVManagementScreen> {
           ),
         ),
         centerTitle: true,
-        title: const Text('Quản lý AGV',
-            style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 17)),
+        title: const FactoryTitle('Quản lý AGV'),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Colors.white),
           onPressed: () => Navigator.pop(context),
@@ -673,7 +673,6 @@ class _AGVManagementScreenState extends State<AGVManagementScreen> {
           ? _buildNoFactoryPlaceholder()
           : Column(
         children: [
-          const FactoryBanner(),
           // ── Summary bar ──
           Container(
             color: Colors.white,
@@ -689,6 +688,17 @@ class _AGVManagementScreenState extends State<AGVManagementScreen> {
               const SizedBox(width: 3),
               Text(_lastUpdated, style: TextStyle(fontSize: 11, color: Colors.grey[400])),
             ]),
+          ),
+          Container(
+            width: double.infinity,
+            color: Colors.white,
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+            child: OutlinedButton.icon(
+              icon: const Icon(Icons.map_outlined),
+              label: const Text('Xem bản đồ vị trí xe'),
+              onPressed: () => Navigator.push(
+                  context, MaterialPageRoute(builder: (_) => const MapScreen())),
+            ),
           ),
           const SizedBox(height: 1),
 

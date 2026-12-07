@@ -5,7 +5,7 @@ import 'team_mapping.dart';
 import 'services/api_service.dart';
 import 'services/factory_info.dart';
 import 'services/ws_service.dart';
-import 'widgets/factory_banner.dart';
+import 'widgets/factory_title.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -652,10 +652,8 @@ Future<void> _authenticateAndAddMapping() async {
       backgroundColor: Colors.grey[100],
       appBar: AppBar(
         backgroundColor: Colors.blue[800],
-        title: const Text(
-          'CÀI ĐẶT',
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-        ),
+        centerTitle: true,
+        title: const FactoryTitle('CÀI ĐẶT'),
         elevation: 0,
         flexibleSpace: Container(
           decoration: const BoxDecoration(
@@ -849,8 +847,6 @@ Future<void> _authenticateAndAddMapping() async {
                     const SizedBox(height: 24),
 
                     // ── Gateway Key section ────────────────────────────────
-                    const FactoryBanner(),
-                    const SizedBox(height: 12),
                     const Text(
                       'Gateway Key',
                       style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.black87),

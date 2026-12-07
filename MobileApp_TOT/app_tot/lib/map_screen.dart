@@ -1,9 +1,10 @@
 import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'services/api_service.dart';
-import 'widgets/factory_banner.dart';
+import 'widgets/factory_title.dart';
 
 /// Bản đồ vị trí xe trực tiếp (chỉ xem). Vẽ từ node + đường của bản đồ đã chọn.
 class MapScreen extends StatefulWidget {
@@ -22,6 +23,9 @@ class _MapScreenState extends State<MapScreen> {
   String? _error;
   Timer? _timer;
   bool _fetching = false;
+  bool _fullScreen = false;
+  final _view = TransformationController();
+  Size _viewSize = Size.zero;
 
   @override
   void initState() {
@@ -32,7 +36,33 @@ class _MapScreenState extends State<MapScreen> {
   @override
   void dispose() {
     _timer?.cancel();
+    _view.dispose();
+    if (_fullScreen) SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     super.dispose();
+  }
+
+  void _setFullScreen(bool on) {
+    SystemChrome.setEnabledSystemUIMode(on ? SystemUiMode.immersiveSticky : SystemUiMode.edgeToEdge);
+    setState(() {
+      _fullScreen = on;
+      _view.value = Matrix4.identity(); // khung nhìn đổi kích thước → vẽ vừa khít lại
+    });
+  }
+
+  /// Phóng to / thu nhỏ quanh tâm khung nhìn.
+  void _zoom(double factor) {
+    final scale = _view.value.getMaxScaleOnAxis();
+    final target = (scale * factor).clamp(1.0, 8.0);
+    if (target <= 1.0) {
+      _view.value = Matrix4.identity();
+      return;
+    }
+    final center = _viewSize.center(Offset.zero);
+    _view.value = (Matrix4.identity()
+          ..translate(center.dx, center.dy)
+          ..scale(target / scale)
+          ..translate(-center.dx, -center.dy)) *
+        _view.value;
   }
 
   Future<void> _init() async {
@@ -83,47 +113,37 @@ class _MapScreenState extends State<MapScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final map = _map;
-    final floors = _list(map?['floors']);
+    final floors = _list(_map?['floors']);
+    // Đang toàn màn hình thì nút Back chỉ thoát toàn màn hình
+    return PopScope(
+      canPop: !_fullScreen,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _setFullScreen(false);
+      },
+      child: _fullScreen ? _buildFullScreen(floors) : _buildNormal(floors),
+    );
+  }
+
+  Widget _buildNormal(List<Map<String, dynamic>> floors) {
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
         backgroundColor: const Color(0xFF1565C0),
         foregroundColor: Colors.white,
-        title: const Text('Bản đồ AGV', style: TextStyle(fontWeight: FontWeight.bold)),
+        centerTitle: true,
+        title: const FactoryTitle('Bản đồ AGV'),
+        actions: [
+          IconButton(
+            tooltip: 'Toàn màn hình (xoay ngang)',
+            icon: const Icon(Icons.fullscreen, size: 30),
+            onPressed: _map == null ? null : () => _setFullScreen(true),
+          ),
+        ],
       ),
       body: Column(children: [
-        const FactoryBanner(),
-        if (_error != null)
-          Container(
-            width: double.infinity,
-            color: Colors.red[50],
-            padding: const EdgeInsets.all(10),
-            child: Text(_error!, style: TextStyle(color: Colors.red[900])),
-          ),
-        if (floors.length > 1)
-          Padding(
-            padding: const EdgeInsets.all(6),
-            child: Wrap(spacing: 6, children: [
-              for (final f in floors)
-                ChoiceChip(
-                  label: Text('${f['name'] ?? f['id']}'),
-                  selected: _floorId == f['id'].toString(),
-                  onSelected: (_) => setState(() => _floorId = f['id'].toString()),
-                ),
-            ]),
-          ),
-        Expanded(
-          child: map == null
-              ? Center(child: _error == null ? const CircularProgressIndicator() : const SizedBox())
-              : InteractiveViewer(
-                  maxScale: 8,
-                  child: CustomPaint(
-                    size: Size.infinite,
-                    painter: _MapPainter(map, _agvs, floors.length > 1 ? _floorId : null, _schematic),
-                  ),
-                ),
-        ),
+        if (_error != null) _errorBar(),
+        if (floors.length > 1) _floorChips(floors),
+        Expanded(child: _mapView(floors)),
         const Padding(
           padding: EdgeInsets.all(8),
           child: Text('Xanh lá: đang chạy · Xanh dương: đang dừng · Đỏ: có cảnh báo · Xe offline không hiện',
@@ -131,6 +151,84 @@ class _MapScreenState extends State<MapScreen> {
         ),
       ]),
     );
+  }
+
+  /// Màn hình đang dọc thì tự xoay nội dung 90° — chạy được cả trên bản web, nơi không khoá được hướng máy.
+  Widget _buildFullScreen(List<Map<String, dynamic>> floors) {
+    final portrait = MediaQuery.of(context).orientation == Orientation.portrait;
+    return Scaffold(
+      backgroundColor: Colors.white,
+      body: SafeArea(
+        child: RotatedBox(
+          quarterTurns: portrait ? 1 : 0,
+          child: Stack(children: [
+            Positioned.fill(child: _mapView(floors)),
+            if (_error != null) Positioned(left: 0, right: 0, bottom: 0, child: _errorBar()),
+            if (floors.length > 1) Positioned(left: 8, top: 4, child: _floorChips(floors)),
+            Positioned(
+              right: 8,
+              top: 8,
+              child: IconButton.filled(
+                tooltip: 'Thoát toàn màn hình',
+                icon: const Icon(Icons.fullscreen_exit),
+                onPressed: () => _setFullScreen(false),
+              ),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  Widget _errorBar() => Container(
+        width: double.infinity,
+        color: Colors.red[50],
+        padding: const EdgeInsets.all(10),
+        child: Text(_error!, style: TextStyle(color: Colors.red[900])),
+      );
+
+  Widget _floorChips(List<Map<String, dynamic>> floors) => Padding(
+        padding: const EdgeInsets.all(6),
+        child: Wrap(spacing: 6, children: [
+          for (final f in floors)
+            ChoiceChip(
+              label: Text('${f['name'] ?? f['id']}'),
+              selected: _floorId == f['id'].toString(),
+              onSelected: (_) => setState(() => _floorId = f['id'].toString()),
+            ),
+        ]),
+      );
+
+  Widget _mapView(List<Map<String, dynamic>> floors) {
+    final map = _map;
+    if (map == null) {
+      return Center(child: _error == null ? const CircularProgressIndicator() : const SizedBox());
+    }
+    return LayoutBuilder(builder: (_, constraints) {
+      _viewSize = constraints.biggest;
+      return Stack(children: [
+        Positioned.fill(
+          child: InteractiveViewer(
+            transformationController: _view,
+            maxScale: 8,
+            child: CustomPaint(
+              size: constraints.biggest,
+              painter: _MapPainter(map, _agvs, floors.length > 1 ? _floorId : null, _schematic),
+            ),
+          ),
+        ),
+        Positioned(
+          right: 8,
+          bottom: 8,
+          child: Column(children: [
+            IconButton.filledTonal(tooltip: 'Phóng to', icon: const Icon(Icons.add), onPressed: () => _zoom(1.5)),
+            const SizedBox(height: 4),
+            IconButton.filledTonal(
+                tooltip: 'Thu nhỏ', icon: const Icon(Icons.remove), onPressed: () => _zoom(1 / 1.5)),
+          ]),
+        ),
+      ]);
+    });
   }
 }
 

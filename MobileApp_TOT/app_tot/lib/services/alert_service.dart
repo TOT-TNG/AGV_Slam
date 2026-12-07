@@ -10,24 +10,19 @@ class AgvAlert {
   final String message;
   final String? confirm; // loại xác nhận khi type == 'confirm'
   const AgvAlert(this.agvId, this.type, this.message, {this.confirm});
-  String get key => '$agvId|$type';
 }
 
-/// Theo dõi xe khi app đang mở và báo ngay khi phát sinh sự cố mới.
+/// Theo dõi xe khi app đang mở; kết quả hiện ở chuông thông báo.
 /// Không phải thông báo đẩy: tắt app thì không nhận được.
 class AlertService extends ChangeNotifier {
   AlertService._();
   static final AlertService instance = AlertService._();
-
-  /// Gắn vào MaterialApp để hiện cảnh báo trên mọi màn hình.
-  static final messengerKey = GlobalKey<ScaffoldMessengerState>();
 
   static const stuckAfter = Duration(seconds: 60);
 
   Timer? _timer;
   bool _fetching = false;
   int _generation = 0;
-  Set<String>? _known; // null = lần quét đầu, chỉ ghi nhận
   List<AgvAlert> alerts = const [];
   bool serverError = false;
 
@@ -46,7 +41,6 @@ class AlertService extends ChangeNotifier {
   /// Gọi khi đổi nhà máy / máy chủ.
   void reset() {
     _generation++;
-    _known = null;
     alerts = const [];
     serverError = false;
     StillTracker.instance.clear();
@@ -68,12 +62,9 @@ class AlertService extends ChangeNotifier {
         StillTracker.instance.update(agv);
         found.addAll(_alertsOf(agv));
       }
-      final fresh = _known == null ? const <AgvAlert>[] : found.where((a) => !_known!.contains(a.key)).toList();
-      _known = found.map((a) => a.key).toSet();
       alerts = found;
       serverError = false;
       notifyListeners();
-      if (fresh.isNotEmpty) _announce(fresh);
     } catch (_) {
       if (generation == _generation) {
         serverError = true;
@@ -102,16 +93,5 @@ class AlertService extends ChangeNotifier {
     final system = (agv['alert'] as Map?)?['message']?.toString();
     if (system != null && system.isNotEmpty) out.add(AgvAlert(id, 'system', system));
     return out;
-  }
-
-  void _announce(List<AgvAlert> fresh) {
-    final first = fresh.first;
-    final more = fresh.length > 1 ? ' (+${fresh.length - 1} cảnh báo khác)' : '';
-    messengerKey.currentState?.showSnackBar(SnackBar(
-      content: Text('⚠ ${first.agvId}: ${first.message}$more'),
-      backgroundColor: first.type == 'confirm' ? const Color(0xFF1565C0) : const Color(0xFFC62828),
-      behavior: SnackBarBehavior.floating,
-      duration: const Duration(seconds: 6),
-    ));
   }
 }
