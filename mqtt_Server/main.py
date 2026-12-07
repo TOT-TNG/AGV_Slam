@@ -646,6 +646,7 @@ class ReleaseRequest(BaseModel):
     agv_id: str
 class AgvActionRequest(BaseModel):
     agv_id: str
+    operator_name: str | None = None    # người thao tác (app gửi kèm khi huỷ lệnh)
 
 class SetTagRequest(BaseModel):
     agv_id: str
@@ -663,7 +664,9 @@ async def _restore_task_queue(pool, queue) -> None:
             rows = await conn.fetch("""
                 SELECT cmd_id, agv_id, command, dest_node, status,
                        EXTRACT(EPOCH FROM queued_at) AS queued_at, session_id, session_label,
-                       chain_leg, start_node, seq
+                       chain_leg, start_node, seq,
+                       to_jsonb(agv_task_executions)->>'operator_name' AS operator_name,
+                       to_jsonb(agv_task_executions)->>'operator_id' AS operator_id
                 FROM agv_task_executions
                 WHERE status IN ('running', 'queued')
                 ORDER BY agv_id, (status = 'running') DESC, seq NULLS LAST, queued_at
@@ -1486,6 +1489,8 @@ async def lifespan(app: FastAPI):
                 await _conn.execute("ALTER TABLE agv_task_executions ADD COLUMN IF NOT EXISTS seq DOUBLE PRECISION")
                 await _conn.execute("ALTER TABLE agv_task_executions ADD COLUMN IF NOT EXISTS chain_leg BOOLEAN DEFAULT FALSE")
                 await _conn.execute("ALTER TABLE agv_task_executions ADD COLUMN IF NOT EXISTS start_node VARCHAR(100)")
+                await _conn.execute("ALTER TABLE agv_task_executions ADD COLUMN IF NOT EXISTS operator_name TEXT")
+                await _conn.execute("ALTER TABLE agv_task_executions ADD COLUMN IF NOT EXISTS operator_id TEXT")
                 from persistent_flags import FlagStore as _FS_init
                 await _FS_init.ensure_table(_conn)      # cờ trạng thái ghi xuyên DB (khôi phục sau khi khởi động lại)
 
@@ -3606,7 +3611,7 @@ async def api_cancel_order(req: AgvActionRequest):
 
         # Xóa in-memory task queue (queue_size về 0 ngay lập tức)
         from task_queue import agv_task_queue as _tq
-        _tq.cancel_all(req.agv_id)
+        _tq.cancel_all(req.agv_id, by=req.operator_name)
         _cancel_pending_locate_then_charge(req.agv_id)
 
         # Cập nhật DB: đánh dấu tất cả task pending/running của AGV thành cancelled
@@ -7166,6 +7171,8 @@ class ExecuteDispatchRequest(BaseModel):
     session_label: str | None = None    # tên workflow / nhãn hiển thị
     cargo:         bool = True          # go_charge: True = xe CÓ hàng (quy trình cũ: ghé điểm thả/tập kết rồi về trạm nếu cấu hình drop_cart); False = về thẳng trạm
     loaded:        bool = False         # LỆNH DỞ: xe ĐÃ CÓ HÀNG sẵn (đã lấy trước khi lệnh cũ bị huỷ) → bỏ bước lấy hàng, đi thẳng tới điểm giao
+    operator_name: str | None = None    # người gửi lệnh (lưu vào lịch sử)
+    operator_id:   str | None = None
     mission:       str | None = None    # "point" = đi từ điểm tới điểm (tới đích là DỪNG, không lấy hàng/không tự về trạm) | "delivery" = giao hàng (lấy hàng → giao → về thẳng trạm). Không gửi: có session_id → delivery (như cũ), không có → point
 
 
@@ -7591,6 +7598,7 @@ async def execute_dispatch(req: ExecuteDispatchRequest):
         req.session_id = "loaded-" + uuid.uuid4().hex[:8]
     if req.loaded and req.session_id:
         _mark_loaded_session(req.session_id)
+    agv_task_queue.set_session_operator(req.session_id, getattr(req, "operator_name", None), getattr(req, "operator_id", None))
 
     # ── Gom lệnh cả lượt cấp hàng (Line AGV + session_id) ─────────────────────
     # Chờ ~1s thu thập đủ các lệnh cùng session rồi sinh lệnh lấy hàng tại TẤT CẢ
@@ -8305,7 +8313,7 @@ async def cancel_queue_cmds(agv_id: str):
 
 
 @app.delete("/api/execute/cancel-all/{agv_id}")
-async def cancel_all_cmds(agv_id: str):
+async def cancel_all_cmds(agv_id: str, by: str | None = None):
     """Hủy lệnh đang chạy + toàn bộ hàng chờ (dùng khi AGV bị stuck)."""
     from task_queue import agv_task_queue
     from line_agv_handler import line_agv_handler, traffic_coordinator as _tc
@@ -8313,15 +8321,15 @@ async def cancel_all_cmds(agv_id: str):
     _tc.deregister(agv_id)
     line_agv_handler.clear_route(agv_id)
     _cancel_pending_locate_then_charge(agv_id)
-    result = agv_task_queue.cancel_all(agv_id)
+    result = agv_task_queue.cancel_all(agv_id, by)
     return {"agv_id": agv_id, **result}
 
 
 @app.delete("/api/execute/cancel-cmd/{cmd_id}")
-async def cancel_single_cmd(cmd_id: str):
+async def cancel_single_cmd(cmd_id: str, by: str | None = None):
     """Hủy 1 lệnh cụ thể trong hàng chờ theo cmd_id."""
     from task_queue import agv_task_queue
-    ok = agv_task_queue.cancel_cmd(cmd_id.strip())
+    ok = agv_task_queue.cancel_cmd(cmd_id.strip(), by)
     if not ok:
         raise HTTPException(404, f"Không tìm thấy lệnh {cmd_id} trong hàng chờ")
     return {"cancelled": True, "cmd_id": cmd_id}

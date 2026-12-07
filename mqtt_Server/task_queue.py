@@ -111,6 +111,8 @@ class AGVTaskQueue:
         # Một supply node chỉ lấy hàng MỘT lần mỗi lượt; các lệnh giao hàng sau trong
         # cùng session sẽ không dừng lại tại supply node đã lấy (đi một mạch qua).
         self._session_pickups: dict[str, set[str]] = {}
+        # Người gửi lệnh theo lượt: {session_id: (tên, mã NS)}. Mọi lệnh của lượt (kể cả lệnh hệ thống tự chèn) ghi cùng người.
+        self._session_operators: dict[str, tuple] = {}
         # AGV có hàng đợi vừa KHÔI PHỤC từ DB sau khi server khởi động lại, chờ xe sẵn sàng (online, đứng yên, biết vị trí)
         # rồi mới chạy lệnh đầu (xem restore_from_rows / pop_restored).
         self._restore_pending: set[str] = set()
@@ -160,6 +162,14 @@ class AGVTaskQueue:
 
     def is_busy(self, agv_id: str) -> bool:
         return bool(self._running.get(agv_id))
+
+    def set_session_operator(self, session_id: Optional[str], name: Optional[str], op_id: Optional[str]) -> None:
+        if session_id and (name or op_id):
+            self._session_operators[session_id] = (name, op_id)
+
+    @staticmethod
+    def _cancel_note(base: str, by: Optional[str]) -> str:
+        return f"{base}: {by}" if by else base
 
     # ── Session pickup tracking ──────────────────────────────────────────────
     @staticmethod
@@ -383,14 +393,14 @@ class AGVTaskQueue:
         print(f"[QUEUE] {agv_id}: insert_next '{command}' dest={dest_node} id={cmd.cmd_id}")
         return cmd
 
-    def cancel_running(self, agv_id: str) -> Optional[dict]:
+    def cancel_running(self, agv_id: str, by: Optional[str] = None) -> Optional[dict]:
         """Force-cancel lệnh đang chạy (bị stuck), giải phóng AGV để dispatch lệnh tiếp."""
         cmd = self._running.get(agv_id)
         if not cmd:
             return None
         cmd.status       = STATUS_CANCELLED
         cmd.completed_at = time.time()
-        cmd.notes        = "force-cancelled by user"
+        cmd.notes        = self._cancel_note("force-cancelled by user", by)
         self._running[agv_id] = None
         self._db_update(cmd)
         print(f"[QUEUE] {agv_id}: force-cancelled running cmd={cmd.cmd_id}")
@@ -402,7 +412,7 @@ class AGVTaskQueue:
                 pass
         return cmd.to_dict()
 
-    def cancel_cmd(self, cmd_id: str) -> bool:
+    def cancel_cmd(self, cmd_id: str, by: Optional[str] = None) -> bool:
         """Hủy 1 lệnh cụ thể trong queue (chưa chạy)."""
         for agv_id, q in self._queues.items():
             for i, cmd in enumerate(list(q)):
@@ -410,13 +420,13 @@ class AGVTaskQueue:
                     q.remove(cmd)
                     cmd.status       = STATUS_CANCELLED
                     cmd.completed_at = time.time()
-                    cmd.notes        = "cancelled by user"
+                    cmd.notes        = self._cancel_note("cancelled by user", by)
                     self._db_update(cmd)
                     print(f"[QUEUE] {agv_id}: cancelled queued cmd={cmd_id}")
                     return True
         return False
 
-    def cancel_queue(self, agv_id: str) -> int:
+    def cancel_queue(self, agv_id: str, by: Optional[str] = None) -> int:
         """Hủy toàn bộ lệnh đang chờ (chưa chạy) của 1 AGV."""
         q     = self._queues.pop(agv_id, deque())
         count = len(q)
@@ -424,16 +434,16 @@ class AGVTaskQueue:
         for cmd in q:
             cmd.status       = STATUS_CANCELLED
             cmd.completed_at = now
-            cmd.notes        = "cancelled by user"
+            cmd.notes        = self._cancel_note("cancelled by user", by)
             self._db_update(cmd)
         if count:
             print(f"[QUEUE] {agv_id}: cancelled {count} queued command(s)")
         return count
 
-    def cancel_all(self, agv_id: str) -> dict:
+    def cancel_all(self, agv_id: str, by: Optional[str] = None) -> dict:
         """Hủy lệnh đang chạy + toàn bộ hàng chờ. Dùng khi AGV bị stuck."""
-        running  = self.cancel_running(agv_id)
-        queued_n = self.cancel_queue(agv_id)
+        running  = self.cancel_running(agv_id, by)
+        queued_n = self.cancel_queue(agv_id, by)
         # Dấu "staging transit" còn sót của xe này (đặt lúc off_route/split nhưng lệnh re-queue
         # đã bị huỷ) PHẢI xoá — nếu không lệnh go_to KẾ TIẾP tới đúng node đó bị coi là transit:
         # tới điểm lấy hàng không chờ xác nhận mà tự đi tiếp (log 2026-11-11 13:39, AGV02 node 98).
@@ -466,6 +476,7 @@ class AGVTaskQueue:
                 seq=float(r["seq"]) if r.get("seq") is not None else float(r.get("queued_at") or time.time()),
             )
             per.setdefault(cmd.agv_id, []).append(cmd)
+            self.set_session_operator(cmd.session_id, r.get("operator_name"), r.get("operator_id"))
             if str(r.get("status")) == STATUS_RUNNING:
                 was_running.add(cmd.cmd_id)
         out: dict = {}
@@ -552,8 +563,9 @@ class AGVTaskQueue:
                     "SELECT cmd_id,agv_id,command,dest_node,status,"
                     "EXTRACT(EPOCH FROM queued_at),"
                     "EXTRACT(EPOCH FROM started_at),"
-                    "EXTRACT(EPOCH FROM completed_at),notes "
-                    "FROM agv_task_executions WHERE agv_id=%s "
+                    "EXTRACT(EPOCH FROM completed_at),notes,"
+                    "to_jsonb(e)->>'operator_name',to_jsonb(e)->>'operator_id' "
+                    "FROM agv_task_executions e WHERE agv_id=%s "
                     "ORDER BY queued_at DESC LIMIT %s",
                     (agv_id, limit),
                 )
@@ -562,8 +574,9 @@ class AGVTaskQueue:
                     "SELECT cmd_id,agv_id,command,dest_node,status,"
                     "EXTRACT(EPOCH FROM queued_at),"
                     "EXTRACT(EPOCH FROM started_at),"
-                    "EXTRACT(EPOCH FROM completed_at),notes "
-                    "FROM agv_task_executions "
+                    "EXTRACT(EPOCH FROM completed_at),notes,"
+                    "to_jsonb(e)->>'operator_name',to_jsonb(e)->>'operator_id' "
+                    "FROM agv_task_executions e "
                     "ORDER BY queued_at DESC LIMIT %s",
                     (limit,),
                 )
@@ -577,6 +590,7 @@ class AGVTaskQueue:
                     "dest_node":     r[3], "status": r[4],
                     "queued_at":     r[5], "started_at": r[6],
                     "completed_at":  r[7], "notes": r[8] or "",
+                    "operator_name": r[9], "operator_id": r[10],
                 }
                 for r in rows
             ]
@@ -765,6 +779,18 @@ class AGVTaskQueue:
                     )
             except Exception as e:
                 print(f"[QUEUE] DB insert error: {e}")
+                return
+            # Ghi riêng: lỗi ở cột người gửi không được làm mất bản ghi lệnh (dùng để khôi phục hàng đợi)
+            op = self._session_operators.get(cmd.session_id)
+            if not op:
+                return
+            try:
+                async with self._pool.acquire() as conn:
+                    await conn.execute(
+                        "UPDATE agv_task_executions SET operator_name=$2,operator_id=$3 WHERE cmd_id=$1",
+                        cmd.cmd_id, op[0], op[1])
+            except Exception as e:
+                print(f"[QUEUE] DB operator error: {e}")
         self._schedule_db(_do())
 
     def _db_set_chain_leg(self, cmd: QueuedCommand) -> None:

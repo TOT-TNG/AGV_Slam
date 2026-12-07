@@ -34,6 +34,12 @@ class ApiService {
     await prefs.setString(_gatewayKeyPref, key.trim());
   }
 
+  /// Người đang đăng nhập — gửi kèm lệnh để server ghi vào lịch sử.
+  static Future<({String name, String id})> get currentOperator async {
+    final prefs = await SharedPreferences.getInstance();
+    return (name: prefs.getString('name') ?? '', id: prefs.getString('maNS') ?? '');
+  }
+
   /// Headers chung: thêm X-Gateway-Key nếu có.
   static Future<Map<String, String>> _headers({bool json = false}) async {
     final key = await gatewayKey;
@@ -97,7 +103,7 @@ class ApiService {
         .post(
           Uri.parse('$base/api/agv/cancel-order'),
           headers: await _headers(json: true),
-          body: jsonEncode({'agv_id': agvId}),
+          body: jsonEncode({'agv_id': agvId, 'operator_name': (await currentOperator).name}),
         )
         .timeout(const Duration(seconds: 10));
     _assertOk(response);
@@ -176,6 +182,7 @@ class ApiService {
     String? mission,   // 'point' = đi tới điểm rồi dừng | 'delivery' = giao hàng (lấy hàng → giao → về thẳng trạm)
   }) async {
     final base = await baseUrl;
+    final who = await currentOperator;
     final response = await http
         .post(
           Uri.parse('$base/api/execute/dispatch'),
@@ -191,6 +198,8 @@ class ApiService {
             if (loaded)               'loaded':         true,
             if (!cargo)               'cargo':          false,
             if (mission != null)      'mission':        mission,
+            if (who.name.isNotEmpty)  'operator_name':  who.name,
+            if (who.id.isNotEmpty)    'operator_id':    who.id,
           }),
         )
         .timeout(const Duration(seconds: 15));
@@ -246,9 +255,79 @@ class ApiService {
   /// POST /api/tasks/{taskId}/cancel
   static Future<void> cancelTask(String taskId) async {
     final base = await baseUrl;
-    await http
+    final response = await http
         .post(Uri.parse('$base/api/tasks/$taskId/cancel'), headers: await _headers())
         .timeout(const Duration(seconds: 10));
+    _assertOk(response);
+  }
+
+  // ── Hàng đợi lệnh (agv_task_queue) ───────────────────────────────────────
+
+  /// GET /api/execute/queue-status/{agvId} → {running, queue: [...], queue_size}
+  static Future<Map<String, dynamic>> getQueueStatus(String agvId) async {
+    final base = await baseUrl;
+    final response = await http
+        .get(Uri.parse('$base/api/execute/queue-status/${Uri.encodeComponent(agvId)}'),
+             headers: await _headers())
+        .timeout(const Duration(seconds: 10));
+    _assertOk(response);
+    return jsonDecode(response.body) as Map<String, dynamic>;
+  }
+
+  /// GET /api/execute/history → {history: [...]} (mới nhất trước)
+  static Future<List<Map<String, dynamic>>> getCommandHistory({String? agvId, int limit = 200}) async {
+    final base = await baseUrl;
+    final uri = Uri.parse('$base/api/execute/history').replace(queryParameters: {
+      'limit': '$limit',
+      if (agvId != null) 'agv_id': agvId,
+    });
+    final response = await http.get(uri, headers: await _headers()).timeout(const Duration(seconds: 15));
+    _assertOk(response);
+    final body = jsonDecode(response.body) as Map<String, dynamic>;
+    return List<Map<String, dynamic>>.from(body['history'] ?? []);
+  }
+
+  /// DELETE /api/execute/cancel-all/{agvId} → huỷ lệnh đang chạy + hàng chờ, giải phóng giữ chỗ giao thông
+  static Future<void> cancelAllCommands(String agvId) async {
+    final base = await baseUrl;
+    final response = await http
+        .delete(Uri.parse('$base/api/execute/cancel-all/${Uri.encodeComponent(agvId)}')
+                    .replace(queryParameters: {'by': (await currentOperator).name}),
+                headers: await _headers())
+        .timeout(const Duration(seconds: 10));
+    _assertOk(response);
+  }
+
+  /// DELETE /api/execute/cancel-cmd/{cmdId} → huỷ 1 lệnh đang CHỜ
+  static Future<void> cancelQueuedCommand(String cmdId) async {
+    final base = await baseUrl;
+    final response = await http
+        .delete(Uri.parse('$base/api/execute/cancel-cmd/${Uri.encodeComponent(cmdId)}')
+                    .replace(queryParameters: {'by': (await currentOperator).name}),
+                headers: await _headers())
+        .timeout(const Duration(seconds: 10));
+    _assertOk(response);
+  }
+
+  /// POST /api/execute/hook-confirm → xác nhận đã đưa xe hàng vào, cho móc
+  static Future<void> hookConfirm(String agvId) async {
+    final base = await baseUrl;
+    final response = await http
+        .post(Uri.parse('$base/api/execute/hook-confirm'),
+              headers: await _headers(json: true),
+              body: jsonEncode({'agv_id': agvId}))
+        .timeout(const Duration(seconds: 10));
+    _assertOk(response);
+  }
+
+  /// GET /api/execute/agv-positions?map_id=X → vị trí xe trên bản đồ
+  static Future<List<Map<String, dynamic>>> getAgvPositions(String mapId) async {
+    final base = await baseUrl;
+    final uri = Uri.parse('$base/api/execute/agv-positions').replace(queryParameters: {'map_id': mapId});
+    final response = await http.get(uri, headers: await _headers()).timeout(const Duration(seconds: 10));
+    _assertOk(response);
+    final body = jsonDecode(response.body) as Map<String, dynamic>;
+    return List<Map<String, dynamic>>.from(body['positions'] ?? []);
   }
 
   // ── Map ──────────────────────────────────────────────────────────────────

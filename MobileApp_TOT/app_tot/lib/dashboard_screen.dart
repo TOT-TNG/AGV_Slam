@@ -10,6 +10,11 @@ import 'package:app_tot/history_screen.dart';
 import 'package:app_tot/agv_screen.dart';
 import 'package:app_tot/agv_activity_stats_screen.dart'; // Thêm import cho màn hình thống kê
 import 'package:app_tot/task-queue_screen.dart';
+import 'package:app_tot/map_screen.dart';
+import 'package:app_tot/services/alert_service.dart';
+import 'package:app_tot/services/factory_info.dart';
+import 'package:app_tot/widgets/confirm_step.dart';
+import 'package:app_tot/widgets/factory_banner.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -26,6 +31,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
   void initState() {
     super.initState();
     _loadUserInfo();
+    FactoryInfo.refresh();
+    AlertService.instance.start();
   }
 
   Future<void> _loadUserInfo() async {
@@ -39,6 +46,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Future<void> _logout(BuildContext context) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove('role');
+    AlertService.instance.stop();
 
     Navigator.pushAndRemoveUntil(
       context,
@@ -77,6 +85,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          const FactoryBanner(),
           // Khu vực thông tin người dùng
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
@@ -121,6 +130,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 ),
               ],
             ),
+          ),
+          ListenableBuilder(
+            listenable: AlertService.instance,
+            builder: (context, _) => _buildAlertBar(context),
           ),
           // Tiêu đề "Hệ thống quản lý"
           const Padding(
@@ -219,12 +232,26 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     Icons.settings,
                     'Cài Đặt',
                     Colors.grey,
-                    onTap: () {
-                      Navigator.push(
+                    onTap: () async {
+                      await Navigator.push(
                         context,
                         MaterialPageRoute(
                           builder: (context) => const SettingsScreen(),
                         ),
+                      );
+                      FactoryInfo.refresh();
+                      AlertService.instance.reset();
+                    },
+                  ),
+                  _buildGridItem(
+                    context,
+                    Icons.map_outlined,
+                    'Bản đồ AGV',
+                    Colors.teal,
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (context) => const MapScreen()),
                       );
                     },
                   ),
@@ -271,6 +298,68 @@ class _DashboardScreenState extends State<DashboardScreen> {
               ),
             );
           }
+        },
+      ),
+    );
+  }
+
+  Widget _buildAlertBar(BuildContext context) {
+    final service = AlertService.instance;
+    if (service.alerts.isEmpty && !service.serverError) return const SizedBox.shrink();
+    final text = service.serverError
+        ? 'Không kết nối được máy chủ'
+        : '${service.alerts.length} cảnh báo — chạm để xem';
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16.0),
+      child: Material(
+        color: Colors.red[50],
+        borderRadius: BorderRadius.circular(12),
+        child: ListTile(
+          dense: true,
+          leading: Icon(Icons.warning_amber_rounded, color: Colors.red[800]),
+          title: Text(text, style: TextStyle(color: Colors.red[900], fontWeight: FontWeight.bold)),
+          onTap: service.serverError ? null : () => _showAlerts(context),
+        ),
+      ),
+    );
+  }
+
+  void _showAlerts(BuildContext context) {
+    showModalBottomSheet(
+      context: context,
+      builder: (_) => ListenableBuilder(
+        listenable: AlertService.instance,
+        builder: (sheetContext, _) {
+          final alerts = AlertService.instance.alerts;
+          if (alerts.isEmpty) {
+            return const SizedBox(height: 120, child: Center(child: Text('Không còn cảnh báo')));
+          }
+          return ListView(
+            shrinkWrap: true,
+            children: [
+              for (final a in alerts)
+                ListTile(
+                  leading: Icon(
+                    a.type == 'confirm' ? Icons.pan_tool_outlined : Icons.warning_amber_rounded,
+                    color: a.type == 'confirm' ? Colors.blue[800] : Colors.red[800],
+                  ),
+                  title: Text(a.agvId, style: const TextStyle(fontWeight: FontWeight.bold)),
+                  subtitle: Text(a.message),
+                  trailing: a.confirm == null
+                      ? null
+                      : FilledButton(
+                          onPressed: () async {
+                            // Đóng bảng trước để thông báo kết quả không bị che
+                            Navigator.pop(sheetContext);
+                            if (await confirmAgvStep(context, a.agvId, a.confirm!)) {
+                              AlertService.instance.refresh();
+                            }
+                          },
+                          child: const Text('Xác nhận'),
+                        ),
+                ),
+            ],
+          );
         },
       ),
     );

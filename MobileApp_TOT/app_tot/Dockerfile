@@ -35,7 +35,8 @@ ARG API_BASE_URL=http://192.168.0.200:8000
 RUN flutter build web \
     --release \
     --web-renderer html \
-    --dart-define=API_BASE_URL=${API_BASE_URL}
+    --dart-define=API_BASE_URL=${API_BASE_URL} \
+    --base-href=/mobile/
 
 # ═══════════════════════════════════════════════════════════════
 # Stage 2 — Serve với Nginx (image cuối chỉ ~25 MB)

@@ -290,7 +290,7 @@ class _HistoryScreenState extends State<HistoryScreen> with SingleTickerProvider
     final DateTimeRange? picked = await showDateRangePicker(
       context: context,
       firstDate: DateTime(2020),
-      lastDate: DateTime(2025, 12, 31), // Cho phép chọn đến cuối 2025
+      lastDate: DateTime(now.year, 12, 31),
       initialDateRange: selectedDateRange ?? DateTimeRange(
         start: DateTime(now.year, now.month, now.day, 0, 0, 0),
         end: DateTime(now.year, now.month, now.day, 23, 59, 59, 999),

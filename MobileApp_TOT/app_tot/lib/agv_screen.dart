@@ -5,6 +5,10 @@ import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'services/api_service.dart';
 import 'services/ws_service.dart';
+import 'services/agv_status.dart';
+import 'services/factory_info.dart';
+import 'widgets/confirm_step.dart';
+import 'widgets/factory_banner.dart';
 
 class AGVManagementScreen extends StatefulWidget {
   const AGVManagementScreen({super.key});
@@ -21,7 +25,6 @@ class _AGVManagementScreenState extends State<AGVManagementScreen> {
 
   // Selected factory (map)
   String? _selectedMapId;
-  String? _selectedMapName;
 
   // cache: mapId → nodes
   final Map<String, List<Map<String, dynamic>>> _mapNodes = {};
@@ -33,6 +36,7 @@ class _AGVManagementScreenState extends State<AGVManagementScreen> {
   void initState() {
     super.initState();
     _loadSelectedMap().then((_) => _fetchAgvs());
+    FactoryInfo.refresh();
     _refreshTimer =
         Timer.periodic(const Duration(seconds: 3), (_) => _fetchAgvs());
     WsService.instance.addListener(_onWsMessage);
@@ -46,18 +50,7 @@ class _AGVManagementScreenState extends State<AGVManagementScreen> {
       if (mounted) setState(() { _selectedMapId = null; _isLoading = false; });
       return;
     }
-    // Try to get map name from cached maps list, or just use the id
     if (mounted) setState(() => _selectedMapId = mapId);
-    try {
-      final maps = await ApiService.getMaps();
-      final match = maps.firstWhere(
-        (m) => (m['id']?.toString() ?? m['map_id']?.toString()) == mapId,
-        orElse: () => {},
-      );
-      if (mounted && match.isNotEmpty) {
-        setState(() => _selectedMapName = match['name']?.toString());
-      }
-    } catch (_) {}
   }
 
   @override
@@ -643,7 +636,6 @@ class _AGVManagementScreenState extends State<AGVManagementScreen> {
   Widget build(BuildContext context) {
     final online = _agvs.where((a) => a['connection'] == 'ONLINE').length;
     final driving = _agvs.where((a) => a['driving'] == true).length;
-    final factoryLabel = _selectedMapName ?? (_selectedMapId != null ? 'Map $_selectedMapId' : null);
 
     return Scaffold(
       backgroundColor: const Color(0xFFF0F4F8),
@@ -658,17 +650,9 @@ class _AGVManagementScreenState extends State<AGVManagementScreen> {
             ),
           ),
         ),
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text('Quản lý AGV',
-                style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 17)),
-            if (factoryLabel != null)
-              Text(factoryLabel,
-                  style: const TextStyle(color: Colors.white70, fontSize: 11)),
-          ],
-        ),
+        centerTitle: true,
+        title: const Text('Quản lý AGV',
+            style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 17)),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Colors.white),
           onPressed: () => Navigator.pop(context),
@@ -689,6 +673,7 @@ class _AGVManagementScreenState extends State<AGVManagementScreen> {
           ? _buildNoFactoryPlaceholder()
           : Column(
         children: [
+          const FactoryBanner(),
           // ── Summary bar ──
           Container(
             color: Colors.white,
@@ -743,6 +728,13 @@ class _AGVManagementScreenState extends State<AGVManagementScreen> {
                               onCharge: () => _goCharge(agv['agv_id']?.toString() ?? ''),
                               onWait: () => _goWait(agv['agv_id']?.toString() ?? ''),
                               onResume: () => _resumeCommand(agv['agv_id']?.toString() ?? ''),
+                              onConfirm: () async {
+                                final kind = confirmKind(agv);
+                                if (kind != null &&
+                                    await confirmAgvStep(context, agv['agv_id'].toString(), kind)) {
+                                  _fetchAgvs();
+                                }
+                              },
                             );
                           },
                         ),
@@ -828,6 +820,7 @@ class _AgvCard extends StatefulWidget {
   final VoidCallback onCharge;
   final VoidCallback onWait;
   final VoidCallback onResume;
+  final VoidCallback onConfirm;
 
   const _AgvCard({
     required this.agv,
@@ -841,6 +834,7 @@ class _AgvCard extends StatefulWidget {
     required this.onCharge,
     required this.onWait,
     required this.onResume,
+    required this.onConfirm,
   });
 
   @override
@@ -1039,6 +1033,24 @@ class _AgvCardState extends State<_AgvCard> {
                         ),
                       ),
 
+
+                    // Xe đang chờ người xác nhận → nút hiện sẵn, không cần mở rộng thẻ
+                    if (!isOffline && confirmKind(agv) != null)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
+                        child: SizedBox(
+                          width: double.infinity,
+                          child: FilledButton.icon(
+                            icon: const Icon(Icons.check_circle_outline),
+                            label: Text(const {
+                              'hook': 'Xác nhận móc hàng',
+                              'picking': 'Đã lấy hàng',
+                              'delivering': 'Đã giao hàng',
+                            }[confirmKind(agv)]!),
+                            onPressed: widget.onConfirm,
+                          ),
+                        ),
+                      ),
 
                     // ── Actions (expanded) ──
                     if (_expanded)

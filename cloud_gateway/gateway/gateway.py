@@ -9,9 +9,16 @@ import logging
 from pathlib import Path
 
 import httpx
-import websockets as ws_client
 from fastapi import FastAPI, Request, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.responses import Response, JSONResponse, HTMLResponse
+
+# websockets >= 13 dùng `additional_headers`, bản cũ hơn dùng `extra_headers`
+try:
+    from websockets.asyncio.client import connect as ws_connect
+    WS_HEADERS_ARG = "additional_headers"
+except ImportError:
+    from websockets import connect as ws_connect
+    WS_HEADERS_ARG = "extra_headers"
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [GATEWAY] %(message)s")
 log = logging.getLogger(__name__)
@@ -45,11 +52,19 @@ def load_factories() -> dict:
 @app.get("/_gateway/health")
 async def health():
     factories = load_factories()
-    return {
-        "status": "ok",
-        "factories_registered": list(factories.keys()),
-        "total": len(factories),
-    }
+    # KHÔNG trả danh sách key: endpoint này công khai, có key là điều khiển được nhà máy
+    return {"status": "ok", "total": len(factories)}
+
+
+# ─── Tên nhà máy theo Gateway Key (app hiển thị đang điều khiển nhà máy nào) ──
+# PHẢI đăng ký trước route catch-all forward().
+
+@app.get("/_gateway/factory-info")
+async def factory_info(request: Request):
+    factory = load_factories().get(request.headers.get("X-Gateway-Key", "").strip())
+    if not factory:
+        raise HTTPException(403, detail="Gateway key không hợp lệ")
+    return {"name": factory.get("name") or factory.get("frp_host")}
 
 
 # ─── Fleet overview: tổng hợp tần suất sử dụng AGV TẤT CẢ nhà máy ───────────
@@ -74,6 +89,13 @@ async def _call_factory_json(client: httpx.AsyncClient, frp_host: str, path: str
         return {"ok": False, "error": str(e)}
 
 
+def _factory_by_host(frp_host: str) -> dict:
+    for factory in load_factories().values():
+        if factory.get("frp_host") == frp_host:
+            return factory
+    raise HTTPException(404, detail="Không tìm thấy nhà máy")
+
+
 @app.get(f"/_gateway/{FLEET_SLUG}/data")
 async def fleet_overview_data():
     """
@@ -83,9 +105,9 @@ async def fleet_overview_data():
     """
     factories = load_factories()
 
-    async def _one(key: str, factory: dict) -> dict:
+    async def _one(factory: dict) -> dict:
         frp_host = factory["frp_host"]
-        entry = {"key": key, "name": factory.get("name", frp_host), "frp_host": frp_host}
+        entry = {"key": frp_host, "name": factory.get("name", frp_host), "frp_host": frp_host}
         try:
             async with httpx.AsyncClient(timeout=15.0) as client:
                 agvs_res = await _call_factory_json(client, frp_host, "/api/execute/agv-list")
@@ -98,12 +120,12 @@ async def fleet_overview_data():
             else:
                 entry["agvs_error"] = agvs_res["error"]
         except Exception as e:
-            log.error("fleet_overview data: lỗi xử lý nhà máy %s: %s", key, e)
+            log.error("fleet_overview data: lỗi xử lý nhà máy %s: %s", frp_host, e)
             entry.setdefault("agvs_error", str(e))
 
         return entry
 
-    results = await asyncio.gather(*[_one(k, f) for k, f in factories.items()])
+    results = await asyncio.gather(*[_one(f) for f in factories.values()])
     return {"factories": list(results)}
 
 
@@ -111,10 +133,7 @@ async def fleet_overview_data():
 async def fleet_overview_trips(key: str, period: str = "month",
                                 date_from: str | None = None, date_to: str | None = None):
     """Thống kê CHUYẾN ĐI chi tiết của đúng 1 nhà máy (bấm vào từ danh sách)."""
-    factories = load_factories()
-    factory = factories.get(key)
-    if not factory:
-        raise HTTPException(404, detail="Không tìm thấy nhà máy")
+    factory = _factory_by_host(key)
 
     params = {"period": period}
     if period == "custom" and date_from and date_to:
@@ -133,10 +152,7 @@ async def fleet_overview_trips(key: str, period: str = "month",
 async def fleet_wifi_devices(key: str):
     """Danh sách thiết bị giám sát WiFi 5GHz + trạng thái hiện tại của 1 nhà máy
     (tab 'Tín hiệu WiFi' trong màn hình chi tiết nhà máy)."""
-    factories = load_factories()
-    factory = factories.get(key)
-    if not factory:
-        raise HTTPException(404, detail="Không tìm thấy nhà máy")
+    factory = _factory_by_host(key)
 
     async with httpx.AsyncClient(timeout=15.0) as client:
         res = await _call_factory_json(client, factory["frp_host"], "/api/wifi/devices")
@@ -152,10 +168,7 @@ async def fleet_wifi_history(key: str, device_id: str, hours: int = 24,
     """Lịch sử RSSI + sự kiện (yếu/outage/phục hồi) của 1 thiết bị WiFi tại 1
     nhà máy, dùng để vẽ biểu đồ phổ tín hiệu. Hỗ trợ lọc theo `hours` (mặc
     định) hoặc khoảng thời gian tuyệt đối `date_from`/`date_to`."""
-    factories = load_factories()
-    factory = factories.get(key)
-    if not factory:
-        raise HTTPException(404, detail="Không tìm thấy nhà máy")
+    factory = _factory_by_host(key)
 
     params = {"device_id": device_id, "hours": hours}
     if date_from and date_to:
@@ -823,7 +836,7 @@ async def ws_proxy(websocket: WebSocket, key: str = ""):
     log.info("WS → %s [%s]", factory.get("name", frp_host), key[:8] + "...")
 
     try:
-        async with ws_client.connect(target, additional_headers={"Host": host_hdr}) as factory_ws:
+        async with ws_connect(target, **{WS_HEADERS_ARG: {"Host": host_hdr}}) as factory_ws:
 
             async def relay_client_to_factory():
                 try:

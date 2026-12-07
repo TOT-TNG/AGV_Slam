@@ -3,6 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'team_mapping.dart';
 import 'services/api_service.dart';
+import 'services/factory_info.dart';
+import 'services/ws_service.dart';
+import 'widgets/factory_banner.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -110,6 +113,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       });
     }
     _loadMaps();
+    FactoryInfo.refresh();
   }
 
   Future<void> _loadMaps() async {
@@ -129,6 +133,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('selected_map_id', mapId);
     if (mounted) setState(() => _selectedMapId = mapId);
+    await FactoryInfo.refresh();
   }
 
   Future<void> _saveServerUrl() async {
@@ -617,8 +622,21 @@ Future<void> _authenticateAndAddMapping() async {
   }
 
   Future<void> _saveGatewayKey() async {
-    await ApiService.setGatewayKey(_gatewayKeyCtrl.text.trim());
+    final newKey = _gatewayKeyCtrl.text.trim();
+    final changed = newKey != (await ApiService.gatewayKey ?? '');
+    await ApiService.setGatewayKey(newKey);
     if (mounted) setState(() => _isEditingGatewayKey = false);
+    if (!changed) return;
+
+    // Đổi key = đổi nhà máy: bản đồ đã chọn thuộc nhà máy cũ, phải bỏ
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove('selected_map_id');
+    if (mounted) setState(() { _selectedMapId = null; _maps = []; });
+    WsService.instance.stop();
+    WsService.instance.start();
+    await _loadMaps();
+    if (_maps.length == 1) await _selectMap((_maps.first['id'] ?? _maps.first['map_id']).toString());
+    await FactoryInfo.refresh();
   }
 
   @override
@@ -831,6 +849,8 @@ Future<void> _authenticateAndAddMapping() async {
                     const SizedBox(height: 24),
 
                     // ── Gateway Key section ────────────────────────────────
+                    const FactoryBanner(),
+                    const SizedBox(height: 12),
                     const Text(
                       'Gateway Key',
                       style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.black87),
