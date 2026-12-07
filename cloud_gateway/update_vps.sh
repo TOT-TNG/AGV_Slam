@@ -27,6 +27,20 @@ update_gateway() {
     dir=$(systemctl show agv-gateway -p WorkingDirectory --value)
     dir=${dir:-/etc/agv-gateway}
 
+    # File đang chạy là liên kết tới bản trong git: git pull đã cập nhật, chỉ cần khởi động lại
+    if [ "$GW_SRC" -ef "$dir/gateway.py" ]; then
+        systemctl restart agv-gateway
+        sleep 3
+        local health
+        health=$(curl -fs -m 5 http://127.0.0.1:9000/_gateway/health || true)
+        if [[ "$health" == *'"status":"ok"'* && "$health" != *factories_registered* ]]; then
+            echo "== Gateway OK: $health"
+            return 0
+        fi
+        echo "!! Gateway không lên — xem: journalctl -u agv-gateway -n 30 --no-pager"
+        exit 1
+    fi
+
     live=$(tr -d '\r' < "$dir/gateway.py" | sha256sum | cut -d' ' -f1)
     if ! grep -q "$live" "$KNOWN" && [ "${FORCE:-}" != "1" ]; then
         echo "!! $dir/gateway.py trên VPS khác mọi bản trong git (có thể đã sửa tay). DỪNG, chưa đổi gì."
