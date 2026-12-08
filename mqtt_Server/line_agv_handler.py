@@ -642,6 +642,9 @@ class LineAGVState:
     # Hướng di chuyển của transit vừa hoàn thành ("fwd"/"bwd"/"") — dùng để xác định hướng plan tiếp theo
     last_transit_direction: str = ""
 
+    # Các bước của plan gần nhất đã gửi — suy ra chiều xe đang chạy khi nó đổi thẻ
+    sent_plan_steps: list = field(default_factory=list)
+
     # Hướng vật lý của plan gần nhất đã thực thi (fwd/bwd) — dùng làm baseline khi tính hướng plan mới
     last_plan_direction: str = "fwd"
 
@@ -2814,6 +2817,11 @@ class LineAGVHandler:
                 new_tag = old_tag
             else:
                 state.prev_tag = old_tag if old_tag else fw_prev
+                # Ghi chiều vừa chạy NGAY khi đổi thẻ, không đợi tới đích: xe đi lạc / bị dừng giữa route mà không ghi thì
+                # lệnh kế tiếp quay lại thẻ vừa qua sẽ gửi LÙI tiếp, xe càng đi xa (log 2026-12-08: 5→6 rồi lùi tiếp ra 4, 8).
+                _moved = self._travel_direction(agv_id, state, old_tag)
+                if _moved:
+                    state.last_transit_direction = _moved
         elif state.prev_tag == 0 and fw_prev:
             state.prev_tag = fw_prev
 
@@ -3422,6 +3430,10 @@ class LineAGVHandler:
                             _route_b2 = self._routes.get(agv_id)
                             if (_route_b2 is not None and not state.driving
                                     and str(state.current_tag) == _ct_b
+                                    # route có thể vừa bị thay trong lúc re-check: chỉ số cũ trỏ sang node khác → plan 1 bước
+                                    # đè mất plan thật, xe chạy theo chiều cũ (log 2026-12-08 13:55:11)
+                                    and _ci_b < len(_route_b2.full_path)
+                                    and str(_route_b2.full_path[_ci_b]) == _ct_b
                                     and not _route_b2.waiting_before_conflict):
                                 print(f"[LINE_AGV] {agv_id}: re-check không đổi gì, vẫn "
                                       f"đứng yên tại {_ct_b} → CHỦ ĐỘNG gửi lại cửa sổ "
@@ -7317,7 +7329,24 @@ class LineAGVHandler:
 
     # ── Pending command tracking ───────────────────────────────────────────────
 
+    def _travel_direction(self, agv_id: str, state, from_tag) -> str:
+        """Chiều ('fwd'/'bwd') xe dùng để RỜI thẻ `from_tag`, theo plan đã gửi (fallback: chiều của route). '' nếu không biết."""
+        steps = state.sent_plan_steps or []
+        last = next((i for i in range(len(steps) - 1, -1, -1) if str(steps[i].get("t")) == str(from_tag)), None)
+        if last is not None:
+            for s in reversed(steps[:last + 1]):
+                if s.get("a") in (7, 8):            # DIR_FWD / DIR_BWD
+                    return "fwd" if s["a"] == 7 else "bwd"
+        route = self._routes.get(agv_id)
+        if route and str(from_tag) in [str(n) for n in route.full_path]:
+            return route.direction
+        return ""
+
     def record_sent_cmd(self, agv_id: str, cmd_id: str, payload) -> None:
+        if isinstance(payload, dict) and payload.get("c") == "plan":
+            _st = self.state_store.get(agv_id)
+            if _st is not None:
+                _st.sent_plan_steps = list(payload.get("d") or [])
         self._pending_cmds[agv_id] = {
             "cmd_id":  cmd_id,
             "sent_at": time.time(),

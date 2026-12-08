@@ -161,7 +161,7 @@ def _resolve_turn(
 
     # ── Priority 1: turn_map lookup ──────────────────────────────────────────
     if from_tag and to_tag:
-        turn_map = act.get("turn_map") or {}
+        turn_map = _with_reverse_pairs(act.get("turn_map") or {})
         key_dir     = f"{from_tag}_{to_tag}_{direction}"
         # (from_tag, to_tag) đã TỰ xác định rõ chiều đi qua node (thứ tự 2 tag)
         # — hậu tố "_fwd"/"_bwd" chỉ đánh dấu THEO NGỮ CẢNH lúc người dùng cấu
@@ -215,6 +215,19 @@ def _resolve_turn(
     return None, "straight"
 
 
+def _with_reverse_pairs(turn_map: dict) -> dict:
+    """Bổ sung chiều ngược cho cặp chưa khai: đi A→B rẽ phải thì B→A rẽ trái, A→B đi thẳng thì B→A đi thẳng."""
+    declared = {tuple(k.split("_")[:2]) for k in turn_map}
+    out = dict(turn_map)
+    for key, val in turn_map.items():
+        parts = key.split("_")
+        if len(parts) < 2 or (parts[1], parts[0]) in declared:
+            continue
+        v = str(val).lower()
+        out["_".join([parts[1], parts[0], *parts[2:]])] = {"left": "right", "right": "left"}.get(v, v)
+    return out
+
+
 def _invert_turn(action: int | None) -> int | None:
     if action == ACTION_TURN_R: return ACTION_TURN_L
     if action == ACTION_TURN_L: return ACTION_TURN_R
@@ -238,7 +251,7 @@ def _resolve_turn_bwd_arrival(
     4. Legacy bwd_turn (đã tự đảo trong _resolve_turn với direction='bwd').
     """
     act      = node_actions.get(str(tag_str), {}) if node_actions else {}
-    turn_map = act.get("turn_map") or {}
+    turn_map = _with_reverse_pairs(act.get("turn_map") or {})
     key_bwd  = f"{from_tag}_{to_tag}_bwd"
     key_fwd  = f"{from_tag}_{to_tag}_fwd"
     key_any  = f"{from_tag}_{to_tag}"

@@ -48,6 +48,7 @@ st = H.state_store.get_or_create(AGV)
 
 def online(tag):
     st.current_tag = tag
+    st.real_state_seen = True          # online() = xe thật gửi state (như _on_state đặt)
     st.connection_state = "ONLINE"
     st.last_update = time.time()
     st.driving = False

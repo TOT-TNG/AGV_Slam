@@ -949,6 +949,10 @@ def _line_offline_tick(lah, agv_id: str, st) -> None:
         return
     st.online_streak = 0
     if st.offline_decided:
+        # Xe offline có thể bị đăng ký đường đi SAU lần quyết định (lệnh mới, luồng nội bộ) → phải nhả lại, nếu không nó chắn
+        # đường mãi dù không có mặt (log 2026-12-08: AGV04 không tồn tại mà giữ node 4, AGV05 đứng chờ hơn 5 phút).
+        if not st.ghost:
+            tc.suspend_offline(agv_id)
         return
     st.offline_decided = True
     # Nhớ lệnh hàng đợi đang chạy lúc mất tín hiệu: xe online lại mà lệnh còn dang dở thì PHẢI làm nốt (resume_after_offline)
@@ -960,7 +964,8 @@ def _line_offline_tick(lah, agv_id: str, st) -> None:
     except Exception as _e_off:
         print(f"[RESUME] {agv_id}: ghi nhớ lệnh đang chạy lúc offline lỗi: {_e_off}")
     route = lah._routes.get(agv_id)
-    if st.driving or (route is not None and not route.is_complete and route.full_path):
+    # real_state_seen=False: chỉ có vị trí cũ nạp từ DB, xe chưa hề lên tiếng → không thể "mất tín hiệu khi đang chạy"
+    if st.real_state_seen and (st.driving or (route is not None and not route.is_complete and route.full_path)):
         st.ghost = True
         st.ghost_since = time.time()
         st.ghost_nodes = _ghost_nodes_of(lah, agv_id, st)

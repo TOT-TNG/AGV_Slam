@@ -1579,6 +1579,8 @@ def _locate_then_charge_worker(agv_id: str, spd: int, my_seq: int, baseline_tag)
             _warned = False
             _occ = []
             while True:
+                if state.locate_then_charge_seq != my_seq:
+                    return   # lệnh Về trạm đã bị hủy / thay bằng lần gọi mới → KHÔNG được gửi gì nữa
                 _occ = [o for o, st in line_agv_handler.state_store._states.items()
                         if o != agv_id and st is not None and st.current_tag is not None
                         and str(st.current_tag) in _cands]
@@ -1605,6 +1607,8 @@ def _locate_then_charge_worker(agv_id: str, spd: int, my_seq: int, baseline_tag)
                 print(f"[LOCATE_THEN_CHARGE] {agv_id}: sau {LOCATE_DEPARTURE_CLEAR_MAX_SEC:.0f}s thẻ kế {_cands} "
                       f"vẫn có {_occ} → BỎ deba mù, đi thẳng Về trạm bằng đường thường")
                 for _try in range(12):   # lỗi tạm (DB bận...) không được bỏ rơi xe: thử lại, nếu không xe đứng mãi tại chỗ
+                    if state.locate_then_charge_seq != my_seq:
+                        break
                     try:
                         send_agv_to_special_target(agv_id, "charge", False)
                         break
@@ -1616,6 +1620,8 @@ def _locate_then_charge_worker(agv_id: str, spd: int, my_seq: int, baseline_tag)
                 return
     except Exception as _e_dep:
         print(f"[LOCATE_THEN_CHARGE] {agv_id}: kiểm tra thẻ kế lỗi: {_e_dep}")
+    if state.locate_then_charge_seq != my_seq:
+        return   # bị hủy trong lúc chờ
     print(f"[LOCATE_THEN_CHARGE] {agv_id}: chạy {'lùi' if _jog_dir == 'bwd' else 'tiến'} "
           f"(deba) xác nhận vị trí thật trước khi Về trạm "
           f"(vị trí cũ trong hệ thống: {baseline_tag})")
@@ -1634,6 +1640,9 @@ def _locate_then_charge_worker(agv_id: str, spd: int, my_seq: int, baseline_tag)
               f"trước) → gửi 'run' khôi phục AUTOMATIC trước khi gửi 'deba'")
         send_line_command(agv_id, "run")
         time.sleep(0.3)
+        if state.locate_then_charge_seq != my_seq:
+            send_line_command(agv_id, "stop")   # hủy đúng lúc vừa 'run' → dừng lại
+            return
     send_line_command(agv_id, "deba", spd=spd, dir=_jog_dir_cmd)
 
     app = get_app()
