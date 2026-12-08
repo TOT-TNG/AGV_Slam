@@ -286,6 +286,12 @@ check("driving=True → không gửi", len(rig.io.sent_plans) == n, rig.io.sent_
 rig.bridge.on_agv_state("A", ctx.cab_a, False)
 check("driving=False → gửi plan ra", len(rig.io.sent_plans) == n + 1, rig.io.sent_plans)
 
+print("8) trước khi gửi run/plan ra: đặt sẵn chiều ra + tắt lidar bằng lệnh tức thời")
+sent = []
+rig.io.send_action = lambda agv, a: sent.append(a)
+rig.bridge._prepare_exit(ctx)
+check("LIDAR_OFF → DIR chiều ra → LIDAR_OFF", sent == [LOFF, DBWD, LOFF], sent)
+
 print()
 print(f"KẾT QUẢ: {PASS} pass, {FAIL} fail")
 raise SystemExit(1 if FAIL else 0)

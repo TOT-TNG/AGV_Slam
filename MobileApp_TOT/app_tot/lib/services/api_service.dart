@@ -178,7 +178,7 @@ class ApiService {
     String? sessionLabel,
     String? startNode,
     bool loaded = false,
-    bool cargo = true,
+    bool? cargo,       // go_charge: true = có hàng, false = không hàng, null = lệnh tự động
     String? mission,   // 'point' = đi tới điểm rồi dừng | 'delivery' = giao hàng (lấy hàng → giao → về thẳng trạm)
   }) async {
     final base = await baseUrl;
@@ -196,7 +196,7 @@ class ApiService {
             if (sessionLabel != null) 'session_label':  sessionLabel,
             if (startNode != null)    'start_node':     startNode,
             if (loaded)               'loaded':         true,
-            if (!cargo)               'cargo':          false,
+            if (cargo != null)        'cargo':          cargo,
             if (mission != null)      'mission':        mission,
             if (who.name.isNotEmpty)  'operator_name':  who.name,
             if (who.id.isNotEmpty)    'operator_id':    who.id,

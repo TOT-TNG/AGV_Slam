@@ -7169,7 +7169,7 @@ class ExecuteDispatchRequest(BaseModel):
     start_node:    str | None = None    # override vị trí xuất phát
     session_id:    str | None = None    # nhóm các bước của cùng 1 lượt workflow
     session_label: str | None = None    # tên workflow / nhãn hiển thị
-    cargo:         bool = True          # go_charge: True = xe CÓ hàng (quy trình cũ: ghé điểm thả/tập kết rồi về trạm nếu cấu hình drop_cart); False = về thẳng trạm
+    cargo:         bool | None = None   # go_charge: True = người dùng chọn "CÓ HÀNG" (ghé điểm thả hàng đầy rồi về trạm); False = về thẳng trạm; None = lệnh tự động (theo cấu hình xe drop_cart)
     loaded:        bool = False         # LỆNH DỞ: xe ĐÃ CÓ HÀNG sẵn (đã lấy trước khi lệnh cũ bị huỷ) → bỏ bước lấy hàng, đi thẳng tới điểm giao
     operator_name: str | None = None    # người gửi lệnh (lưu vào lịch sử)
     operator_id:   str | None = None
@@ -7564,7 +7564,18 @@ async def execute_dispatch(req: ExecuteDispatchRequest):
             detail=f"AGV {agv_id} đang bị khóa do pin yếu — chỉ cho phép lệnh 'go_charge'",
         )
 
-    if command == "go_charge" and not req.cargo:
+    _cargo_stg = None
+    if command == "go_charge" and req.cargo is True and not req.session_id:
+        # Người dùng chọn "CÓ HÀNG" → LUÔN ghé điểm thả hàng đầy (không phụ thuộc op_mode/return_mode/trạng thái móc)
+        _map_cg = info.get("resolved_map_id") or info.get("raw_map")
+        _cur_cg = str(info.get("current_node") or "")
+        if _map_cg:
+            _cargo_stg = await _find_trailer_staging_node(str(_map_cg), near_node=_cur_cg or None, exclude_agv=agv_id)
+        if not _cargo_stg:
+            print(f"[CARRY] {agv_id}: chọn CÓ HÀNG nhưng map chưa đánh dấu 'Điểm thả hàng cố định (Staging)' → về trạm thẳng")
+        elif str(_cargo_stg) == _cur_cg:
+            _cargo_stg = None
+    if command == "go_charge" and (req.cargo is False or _cargo_stg):
         from task_queue import CHARGE_NO_CARGO
         req.dest_node = CHARGE_NO_CARGO          # về sạc KHÔNG CÓ HÀNG: đi thẳng trạm
 
@@ -7625,6 +7636,12 @@ async def execute_dispatch(req: ExecuteDispatchRequest):
             "queue_size": agv_task_queue.queue_size(agv_id),
             "message":    f"Đang gom lệnh cấp hàng cho {agv_id}…",
         }
+
+    if _cargo_stg:
+        print(f"[CARRY] {agv_id}: về trạm CÓ HÀNG → thả hàng tại {_cargo_stg} rồi mới về sạc")
+        await asyncio.to_thread(agv_task_queue.dispatch_or_queue, agv_id, CMD_GO_TO, str(_cargo_stg),
+                                req.start_node, req.session_id, req.session_label)
+        req.start_node = None
 
     # Chạy trong thread pool để tránh deadlock:
     # dispatch_or_queue → _dispatch_go_to → plan_path_for_order dùng

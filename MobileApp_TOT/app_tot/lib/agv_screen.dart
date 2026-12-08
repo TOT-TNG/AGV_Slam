@@ -458,6 +458,28 @@ class _AGVManagementScreenState extends State<AGVManagementScreen> {
       labels.add(t.isNotEmpty ? _teamLabel(t) : 'Node $d');
     }
     final destDesc = labels.join(', ');
+
+    // Chỉ chọn NODE cụ thể (không chọn Tổ, không phải lệnh dở): đi thẳng tới node rồi DỪNG — không lấy hàng, không tự về trạm
+    if (teamNodeObjects.isEmpty && !loaded) {
+      _showSnack('Đang gửi lệnh…', Colors.blue);
+      try {
+        await ApiService.dispatchCommand(
+          agvId: agvId,
+          command: 'go_to',
+          destNode: dests.first,
+          mapId: mapId,
+          sessionLabel: 'Mobile → $destDesc',
+          mission: 'point',
+        );
+        _showSnack('$agvId → đi tới $destDesc', Colors.green);
+        _fetchAgvs();
+      } on ApiException catch (e) {
+        _showSnack('Lỗi API: ${e.message}', Colors.red);
+      } catch (e) {
+        _showSnack('Lỗi: $e', Colors.red);
+      }
+      return;
+    }
     final sessionLabel = (loaded ? 'Mobile (lệnh dở) → ' : 'Mobile → ') + destDesc;
 
     if (dests.length == 1) {

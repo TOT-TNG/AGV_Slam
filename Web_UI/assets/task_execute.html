@@ -1802,7 +1802,7 @@ async function _popSend(cmd){
     }else{
       const noCargo=(cmd==='go_charge_nocargo');
       const payload={agv_id:id,command:noCargo?'go_charge':cmd,session_label:'Lệnh từ bản đồ'};
-      if(noCargo) payload.cargo=false;
+      if(noCargo) payload.cargo=false; else if(cmd==='go_charge') payload.cargo=true;
       d=await post('/api/execute/dispatch',payload);
       label={go_charge:'về trạm sạc (có hàng)',go_charge_nocargo:'về thẳng trạm sạc (không hàng)',go_wait:'về node chờ',stop:'dừng / huỷ lệnh',resume:'tiếp tục'}[cmd]||cmd;
     }

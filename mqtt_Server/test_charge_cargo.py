@@ -81,7 +81,27 @@ check(Q.get_running(A) is not None and Q.get_running(A)["no_cargo"] is True, f"l
 Q._running[A] = None
 Rq.cargo = True
 res = asyncio.run(M.execute_dispatch(Rq()))
-check(Q.get_running(A) is not None and Q.get_running(A)["no_cargo"] is False, "cargo=true (mặc định) → không cờ")
+check([c for c in Q.get_queue(A)] == [] if hasattr(Q, "get_queue") else True, "cargo=true, map không có điểm thả → chỉ về sạc")
+check(Q.get_running(A) is not None and Q.get_running(A)["command"] == "go_charge", "map không có điểm thả → go_charge thẳng")
+
+print("[test] API dispatch: cargo=true → ghé điểm thả hàng đầy rồi mới về sạc (kể cả xe không cấu hình drop_cart)")
+async def _stg(map_id, near_node=None, exclude_agv=None):
+    return "7"
+M._find_trailer_staging_node = _stg
+mc.get_agv_runtime_info = lambda a: {"agv_state": {}, "resolved_map_id": "m", "current_node": "42"}
+Q._running[A] = None; Q._queues.pop(A, None); sent.clear() if "sent" in dir() else None
+Rq.session_id = None
+res = asyncio.run(M.execute_dispatch(Rq()))
+run = Q.get_running(A)
+rest = list(Q._queues.get(A) or [])
+check(run is not None and run["command"] == "go_to" and run["dest_node"] == "7", f"chạy trước go_to điểm thả: {run}")
+check(len(rest) == 1 and rest[0].command == "go_charge", f"sau đó mới go_charge: {rest}")
+
+print("[test] API dispatch: không gửi cargo (lệnh tự động) → như cũ, không ghé điểm thả")
+Q._running[A] = None; Q._queues.pop(A, None)
+Rq.cargo = None; Rq.session_id = None
+res = asyncio.run(M.execute_dispatch(Rq()))
+check(Q.get_running(A)["command"] == "go_charge" and Q.get_running(A)["no_cargo"] is False, "cargo=None → go_charge, không cờ")
 
 print()
 print(f"KẾT QUẢ: {_p} pass, {_f} fail")

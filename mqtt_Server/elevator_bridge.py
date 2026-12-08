@@ -100,6 +100,10 @@ class AgvIO:
         from mqtt_client import send_line_command
         send_line_command(agv_id, "run")
 
+    def send_action(self, agv_id: str, action: int) -> None:
+        from mqtt_client import send_line_command
+        send_line_command(agv_id, "action", a=int(action), v=0)
+
     def send_stop(self, agv_id: str) -> None:
         from mqtt_client import send_line_command
         send_line_command(agv_id, "stop")
@@ -1062,12 +1066,25 @@ class ElevatorBridge(_LegacyCoordinator):
                 # gửi PLAN MỚI cabin → thẻ thoát, như mọi cửa sổ plan tiếp theo sau 1 lần dừng
                 ctx.exit_plan_at = now
                 print(f"[ELEVATOR] {agv_id}: `run` không nhả được xe khỏi cabin {t} sau {RUN_RESEND_S:.0f}s — gửi PLAN ra thẻ {ctx.w_b}")
+                self._prepare_exit(ctx)
                 self._io.send_plan(agv_id, ctx.exit_steps)
             elif not ctx.exit_steps and now - ctx.last_run_at >= RUN_RESEND_S and self._io.pending_cmd(agv_id) is None \
                     and self._io.agv_available(agv_id):
                 ctx.last_run_at = now
                 print(f"[ELEVATOR] {agv_id}: thẻ vẫn là cabin {t} sau {RUN_RESEND_S:.0f}s — gửi lại run")
                 self._io.send_run(agv_id)
+
+    def _prepare_exit(self, ctx: _Ctx) -> None:
+        """Đặt TRƯỚC chiều chạy ra (và tắt lidar nếu đoạn ra tắt) bằng lệnh tức thời, rồi mới `run`/gửi plan.
+        `run` nhả xe chạy ngay theo chiều CŨ (chiều đi vào): xe nhích sâu vào cabin rồi giật ngược lại và báo vật cản
+        (log 2026-12-07: obstacle ~1,3s sau `run`, trước khi plan có bước DIR tới nơi)."""
+        steps = ctx.exit_steps or []
+        send = getattr(self._io, "send_action", None)
+        if send is None or any(s.get("a") in (ACT_TURN_L, ACT_TURN_R) for s in steps):
+            return                      # ra bằng cách quay tại chỗ: giữ nguyên chiều, để plan tự xử lý
+        for s in steps:
+            if str(s.get("t")) == str(ctx.cab_a) and s.get("a") in (ACT_LIDAR_OFF, ACT_DIR_FWD, ACT_DIR_BWD):
+                send(ctx.agv, s["a"])
 
     def _mark_boarded(self, ctx: _Ctx, why: str) -> None:
         with self._lock:
@@ -1167,6 +1184,7 @@ class ElevatorBridge(_LegacyCoordinator):
             ctx.exit_allowed_at = ctx.last_run_at
             self._set_cabin_floor(ctx.cab_b, ctx.fb)
             print(f"[ELEVATOR] {ctx.eid}: tới tầng {ctx.fb} và mở cửa — {ctx.agv} được RA (gửi run)")
+            self._prepare_exit(ctx)
             self._io.send_run(ctx.agv)
         elif ev.type == T.COMPLETED:
             if ctx.eid not in self._areas:                        # không có bản ghi thoát → đừng giữ khóa
