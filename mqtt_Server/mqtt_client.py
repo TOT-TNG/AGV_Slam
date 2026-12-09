@@ -3,6 +3,8 @@ import json
 import datetime
 import time
 import uuid
+import lidar_rules
+import smooth_drive
 import os
 import math
 import re
@@ -5612,6 +5614,11 @@ def _send_line_order(agv_id: str, order: dict) -> None:
         order = _ec_t.plan_tail(agv_id, order) or order
     except Exception as _e_t:
         print(f"[ELEVATOR] nối đuôi plan lỗi: {_e_t}")
+    # Firmware lidar mới (xe kéo/chở): LIDAR_OFF không tự mất khi nhận plan mới → plan phải tự bật lại
+    if order.get("c") == "plan" and lidar_rules.uses_new_lidar(agv_id):
+        order = {**order, "d": lidar_rules.ensure_lidar_state(order.get("d") or [])}
+    if order.get("c") == "plan" and smooth_drive.enabled(agv_id):
+        order = {**order, "d": smooth_drive.drop_repeated_speed(order.get("d") or [])}
     # Xe offline / state cũ / server mất broker → GIỮ plan (09-ack-lenh-fms.md §1): publish lúc này rơi hẳn và
     # (nếu xe đang đứng ở thẻ đầu plan) cơ chế gửi lại theo ACK còn tưởng plan đã tới. Có state mới → flush_held_plan.
     if not _line_agv_available(agv_id):
@@ -5686,6 +5693,26 @@ def flush_held_plan(agv_id: str) -> bool:
     print(f"[PLAN_HOLD] {agv_id}: online lại — gửi bù plan (id mới {order['id']})")
     _publish_line_order(agv_id, order)
     return True
+
+
+def after_resume(agv_id: str) -> None:
+    """Gọi NGAY SAU {"c":"run"} dùng để chạy tiếp (xe kéo/chở, firmware lidar mới):
+      • xe đang dừng ở bước quét 40/41 thì `run` bị bỏ qua / đã bị `stop` huỷ → gửi lại plan;
+      • `run` bật lại lidar → đoạn đang tắt lidar phải tắt lại."""
+    if not lidar_rules.uses_new_lidar(agv_id):
+        return
+    from line_agv_handler import line_agv_handler as _h
+    st = _h.state_store.get(agv_id)
+    if st is None or st.current_tag is None:
+        return
+    steps = getattr(st, "sent_plan_steps", None) or []
+    if lidar_rules.gate_pending(steps, st.current_tag):
+        first = next(i for i, s in enumerate(steps) if str(s.get("t")) == str(st.current_tag))
+        time.sleep(0.3)
+        _send_line_order(agv_id, {"c": "plan", "id": uuid.uuid4().hex[:8], "d": list(steps[first:])})
+    elif lidar_rules.lidar_off_at(steps, st.current_tag):
+        time.sleep(0.3)
+        send_line_command(agv_id, "action", a=lidar_rules.LIDAR_OFF, v=0)
 
 
 def _send_vda5050_order(agv_id: str, order: dict) -> None:

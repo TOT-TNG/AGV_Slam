@@ -1243,7 +1243,7 @@ Ngoài giao thức `elevator/v1` (open/close) ở trên, server có thêm backen
 ELEVATOR_BACKEND=legacy    # mặc định: elevator/v1 (open/close)
 ELEVATOR_BACKEND=uelev_v2  # uelev/v2 qua thư viện elevator_coord (mqtt_Server/elevator_bridge.py)
 ELEVATOR_UELEV_CONFIG=...  # (tuỳ chọn) JSON ghi đè: {"factory": "...", "elevators": {"E1": {"master": "master", "callers": {...}, "timing": {...}, "zones": [...]}}}
-ELEVATOR_LIDAR_GATE_ACTION=<mã>  # (tuỳ chọn) mã action "LIDAR_GATE" chèn vào đuôi plan cabin; để trống tới khi firmware xác nhận
+ELEVATOR_LIDAR_GATE=1  # (mặc định TẮT) quét lidar trước cửa thang (action 40/41, xe kéo/chở — fms-lidar-gate.md); chỉ bật khi xe đã nạp firmware 2026-12-09
 ```
 
 Cấu hình thang tự suy ra từ bản đồ: mỗi tầng của thang → 1 bộ gọi `call<số tầng>` (tầng thấp nhất chỉ UP, cao nhất chỉ DN,

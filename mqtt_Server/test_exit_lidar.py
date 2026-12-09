@@ -293,6 +293,28 @@ rig.io.send_action = lambda agv, a: sent.append(a)
 rig.bridge._prepare_exit(ctx)
 check("LIDAR_OFF → DIR chiều ra → LIDAR_OFF", sent == [LOFF, DBWD, LOFF], sent)
 
+print("9) xe kéo/chở: quét 40 ở thẻ trước cabin (vào), 41 ở cabin trước khi lùi ra")
+mm.node_actions, mm.roads = {}, []
+IO = type(Rig().io)
+IO.lidar_gate = lambda self, agv: True
+tail, ex = run_chain()
+check("41 ở cabin, sau DIR lùi và trước RUN", tail[-4:] == [(5, DBWD), (5, 41), (5, RUN), (24, WSYS)], tail)
+check("plan ra độc lập cũng có 41", (5, 41) in ex, ex)
+print("10) đang bị chắn lúc quét: không gửi lại plan/run")
+rig = Rig()
+rig.add_agv("A", "1")
+rig.start_chain("A", "22")
+rig.run_until(lambda: rig.plans.get("A") is not None, 300)
+ctx = rig.bridge._ctx["A"]
+ctx.boarded, ctx.exit_allowed, ctx.last_run_at, ctx.exit_plan_at = True, True, -1e9, -1e9
+rig.agvs["A"]["tag"] = ctx.cab_a
+rig.bridge._car_open_at_target = lambda c: True
+IO.lidar_blocked = lambda self, agv: True
+n, r = len(rig.io.sent_plans), len(rig.io.sent_runs)
+rig.bridge.on_agv_state("A", ctx.cab_a, False)
+check("không gửi gì", (len(rig.io.sent_plans), len(rig.io.sent_runs)) == (n, r))
+del IO.lidar_gate, IO.lidar_blocked
+
 print()
 print(f"KẾT QUẢ: {PASS} pass, {FAIL} fail")
 raise SystemExit(1 if FAIL else 0)

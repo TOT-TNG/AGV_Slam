@@ -1715,7 +1715,10 @@ async def lifespan(app: FastAPI):
                     return send_instant_action(cmd.agv_id, "PAUSE")
                 if cmd.command == CMD_RESUME:
                     if agv_registry.is_line(cmd.agv_id):
-                        return send_line_command(cmd.agv_id, "run")
+                        _ok_run = send_line_command(cmd.agv_id, "run")
+                        from mqtt_client import after_resume
+                        after_resume(cmd.agv_id)
+                        return _ok_run
                     return send_instant_action(cmd.agv_id, "RESUME")
                 if cmd.command == CMD_GO_CHARGE:
                     _stg_drop = _charge_cmd_staging(cmd)

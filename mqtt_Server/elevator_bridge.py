@@ -33,6 +33,7 @@ from dataclasses import dataclass, field
 from persistent_flags import flag_store
 from typing import Callable, Dict, List, Optional
 
+import lidar_rules
 from elevator_coordinator import ElevatorCoordinator as _LegacyCoordinator
 
 # ── Nạp thư viện elevator_coord (nằm cạnh thư mục mqtt_Server) ────────────────
@@ -50,9 +51,7 @@ from elevator_coord import (CoordinatorConfig, ElevatorCoordinator as LibCoordin
 ACT_WAIT_SYS, ACT_RUN, ACT_DIR_FWD, ACT_DIR_BWD, ACT_LIDAR_ON = 1, 3, 7, 8, 21
 ACT_TURN_R, ACT_TURN_L, ACT_LIDAR_OFF = 5, 6, 20
 
-# Bước "LIDAR_GATE" (07 §3.1: kiểm lidar dài SAU cabin trống rồi mới lùi ra) — mã 36 trong 07 nhưng server đang dùng 36 là
-# REVERSE_BLIND: để TRỐNG tới khi đội firmware xác nhận. Đặt ELEVATOR_LIDAR_GATE_ACTION=<mã> để chèn.
-LIDAR_GATE_ACTION = int(os.getenv("ELEVATOR_LIDAR_GATE_ACTION", "0") or 0)
+# Quét lidar trước cửa thang (LIDAR_GATE 40/41, fms-lidar-gate.md): xem lidar_rules.py — chỉ xe kéo/chở.
 
 RUN_RESEND_S = 3.0          # 07 §3: gửi lặp `run` mỗi 3 s tới khi thẻ RFID của xe đổi
 
@@ -113,6 +112,18 @@ class AgvIO:
         import uuid
         from mqtt_client import send_order
         send_order(agv_id, {"c": "plan", "id": uuid.uuid4().hex[:8], "d": list(steps)})
+
+    def lidar_gate(self, agv_id: str) -> bool:
+        return lidar_rules.gate_enabled() and lidar_rules.uses_new_lidar(agv_id)
+
+    def lidar_blocked(self, agv_id: str) -> bool:
+        from line_agv_handler import line_agv_handler
+        st = line_agv_handler.state_store.get(agv_id)
+        return st is not None and lidar_rules.is_blocked(st.firmware_errors)
+
+    def after_resume(self, agv_id: str) -> None:
+        from mqtt_client import after_resume
+        after_resume(agv_id)
 
     def agv_tag(self, agv_id: str):
         from line_agv_handler import line_agv_handler
@@ -1026,6 +1037,12 @@ class ElevatorBridge(_LegacyCoordinator):
         if xp is None:                              # decompose đã chặn; phòng hờ → hành vi cũ (đổi chiều rồi ra)
             xp = {"exit_dir": "bwd" if d_in == "fwd" else "fwd", "turns": [], "kind": "reverse"}
         ctx.exit_dir = xp["exit_dir"]
+        gate_fn = getattr(self._io, "lidar_gate", None)
+        gate = bool(gate_fn and gate_fn(agv_id))
+        if gate and len(steps) >= 2:
+            # VÀO: dừng ở thẻ ngay trước cabin, quét cả khoang, trống mới vào
+            wa = next((s["t"] for s in reversed(steps) if s.get("t") != cab), None)
+            steps = lidar_rules.insert_gate(steps, wa, d_in)
         if xp["turns"]:
             # Quay tại chỗ: dựng bằng CHÍNH plan builder như mọi cú rẽ khác (DIR hiện tại → LIDAR_OFF → TURN →
             # LIDAR_ON → SPEED → RUN → WAIT_SYS ở thẻ thoát). Hướng rẽ khai báo tường minh qua turn_map của node cabin
@@ -1033,6 +1050,8 @@ class ElevatorBridge(_LegacyCoordinator):
             tail = self._turn_tail(agv_id, ctx, steps, cab, wb, d_in, xp["turns"][0])
             if tail is None:
                 return order
+            if gate:
+                tail = lidar_rules.insert_gate(tail, cab, d_in)
         else:
             d_out = ACT_DIR_FWD if xp["exit_dir"] == "fwd" else ACT_DIR_BWD
             lidar_off_exit, lidar_off_wb = self._exit_lidar_cfg(cab, wb, xp["exit_dir"])
@@ -1045,17 +1064,15 @@ class ElevatorBridge(_LegacyCoordinator):
                 # LIDAR_OFF đặt TRƯỚC cả bước đổi chiều (lidar vẫn bật trong lúc đổi chiều → báo OBSTACLE ngay sau `run`)
                 tail = [{"t": cab, "a": ACT_LIDAR_OFF, "v": 0}, {"t": cab, "a": d_out, "v": 0},
                         {"t": cab, "a": ACT_LIDAR_OFF, "v": 0}]
-                if LIDAR_GATE_ACTION:
-                    tail.append({"t": cab, "a": LIDAR_GATE_ACTION, "v": 0})
                 tail.append({"t": cab, "a": ACT_RUN, "v": 0})
                 if not lidar_off_wb:
                     tail.append({"t": wb, "a": ACT_LIDAR_ON, "v": 0})
                 tail.append({"t": wb, "a": ACT_WAIT_SYS, "v": 0})
             else:
-                tail = [{"t": cab, "a": ACT_LIDAR_ON, "v": 0}, {"t": cab, "a": d_out, "v": 0}]
-                if LIDAR_GATE_ACTION:
-                    tail.append({"t": cab, "a": LIDAR_GATE_ACTION, "v": 0})
-                tail += [{"t": cab, "a": ACT_RUN, "v": 0}, {"t": wb, "a": ACT_WAIT_SYS, "v": 0}]
+                tail = [{"t": cab, "a": ACT_LIDAR_ON, "v": 0}, {"t": cab, "a": d_out, "v": 0},
+                        {"t": cab, "a": ACT_RUN, "v": 0}, {"t": wb, "a": ACT_WAIT_SYS, "v": 0}]
+            if gate:
+                tail = lidar_rules.insert_gate(tail, cab, xp["exit_dir"])   # RA: quét phía sẽ đi trước khi rời cabin
         # Bản ĐỘC LẬP của đoạn đuôi (bắt đầu bằng DIR) — gửi như plan mới nếu `run` không thoát được WAIT_SYS ở cabin
         if xp["turns"] or tail[0].get("a") in (ACT_DIR_FWD, ACT_DIR_BWD, ACT_LIDAR_OFF):
             ctx.exit_steps = [dict(s) for s in tail]
@@ -1087,6 +1104,10 @@ class ElevatorBridge(_LegacyCoordinator):
             now = time.monotonic()
             # Đã huỷ lệnh / đang tạm dừng / cabin không còn mở cửa ở tầng đích → TUYỆT ĐỐI không lái xe ra
             if not self._may_drive_out(ctx) or not self._car_open_at_target(ctx):
+                return
+            blocked = getattr(self._io, "lidar_blocked", None)
+            if blocked and blocked(agv_id):      # đang quét thấy vật: xe TỰ đi khi trống — gửi run/plan chỉ làm quét lại
+                ctx.last_run_at = ctx.exit_plan_at = now
                 return
             if ctx.exit_steps and now - ctx.last_run_at >= RUN_RESEND_S and now - ctx.exit_plan_at >= 2 * RUN_RESEND_S \
                     and self._io.agv_available(agv_id):
@@ -1214,6 +1235,9 @@ class ElevatorBridge(_LegacyCoordinator):
                 self._complete(ctx.agv, "elevator_open", expect=(floor_nav.CMD_ELEV_CALL,))
             elif was_revoked and ctx.tail and not ctx.boarded:
                 self._io.send_run(ctx.agv)                  # đã bị dừng lúc BOARD_REVOKED → nhả lại (07 §3 mục 7)
+                resume = getattr(self._io, "after_resume", None)
+                if resume:
+                    resume(ctx.agv)
         elif ev.type == T.BOARD_REVOKED:
             ctx.board_allowed, ctx.revoked = False, True
             ctx.revoked_at, ctx.revoked_warned = time.monotonic(), False

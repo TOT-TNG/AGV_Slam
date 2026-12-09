@@ -32,6 +32,8 @@ from __future__ import annotations
 import json
 import os
 import threading
+import lidar_rules
+import smooth_drive
 import time
 from dataclasses import dataclass, field
 from typing import Optional, Callable, Union
@@ -2407,6 +2409,7 @@ class LineAGVHandler:
         # (chỉ báo 1 lần khi CHUYỂN từ hết→có, không báo lại mỗi state message
         # trong lúc lỗi vẫn đang tiếp diễn), tự xoá khi hết.
         self._fw_error_active: dict[str, bool] = {}
+        self._gate_blocked: dict[str, list] = {}    # {agv: [thời điểm bắt đầu bị chắn, đã cảnh báo?]}
         self._estop_active: dict[str, bool] = {}
         self._field_violation_active: dict[str, bool] = {}
         # Riêng cho CẢNH BÁO kẹt-không-rõ-lý-do: KHÁC _stopped_since (mốc đó cố
@@ -3224,6 +3227,7 @@ class LineAGVHandler:
                     and state.obstacle_since is None and not event_name
                     and not _route_s.waiting_before_conflict
                     and state.error_code == 0
+                    and not lidar_rules.is_blocked(state.firmware_errors)
                     and self._had_error.get(agv_id, False)):
                 _ct_s = str(state.current_tag)
                 _ci_s = _route_s.full_path.index(_ct_s) if _ct_s in _route_s.full_path else -1
@@ -3298,6 +3302,7 @@ class LineAGVHandler:
                     and (state.hook_pending is None or state.hook_raise_sent_at == 0)
                     and state.obstacle_since is None and not event_name
                     and state.error_code == 0
+                    and not lidar_rules.is_blocked(state.firmware_errors)
                     and getattr(_route_b, 'task_type', '') in
                         ('transit', 'delivery', 'pickup', 'return_charge')):
                 _ct_b = str(state.current_tag)
@@ -4678,6 +4683,26 @@ class LineAGVHandler:
             print(f"[TRAFFIC] {agv_id}: _yield_to_siding lỗi: {_e}")
             return False
 
+    def _watch_lidar_gate(self, agv_id: str, state: "LineAGVState") -> None:
+        """Xe dừng quét (40/41) mà bị chắn quá BLOCKED_ALERT_S → cảnh báo 1 lần. KHÔNG tự huỷ lượt thang."""
+        if not lidar_rules.is_blocked(state.firmware_errors):
+            if self._gate_blocked.pop(agv_id, [0, False])[1]:
+                self._clear_alert(state, "LIDAR_GATE_BLOCKED")
+            return
+        rec = self._gate_blocked.setdefault(agv_id, [time.monotonic(), False])
+        if rec[1] or time.monotonic() - rec[0] < lidar_rules.BLOCKED_ALERT_S:
+            return
+        rec[1] = True
+        msg = (f"⚠️ AGV {agv_id}: đứng chờ ở thẻ {state.current_tag} hơn {lidar_rules.BLOCKED_ALERT_S:.0f}s "
+               f"vì lidar thấy vật chắn phía trước — kiểm tra cửa thang / trong cabin")
+        print(f"[LINE_AGV] {msg}")
+        self._set_alert(agv_id, state, "LIDAR_GATE_BLOCKED", msg)
+        try:
+            from telegram_bot import notify_error as _tg_gate
+            _tg_gate(msg)
+        except Exception as _e_tg_gate:
+            print(f"[LINE_AGV] {agv_id}: Telegram báo lidar bị chắn lỗi: {_e_tg_gate}")
+
     def _check_rolling_plan(self, agv_id: str, state: LineAGVState) -> None:
         """
         Chạy mỗi khi AGV di chuyển đến tag mới.
@@ -5051,12 +5076,20 @@ class LineAGVHandler:
         # trong plan đã gửi thì CẬP NHẬT plan ngay (cửa sổ trượt theo xe), thay vì đợi còn ≤ LOOKAHEAD//2 → cuối cửa sổ
         # (WAIT_SYS) không bao giờ tới trước plan kế → xe không phải dừng để chờ server.
         remaining = route.window_end - current_idx
-        if remaining >= LOOKAHEAD:
-            return  # Window còn đủ LOOKAHEAD node, chưa cần gửi tiếp
-
-        new_end  = _time_capped_window_end(
-            route.full_path, current_idx,
-            min(current_idx + LOOKAHEAD, len(route.full_path) - 1))
+        # Chỉ 1 xe đang chạy: đoạn DÀI, gần hết mới gửi tiếp (plan đè vào mỗi thẻ làm xe khựng — smooth_drive.py).
+        # Có xe khác cùng chạy: giữ cửa sổ ngắn trượt từng node như cũ để nhường đường được.
+        solo = (smooth_drive.enabled(agv_id)
+                and not any(o != agv_id for o in traffic_coordinator._registered))
+        if solo:
+            if remaining > smooth_drive.REFRESH_AT:
+                return
+            new_end = min(current_idx + smooth_drive.window_nodes(), len(route.full_path) - 1)
+        else:
+            if remaining >= LOOKAHEAD:
+                return  # Window còn đủ LOOKAHEAD node, chưa cần gửi tiếp
+            new_end = _time_capped_window_end(
+                route.full_path, current_idx,
+                min(current_idx + LOOKAHEAD, len(route.full_path) - 1))
         if new_end <= route.window_end and not (new_end == len(route.full_path) - 1 and not route.is_complete):
             return  # không kéo dài thêm được (tới trần thời gian/đã sát đích): không gửi lại cùng cửa sổ
         is_final = (new_end == len(route.full_path) - 1)
@@ -6284,14 +6317,18 @@ class LineAGVHandler:
         state.estop_state     = str(_safety.get("eStop") or "NONE").strip().upper() or "NONE"
         state.field_violation = bool(_safety.get("fieldViolation", False))
 
+        self._watch_lidar_gate(agv_id, state)
         # ── "errors"[] — lỗi chung firmware báo (kiểu/mức độ/mô tả) ─────────────
-        _fw_now = bool(state.firmware_errors)
+        # LIDAR_BLOCKED không phải lỗi: xe đang chờ vùng quét trống (cảnh báo riêng khi chờ lâu)
+        _errors = [e for e in state.firmware_errors
+                   if not (isinstance(e, dict) and e.get("errorType") == lidar_rules.BLOCKED_ERROR)]
+        _fw_now = bool(_errors)
         if _fw_now and not self._fw_error_active.get(agv_id):
             self._fw_error_active[agv_id] = True
             _desc = "; ".join(
                 f"{e.get('errorType', '?')}/{e.get('errorLevel', '?')}: {e.get('errorDescription', '')}"
-                for e in state.firmware_errors if isinstance(e, dict)
-            ) or str(state.firmware_errors)
+                for e in _errors if isinstance(e, dict)
+            ) or str(_errors)
             _msg = f"⚠️ AGV {agv_id}: firmware báo lỗi — {_desc}"
             print(f"[LINE_AGV] {agv_id}: {_msg}")
             self._set_alert(agv_id, state, "FIRMWARE_ERROR", _msg)
