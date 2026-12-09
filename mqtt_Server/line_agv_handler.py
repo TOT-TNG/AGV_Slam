@@ -121,6 +121,7 @@ OFFLINE_TIMEOUT_SEC = 30.0  # Line AGV chỉ pub state khi di chuyển — cần
 
 # Thời gian vật cản duy trì trước khi tự reroute
 OBSTACLE_REROUTE_TIMEOUT = 5.0   # giây
+REPEAT_WAIT_USER_S = 60.0        # trong khoảng này sau khi xác nhận, arrived_wait_user tại CHÍNH điểm đó là tin lặp
 
 # Xe phải đứng yên GIỮA route đủ lâu (đường phía trước thông) mới gửi-lại cửa sổ cứu
 # kẹt — đủ dài để KHÔNG ghi đè plan vừa dispatch (xe mới tới node chưa kịp chạy).
@@ -638,6 +639,9 @@ class LineAGVState:
 
     # Task lifecycle: "picking" (đến điểm lấy hàng, WAIT_SYS) | "delivering" (đến điểm giao, WAIT_USER) | None
     task_lifecycle: Optional[str] = None
+    # Điểm vừa được người dùng xác nhận (lifecycle-ack): firmware có thể phát LẠI arrived_wait_user ngay tại đó
+    confirmed_tag: Optional[int] = None
+    confirmed_at:  float = 0.0
 
     # Hướng di chuyển của transit vừa hoàn thành ("fwd"/"bwd"/"") — dùng để xác định hướng plan tiếp theo
     last_transit_direction: str = ""
@@ -6027,6 +6031,17 @@ class LineAGVHandler:
                 print(f"[LINE_AGV] {agv_id}: gửi {_verb} móc (trễ) lỗi: {e}")
         threading.Timer(delay, _fire).start()
 
+    def _is_repeat_wait_user(self, agv_id: str, state: "LineAGVState") -> bool:
+        """Xe chưa rời điểm vừa xác nhận mà lại báo chờ xác nhận → tin lặp (log 2026-12-09 tại 104: bấm 2 lần, server
+        tính nhầm chiều chạy). Không áp dụng khi lệnh đang chạy lại đúng là đi tới điểm này."""
+        if state.confirmed_tag is None or state.confirmed_tag != state.current_tag:
+            return False
+        if time.monotonic() - state.confirmed_at > REPEAT_WAIT_USER_S:
+            return False
+        from task_queue import agv_task_queue as _atq_rw
+        run = _atq_rw._running.get(agv_id)
+        return not (run and str(run.dest_node) == str(state.current_tag))
+
     def confirm_hook_manual(self, agv_id: str) -> dict:
         """Xử lý nút xác nhận móc THỦ CÔNG trên Web UI (trước đây gọi thẳng
         /api/execute/line-action với action_code=31 'Hạ móc' cứng cho MỌI AGV) —
@@ -6812,6 +6827,9 @@ class LineAGVHandler:
                 print(f"[LINE_AGV] {agv_id}: queue error: {_qe}")
             return
         if event_name == "arrived_wait_user":
+            if self._is_repeat_wait_user(agv_id, state):
+                print(f"[LINE_AGV] {agv_id}: bỏ qua arrived_wait_user LẶP LẠI tại {state.current_tag} (đã xác nhận rồi)")
+                return
             _route_wu = self._routes.get(agv_id)
             # ── CỬA TỰ ĐỘNG: xem giải thích đầy đủ ở nhánh arrived_wait_sys.
             if self._handle_door_arrival(agv_id, state):

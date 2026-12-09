@@ -444,6 +444,14 @@ class AGVTaskQueue:
         """Hủy lệnh đang chạy + toàn bộ hàng chờ. Dùng khi AGV bị stuck."""
         running  = self.cancel_running(agv_id, by)
         queued_n = self.cancel_queue(agv_id, by)
+        # Huỷ lệnh = nhả thang ngay (không giữ cửa / không gọi tầng cho lệnh đã bỏ)
+        try:
+            from elevator_coordinator import elevator_coordinator as _ec_cancel
+            _free = getattr(_ec_cancel, "on_operator_cancel", None)
+            if _free:
+                _free(agv_id)
+        except Exception as _e_free:
+            print(f"[QUEUE] {agv_id}: nhả thang sau khi huỷ lỗi: {_e_free}")
         # Dấu "staging transit" còn sót của xe này (đặt lúc off_route/split nhưng lệnh re-queue
         # đã bị huỷ) PHẢI xoá — nếu không lệnh go_to KẾ TIẾP tới đúng node đó bị coi là transit:
         # tới điểm lấy hàng không chờ xác nhận mà tự đi tiếp (log 2026-11-11 13:39, AGV02 node 98).

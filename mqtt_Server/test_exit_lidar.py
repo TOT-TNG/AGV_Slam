@@ -280,6 +280,7 @@ rig.run_until(lambda: rig.plans.get("A") is not None, 300)
 ctx = rig.bridge._ctx["A"]
 ctx.boarded, ctx.exit_allowed, ctx.last_run_at, ctx.exit_plan_at = True, True, -1e9, -1e9
 rig.agvs["A"]["tag"] = ctx.cab_a
+rig.bridge._car_open_at_target = lambda c: True        # cabin đã tới tầng đích, cửa mở
 n = len(rig.io.sent_plans)
 rig.bridge.on_agv_state("A", ctx.cab_a, True)
 check("driving=True → không gửi", len(rig.io.sent_plans) == n, rig.io.sent_plans)

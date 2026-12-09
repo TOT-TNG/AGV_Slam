@@ -537,6 +537,31 @@ class ElevatorBridge(_LegacyCoordinator):
         self._release_area(ctx.eid, f"chuyến cũ {ctx.ride_id} bị huỷ ({why})", agv=ctx.agv)
         self._drop(ctx)
 
+    def on_operator_cancel(self, agv_id: str) -> None:
+        """Người vận hành HUỶ lệnh: nhả thang NGAY (huỷ chuyến, bỏ giữ cửa/gọi tầng, bỏ lịch thử lại) — kể cả khi xe còn
+        trong cabin. Khi đó chỉ giữ khóa vùng thang để xe KHÁC không đi vào chỗ xe đang đứng (nhả khi xe được đưa ra)."""
+        with self._lock:
+            self._retry.pop(agv_id, None)                      # kể cả lịch NHẬN LẠI chuyến (sẽ giữ cửa lại)
+            self._retry_n.pop(agv_id, None)
+            if self._paused.pop(agv_id, None) is not None:
+                self._io.clear_alert(agv_id, "ELEVATOR_PAUSED")
+            ctx = self._ctx.get(agv_id)
+            if ctx is None:
+                if self._persisted.pop(agv_id, None) is not None:
+                    flag_store.remove_group("ride_ctx", agv_id)
+                return
+            inside = ctx.boarded and not ctx.exited
+            print(f"[ELEVATOR] {ctx.eid}: {agv_id} bị huỷ lệnh — huỷ chuyến {ctx.ride_id}, nhả thang")
+            if self._coord is not None and not ctx.finished:
+                self._coord.cancel_ride(ctx.ride_id, "operator_cancel", force=True)
+            if inside:
+                self._areas[ctx.eid] = {"agv": agv_id, "nodes": {str(ctx.cab_a), str(ctx.cab_b)} - {""},
+                                        "since": self._mono(), "timeout": None, "why": "xe còn trong cabin"}
+                msg = f"{agv_id} còn trong cabin {ctx.eid} sau khi huỷ lệnh — đã nhả cửa thang, hãy đưa xe ra bằng tay"
+                print(f"[ELEVATOR] CẢNH BÁO {msg}")
+                self._io.alert(agv_id, "ELEVATOR_AGV_IN_CABIN", msg)
+            self._drop(ctx)
+
     def request_open(self, eid: str, floor_id: str, agv_id: str) -> bool:
         if not self._ensure():
             return False
@@ -1060,6 +1085,9 @@ class ElevatorBridge(_LegacyCoordinator):
         elif ctx.exit_allowed and not ctx.exited and not driving and ctx.cab_a and t == str(ctx.cab_a):
             # xe ĐANG CHẠY ra (thẻ vẫn là cabin tới khi chạm thẻ thoát) → không gửi lại plan/run đè lên
             now = time.monotonic()
+            # Đã huỷ lệnh / đang tạm dừng / cabin không còn mở cửa ở tầng đích → TUYỆT ĐỐI không lái xe ra
+            if not self._may_drive_out(ctx) or not self._car_open_at_target(ctx):
+                return
             if ctx.exit_steps and now - ctx.last_run_at >= RUN_RESEND_S and now - ctx.exit_plan_at >= 2 * RUN_RESEND_S \
                     and self._io.agv_available(agv_id):
                 # `run` đã gửi mà xe vẫn đứng ở cabin (firmware không thoát WAIT_SYS bằng run, cũng không báo cmd_ack):
@@ -1073,6 +1101,20 @@ class ElevatorBridge(_LegacyCoordinator):
                 ctx.last_run_at = now
                 print(f"[ELEVATOR] {agv_id}: thẻ vẫn là cabin {t} sau {RUN_RESEND_S:.0f}s — gửi lại run")
                 self._io.send_run(agv_id)
+
+    def _may_drive_out(self, ctx: _Ctx) -> bool:
+        """Xe còn lệnh đi thang (chưa bị người vận hành huỷ / tạm dừng) thì server mới được ra lệnh cho xe rời cabin."""
+        return ctx.agv not in self._paused and self._entering_cabin(ctx)
+
+    def _car_open_at_target(self, ctx: _Ctx) -> bool:
+        """Bộ trong cabin ĐANG online và báo đúng tầng đích, cửa không đóng. Không chắc chắn → False."""
+        unit = self._coord.units.get(ctx.eid) if self._coord else None
+        if unit is None:
+            return False
+        snap = next((e for e in self._coord.snapshot()["elevators"] if e["elevator_id"] == ctx.eid), None)
+        if not snap or not snap["devices"].get(unit.master.device_id, {}).get("available"):
+            return False
+        return snap["floor"] == self._lvl(ctx.fb) and snap["door_open"] is not False
 
     def _prepare_exit(self, ctx: _Ctx) -> None:
         """Đặt TRƯỚC chiều chạy ra (và tắt lidar nếu đoạn ra tắt) bằng lệnh tức thời, rồi mới `run`/gửi plan.
@@ -1183,6 +1225,12 @@ class ElevatorBridge(_LegacyCoordinator):
             ctx.last_run_at = time.monotonic()
             ctx.exit_allowed_at = ctx.last_run_at
             self._set_cabin_floor(ctx.cab_b, ctx.fb)
+            if not self._may_drive_out(ctx):
+                msg = (f"{ctx.agv} còn trong cabin {ctx.eid} (tầng {ctx.fb}) nhưng lệnh đã huỷ/tạm dừng — "
+                       f"server KHÔNG lái xe ra: đưa xe ra bằng tay (nếu chỉ tạm dừng thì bấm Tiếp tục)")
+                print(f"[ELEVATOR] CẢNH BÁO {msg}")
+                self._io.alert(ctx.agv, "ELEVATOR_AGV_IN_CABIN", msg)
+                return
             print(f"[ELEVATOR] {ctx.eid}: tới tầng {ctx.fb} và mở cửa — {ctx.agv} được RA (gửi run)")
             self._prepare_exit(ctx)
             self._io.send_run(ctx.agv)

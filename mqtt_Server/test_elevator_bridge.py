@@ -694,5 +694,67 @@ check("đã đặt chuyến MỚI (ride id khác chuyến cũ)", c is not None a
 ok = rig.run_until(lambda: rig.agvs["A"]["tag"] == "23" and rig.io.run_cmd.get("A") is None, timeout=900)
 check("xe đi hết chuỗi mới tới đích 23 (không treo ở elev_book)", ok, (rig.agvs["A"], rig.io.run_cmd.get("A"), rig.io.q.get("A")))
 
+print("Huỷ lệnh khi xe trong cabin → server KHÔNG lái xe ra (log 2026-12-09)")
+rig = Rig()
+rig.add_agv("A", "1")
+rig.start_chain("A", "22")
+rig.run_until(lambda: (c := rig.bridge._ctx.get("A")) is not None and c.boarded)
+rig.io.cancel_queue("A")
+rig.io.sent_runs.clear(); rig.io.sent_plans.clear()
+rig.run_until(lambda: (c := rig.bridge._ctx.get("A")) is None or c.exit_allowed, timeout=200)
+rig.bridge.on_agv_state("A", "5", False)
+check("không gửi run/plan sau khi huỷ", not rig.io.sent_runs and not rig.io.sent_plans, (rig.io.sent_runs, rig.io.sent_plans))
+check("xe vẫn đứng trong cabin", rig.agvs["A"]["tag"] == "5", rig.agvs)
+
+print("Cabin đã rời tầng đích / mất liên lạc → không gửi lại plan ra")
+rig = Rig()
+rig.add_agv("A", "1")
+rig.on_run = lambda agv: None                              # xe không nhúc nhích khi nhận run
+rig.start_chain("A", "22")
+rig.run_until(lambda: (c := rig.bridge._ctx.get("A")) is not None and c.exit_allowed)
+ctx = rig.bridge._ctx["A"]
+ctx.exit_steps = ctx.exit_steps or [{"t": 5, "a": 3, "v": 0}]
+
+
+def poke():
+    ctx.last_run_at = ctx.exit_plan_at = -1e9
+    n = len(rig.io.sent_plans)
+    rig.bridge.on_agv_state("A", "5", False)
+    return len(rig.io.sent_plans) - n
+
+
+check("cabin còn mở ở tầng đích → gửi lại plan ra", poke() == 1)
+real_lvl = rig.bridge._lvl
+rig.bridge._lvl = lambda fid: 1                            # cabin đang ở tầng khác tầng đích của xe
+check("cabin ở tầng khác → không gửi", poke() == 0)
+rig.bridge._lvl = real_lvl
+rig.world.master.net_down()
+rig.world.run(60)
+check("mất liên lạc với cabin → không gửi", poke() == 0)
+
+for _where in ("đang chờ ở cửa", "đang trong cabin"):
+    print(f"Huỷ lệnh khi xe {_where} → thang được nhả NGAY (bỏ giữ cửa, bỏ chuyến)")
+    rig = Rig()
+    rig.add_agv("A", "1")
+    if _where == "đang chờ ở cửa":
+        rig.on_plan = None
+        rig.start_chain("A", "22")
+        rig.run_until(lambda: (c := rig.bridge._ctx.get("A")) is not None and c.board_allowed)
+    else:
+        rig.start_chain("A", "22")
+        rig.run_until(lambda: (c := rig.bridge._ctx.get("A")) is not None and c.boarded)
+    was_inside = rig.bridge._ctx["A"].boarded
+    rig.io.cancel_queue("A")
+    rig.bridge.on_operator_cancel("A")
+    rig.world.run(60)
+    snap = rig.bridge._coord.snapshot()["elevators"][0]
+    check("không còn chuyến nào giữ thang", snap["active"] is None and not snap["queue"], snap)
+    check("cửa không còn bị giữ", not snap["door_hold"], snap)
+    check("bridge không giữ ngữ cảnh / lịch thử lại", "A" not in rig.bridge._ctx and "A" not in rig.bridge._retry)
+    check("khóa vùng chỉ giữ khi xe còn trong cabin", bool(snap["area_hold"]) == was_inside, (was_inside, snap["area_hold"]))
+    if was_inside:
+        rig.bridge.on_agv_state("A", "24", False)               # người đưa xe ra khỏi cabin
+        check("xe ra khỏi cabin → nhả khóa vùng", rig.bridge._coord.snapshot()["elevators"][0]["area_hold"] is None)
+
 print(f"\nKẾT QUẢ: {PASS} pass, {FAIL} fail")
 raise SystemExit(1 if FAIL else 0)

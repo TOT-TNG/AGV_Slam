@@ -8435,6 +8435,7 @@ async def lifecycle_ack(agv_id: str):
         raise HTTPException(400, "AGV không ở trạng thái lifecycle (picking/delivering)")
     lc = state.task_lifecycle
     state.task_lifecycle = None
+    state.confirmed_tag, state.confirmed_at = state.current_tag, time.monotonic()
     # Ack TRỄ của bước lấy/giao hàng cũ đến khi xe đã chạy lệnh "Về trạm / Về chờ" mới: KHÔNG được xoá
     # route + đóng lệnh đó (xe sẽ bị bỏ lại giữa hành lang, không về tới trạm — mô phỏng 2026-11-03:
     # SIM01/SIM06 đứng ở 23/24 chặn đường rơ-moóc, cả đội đứng im). Chỉ dọn cờ lifecycle.
