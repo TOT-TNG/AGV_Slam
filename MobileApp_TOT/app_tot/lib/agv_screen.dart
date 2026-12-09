@@ -214,6 +214,8 @@ class _AGVManagementScreenState extends State<AGVManagementScreen> {
   Future<void> _showSendOrderDialog(Map<String, dynamic> agv) async {
     final agvId = agv['agv_id']?.toString() ?? '';
     final mapId = agv['map_id']?.toString();
+    // Xe rơ-moóc giữ cách cũ (thứ tự theo danh sách / server tự sắp); xe kéo và xe chở đi đúng thứ tự bấm chọn
+    final isTrailer = agv['agv_type_raw']?.toString().trim().toLowerCase() == 'trailer';
     final Set<String> selectedTeamNodes = {};
     String? selectedExtraNode;
     bool loaded = false;   // lệnh dở: xe đã có hàng → bỏ bước lấy hàng
@@ -306,6 +308,11 @@ class _AGVManagementScreenState extends State<AGVManagementScreen> {
                                               color: checked ? const Color(0xFF1565C0) : Colors.black87)),
                                           if (name.isNotEmpty) Text(name, style: TextStyle(fontSize: 11, color: Colors.grey[500])),
                                         ])),
+                                        if (checked && !isTrailer) ...[
+                                          Text('Đi thứ ${selectedTeamNodes.toList().indexOf(nodeId) + 1}',
+                                              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF1565C0))),
+                                          const SizedBox(width: 6),
+                                        ],
                                         Text('Node $nodeId', style: TextStyle(fontSize: 10, color: Colors.grey[400])),
                                         const SizedBox(width: 6),
                                         Icon(checked ? Icons.check_box : Icons.check_box_outline_blank,
@@ -374,9 +381,12 @@ class _AGVManagementScreenState extends State<AGVManagementScreen> {
                         label: Text(total > 1 ? 'Gửi $total lệnh' : 'Gửi lệnh'),
                         onPressed: (loading || total == 0) ? null : () {
                           // Giữ lại team node objects để hiện tên Tổ trong notification
-                          final selectedTeamObjs = teamNodes
-                              .where((t) => selectedTeamNodes.contains(t['node_id']?.toString()))
-                              .toList();
+                          // Xe kéo/xe chở: THEO THỨ TỰ BẤM CHỌN. Xe rơ-moóc: theo thứ tự trong danh sách như trước
+                          final selectedTeamObjs = isTrailer
+                              ? teamNodes.where((t) => selectedTeamNodes.contains(t['node_id']?.toString())).toList()
+                              : selectedTeamNodes
+                                  .map((id) => teamNodes.firstWhere((t) => t['node_id']?.toString() == id))
+                                  .toList();
                           final dests = [
                             ...selectedTeamObjs.map((t) => t['node_id']!.toString()),
                             if (selectedExtraNode != null) selectedExtraNode!,

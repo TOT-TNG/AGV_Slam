@@ -7376,15 +7376,18 @@ async def _finalize_supply_batch(key: tuple) -> None:
     # khoảng cách) từ vị trí hiện tại tới node xa nhất trong nhóm — dùng
     # _order_by_real_path(), tránh hẳn lớp lỗi do suy luận qua con số khoảng
     # cách (đã xảy ra thực tế với cặp 107/108).
+    # CHỈ xe RƠ-MOÓC ('trailer') sắp lại theo đường đi; xe kéo ('tow') giữ đúng thứ tự người dùng chọn Tổ.
     _staging_bt: str | None = None
     if _is_trailer_family_bt and len(_all_drop_dests_pretrim) > 1:
-        _all_drop_dests_pretrim = _order_by_real_path(
-            _all_drop_dests_pretrim, current_node)
+        if _agv_type_bt == 'trailer':
+            _all_drop_dests_pretrim = _order_by_real_path(
+                _all_drop_dests_pretrim, current_node)
         from line_agv_handler import _pending_confirm_only_legs as _pcol_drop
         for _dp_confirm in _all_drop_dests_pretrim[:-1]:
             _pcol_drop.add((agv_id, _dp_confirm))
-        print(f"[BATCH] {agv_id}: thứ tự thả rỗng theo đường đi ra (gặp trước→gặp "
-              f"sau, chỉ node CUỐI thả thật): {_all_drop_dests_pretrim}")
+        print(f"[BATCH] {agv_id}: thứ tự thả rỗng "
+              f"{'theo đường đi ra' if _agv_type_bt == 'trailer' else 'theo thứ tự đã chọn'} "
+              f"(chỉ node CUỐI thả thật): {_all_drop_dests_pretrim}")
 
     # Xe rơ-moóc — LẤY HÀNG ĐẦY theo TỪNG TỔ: _required_supply_node() (dùng cho
     # carry ở trên) không nhận diện được field trailer_role/trailer_drop_teams

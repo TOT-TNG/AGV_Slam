@@ -108,6 +108,22 @@ r = run("tow", na_t, DELIVER, full=True)
 check((CMD_GO_TO, "30") in r and (CMD_GO_TO, "81") in r, f"{r}")
 check(r[-1] == (CMD_GO_CHARGE, None) and r.count((CMD_GO_TO, "81")) == 1, "staging chỉ ghé 1 lần, rồi về trạm")
 
+print("[test] nhiều Tổ: đi ĐÚNG thứ tự đã chọn, không sắp lại theo khoảng cách")
+MANY = [(CMD_GO_TO, "22", None), (CMD_GO_TO, "20", None), (CMD_GO_TO, "21", None), (CMD_GO_CHARGE, None, None)]
+for kind, na_m in (("carry", {n: {"team": int(n)} for n in ("20", "21", "22")}),
+                   ("tow", {n: {"trailer_role": "drop", "trailer_drop_teams": [int(n)]} for n in ("20", "21", "22")})):
+    r = run(kind, na_m, MANY)
+    got = [d for c, d in r if d in ("20", "21", "22")]
+    check(got == ["22", "20", "21"], f"{kind}: {r}")
+
+print("[test] xe RƠ-MOÓC: giữ như trước — server sắp điểm thả theo đường đi")
+_orig_path_order = M._order_by_real_path
+M._order_by_real_path = lambda nodes, cur: sorted(nodes)
+r = run("trailer", na_m, MANY)
+got = [d for c, d in r if d in ("20", "21", "22")]
+check(got == ["20", "21", "22"], f"trailer: {r}")
+M._order_by_real_path = _orig_path_order
+
 AR.agv_registry.get_config = orig_cfg
 print()
 print(f"KẾT QUẢ: {_p} pass, {_f} fail")
