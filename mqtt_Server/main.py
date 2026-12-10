@@ -5955,6 +5955,68 @@ def _dispatch_go_to(agv_id: str, dest_node: str, start_node: str | None = None,
             _line_dir = "fwd"
             _initial_arrived_bwd = _initial_arrived_bwd or (_last_tdir_pre == 'bwd')
 
+        # ── ĐỔI CHIỀU LÙI → TIẾN trước khi vào thang ────────────────────────────────────────────────────────────────
+        # Xe vào cabin luôn TIẾN; xe đang LÙI (vd vừa lùi ra khỏi điểm lấy hàng cụt) mà cứ lùi tới cửa thang sẽ quay ngược.
+        # Chọn node RẼ cuối cùng trên đường đi làm điểm đổi chiều: xe lùi tới đó, dừng, quay mũi theo cấu hình rẽ của node
+        # (turn_map "{đến từ}_{đi tiếp}_bwd") rồi đi tiếp bằng TIẾN. Không có node rẽ nào → giữ nguyên.
+        _ff_node = getattr(_lstate, 'flip_fwd_at', None) if _lstate else None
+        if _lstate and _ff_node is not None:
+            _lstate.flip_fwd_at = None                      # dùng 1 lần
+            if str(path[0]) == str(_ff_node) and _last_tdir_pre == 'bwd' and _prev_tag:
+                print(f"[DISPATCH] {agv_id}: tới node đổi chiều {_ff_node} (vừa lùi tới) → đi tiếp bằng TIẾN, quay mũi theo cấu hình rẽ")
+                _line_dir = 'fwd'
+                _initial_prev = _prev_tag
+                _initial_arrived_bwd = True
+        if (_line_dir == 'bwd' and not _enter_cabin and agv_registry.is_line(agv_id)
+                and agv_registry.can_reverse(agv_id) and len(path) >= 2):
+            try:
+                import entry_flip as _ef
+                from task_queue import agv_task_queue as _atq_ef
+                _zone_ef = set(getattr(map_manager, 'elev_zone', ()) or ()) | {
+                    str(v) for v in (getattr(map_manager, 'elev_wait', {}) or {}).values()}
+                if _ef.is_entry_bound(_atq_ef.get_queue(agv_id), dest_node, _zone_ef):
+                    from line_agv_plan_builder import _resolve_turn as _rt_ef
+                    def _turn_ef(i):
+                        _from = path[i - 1] if i > 0 else _prev_tag
+                        if not _from:
+                            return None
+                        return _rt_ef(str(path[i]), str(_from), str(path[i + 1]), points, node_actions, 'bwd')[0]
+                    _k_ef = _ef.flip_index(path, _turn_ef)
+                    if _k_ef is None:
+                        print(f"[DISPATCH] {agv_id}: chặng tới thang đang LÙI nhưng không có node rẽ nào để đổi sang TIẾN "
+                              f"(đường {path}) — giữ nguyên chiều lùi")
+                    elif split_idx is not None and _k_ef >= split_idx:
+                        pass                                        # dừng lấy/thả hàng trước đã — tính lại ở chặng sau
+                    elif _k_ef == 0:
+                        print(f"[DISPATCH] {agv_id}: chặng tới thang — xe đang ở node rẽ {path[0]} → đổi sang TIẾN ngay tại đây")
+                        _line_dir = 'fwd'
+                        _initial_prev = _prev_tag
+                        _initial_arrived_bwd = True
+                    else:
+                        _flip_node = str(path[_k_ef])
+                        print(f"[DISPATCH] {agv_id}: chặng tới thang đang LÙI → lùi tới node rẽ {_flip_node}, "
+                              f"dừng, rồi đi TIẾN tới {dest_node} (cabin/cửa thang chỉ vào bằng TIẾN)")
+                        _path_a = path[:_k_ef + 1]
+                        _rt_a = line_agv_handler.set_route(agv_id, _path_a, "transit", direction="bwd")
+                        _plan_a = build_plan_window(
+                            full_path=_path_a, w_start=0, w_end=_rt_a.window_end, points=points,
+                            is_final=_rt_a.is_complete, task_type="transit",
+                            node_actions=node_actions, direction="bwd",
+                            edge_speeds=edge_spd, edge_lidar=edge_lidar, agv_id=agv_id,
+                            initial_prev_tag=_initial_prev, initial_arrived_bwd=False)
+                        _run_ef = _atq_ef.get_running(agv_id) or {}
+                        _has_elev_ef = any(str((c or {}).get('command') or '').startswith('elev_')
+                                           for c in _atq_ef.get_queue(agv_id))
+                        _rest = _atq_ef.insert_next(agv_id, "go_to", dest_node=str(dest_node))
+                        _atq_ef.mark_chain_leg(_rest, bool(_run_ef.get('chain_leg') or _has_elev_ef))
+                        if _lstate:
+                            _lstate.flip_fwd_at = _flip_node
+                            _lstate.last_transit_direction = ''
+                        send_order(agv_id, _plan_a)
+                        return True
+            except Exception as _e_ef:
+                print(f"[DISPATCH] {agv_id}: tính đổi chiều trước thang lỗi: {_e_ef}")
+
         if _lstate:
             _lstate.last_transit_direction = ''
         print(f"[DISPATCH] {agv_id}: direction={_line_dir} "
