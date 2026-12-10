@@ -9,6 +9,7 @@ import os
 WAIT_SYS, WAIT_USER, RUN, SPEED, TURN_R, TURN_L = 1, 2, 3, 4, 5, 6
 LIDAR_OFF, LIDAR_ON, WAIT_CHARGE = 20, 21, 35
 GATE_FWD, GATE_BWD = 40, 41
+LIDAR_DAI_ON, LIDAR_DAI_OFF = 38, 39   # quét xa khi đang chạy tiến, bền tới 39 / run / WAIT_CHARGE
 BLOCKED_ERROR = "LIDAR_BLOCKED"
 BLOCKED_ALERT_S = 60.0          # bị chắn quá ngần này → cảnh báo người vận hành (không tự huỷ)
 

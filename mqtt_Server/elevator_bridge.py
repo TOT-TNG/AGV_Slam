@@ -1048,6 +1048,17 @@ class ElevatorBridge(_LegacyCoordinator):
                 at += 1
             out = out[:at] + [{"t": out[grp[0]]["t"], "a": lidar_rules.LIDAR_ON, "v": 0}] + out[at:]
         out = lidar_rules.insert_gate(out, door, "fwd")
+        # Lidar dài LIÊN TỤC (38 LIDAR_DAI_ON, bền tới 39/run) từ ngay sau bước quét 40 tới node tắt lidar:
+        # 40 chỉ quét 1 lần lúc đứng; sau đó xe chạy cần 38 để vẫn thấy người đứng trong cabin.
+        if not any(s.get("a") == lidar_rules.LIDAR_DAI_ON for s in out):
+            g = next((i for i, s in enumerate(out)
+                      if str(s.get("t")) == str(door) and s.get("a") in (lidar_rules.GATE_FWD, lidar_rules.GATE_BWD)), None)
+            if g is not None:
+                out = out[:g + 1] + [{"t": out[g]["t"], "a": lidar_rules.LIDAR_DAI_ON, "v": 0}] + out[g + 1:]
+                j = next((i for i, s in enumerate(out) if i > g + 1 and str(s.get("t")) == str(stop_at)), None)
+                if j is not None and not any(s.get("a") == lidar_rules.LIDAR_DAI_OFF
+                                             for s in out if str(s.get("t")) == str(stop_at)):
+                    out = out[:j] + [{"t": out[j]["t"], "a": lidar_rules.LIDAR_DAI_OFF, "v": 0}] + out[j:]
         if out != list(steps):
             key = (agv_id, str(door))
             if key not in self._door_gate_logged:

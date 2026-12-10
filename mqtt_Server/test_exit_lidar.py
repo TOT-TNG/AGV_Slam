@@ -327,7 +327,7 @@ dplan = [{"t": 2, "a": 7, "v": 0}, {"t": 2, "a": 4, "v": 70}, {"t": 2, "a": 3, "
          {"t": 5, "a": 21, "v": 0}, {"t": 5, "a": 1, "v": 0}]
 od = rig9.bridge._entry_node_steps("A", dplan, {"door": "2", "door_gate": "1", "off": "4"}, 5)
 sd = [(s["t"], s["a"]) for s in od]
-check("node mở cửa có tuỳ chọn: 40 ngay trước SPEED/RUN tại node mở cửa", sd[:5] == [(2, 7), (2, 21), (2, 40), (2, 4), (2, 3)], sd)
+check("node mở cửa có tuỳ chọn: 40 rồi 38 (lidar dài liên tục) trước SPEED/RUN; 39 trước lệnh tắt ở node tắt", sd[:6] == [(2, 7), (2, 21), (2, 40), (2, 38), (2, 4), (2, 3)] and (4, 39) in sd and sd.index((4, 39)) < sd.index((4, 20)), sd)
 dplan2 = [{"t": 2, "a": 7, "v": 0}, {"t": 2, "a": 4, "v": 70}, {"t": 2, "a": 20, "v": 0}, {"t": 2, "a": 3, "v": 0},
           {"t": 4, "a": 20, "v": 0}, {"t": 4, "a": 3, "v": 0}, {"t": 5, "a": 1, "v": 0}]
 o3 = rig9.bridge._entry_node_steps("A", dplan2, {"door": "2", "door_gate": "1", "off": "4"}, 5)
