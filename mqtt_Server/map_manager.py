@@ -57,6 +57,7 @@ class MapManager:
         self.elev_queue: dict = {}          # {(elevator_id, floor_id): [name_id,...]} — điểm xếp hàng khai báo THỦ CÔNG (Map Editor)
         self.elev_exit: dict = {}           # {(elevator_id, floor_id): [name_id,...]} — mốc thoát khu vực thang khai báo thủ công
         self.elev_zone: frozenset = frozenset()   # cabin + điểm chờ/thoát thang: vùng cấm, KHÔNG tính vào giao thông/ngã tư (thang tự khóa vùng)
+        self.elev_door_gate: set = set()    # {(elevator_id, floor_id)} — node MỞ CỬA có bật "quét lidar dài (40) ngay khi cửa mở hẳn"
         self.elev_door: dict = {}           # {(elevator_id, floor_id): name_id} — node MỞ CỬA thang (xe đứng chờ cabin mở cửa) khai báo ở Map Editor
         self.elev_scan: dict = {}           # {(elevator_id, floor_id): name_id} — node BẬT LIDAR DÀI (quét khoang, action 40) trước cabin
         self.elev_off: dict = {}            # {(elevator_id, floor_id): name_id} — node TẮT LIDAR (action 20), sát cabin nhất
@@ -530,6 +531,7 @@ class MapManager:
         self.elev_wait = _elev_wait
         self.elev_queue, self.elev_exit = {}, {}
         self.elev_door, self.elev_scan, self.elev_off = {}, {}, {}
+        self.elev_door_gate = set()
         self.elev_zone = frozenset()
         for _nid, _act in node_actions.items():
             _role = str((_act or {}).get("elev_role") or "").lower() if isinstance(_act, dict) else ""
@@ -538,6 +540,8 @@ class MapManager:
                 _kd = (_ref, self.node_floor.get(str(_nid), _first_fl))
                 _tbl = {"door": self.elev_door, "scan": self.elev_scan, "lidar_off": self.elev_off}[_role]
                 _tbl.setdefault(_kd, str(_nid))
+                if _role == "door" and isinstance(_act, dict) and _act.get("elev_door_gate"):
+                    self.elev_door_gate.add(_kd)
             if _role in ("zone", "queue", "exit") and _ref:
                 # "zone" = 1 node vừa là điểm chờ (xe đi VÀO thang) vừa là mốc thoát (xe đi RA); queue/exit là kiểu cũ
                 _k = (_ref, self.node_floor.get(str(_nid), _first_fl))

@@ -323,6 +323,13 @@ check("node tắt lidar: LIDAR_OFF trước RUN", (4, 20) in seq and seq.index((
 check("cabin: bỏ LIDAR_ON (lidar tắt suốt trong cabin)", (5, 21) not in seq, seq)
 again = rig9.bridge._entry_node_steps("A", out, {"scan": "3", "off": "4"}, 5)
 check("gửi lại plan không chèn đúp", [(s["t"], s["a"]) for s in again] == seq, again)
+dplan = [{"t": 2, "a": 7, "v": 0}, {"t": 2, "a": 4, "v": 70}, {"t": 2, "a": 3, "v": 0}, {"t": 4, "a": 4, "v": 70}, {"t": 4, "a": 3, "v": 0},
+         {"t": 5, "a": 21, "v": 0}, {"t": 5, "a": 1, "v": 0}]
+od = rig9.bridge._entry_node_steps("A", dplan, {"door": "2", "door_gate": "1", "off": "4"}, 5)
+sd = [(s["t"], s["a"]) for s in od]
+check("node mở cửa có tuỳ chọn: 40 ngay trước SPEED/RUN tại node mở cửa", sd[:4] == [(2, 7), (2, 40), (2, 4), (2, 3)], sd)
+od2 = rig9.bridge._entry_node_steps("A", dplan, {"door": "2", "off": "4"}, 5)
+check("không bật tuỳ chọn: node mở cửa không có 40", (2, 40) not in [(s["t"], s["a"]) for s in od2])
 print("10) đang bị chắn lúc quét: không gửi lại plan/run")
 rig = Rig()
 rig.add_agv("A", "1")

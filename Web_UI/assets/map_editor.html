@@ -534,6 +534,9 @@ select:focus{border-color:var(--accent) !important}
           <option value="lidar_off">Node TẮT LIDAR (sát cabin nhất, action 20)</option>
         </select>
         <select id="pn-elev-ref" style="width:100%;margin-top:4px;display:none"></select>
+        <label id="pn-elev-doorgate-row" style="display:none;font-size:11px;margin-top:4px">
+          <input type="checkbox" id="pn-elev-doorgate"> Bật lidar dài (40) ngay khi cửa mở hẳn (node mở cửa)
+        </label>
         <div style="font-size:10px;color:var(--muted);margin-top:4px">
           Xe đi <b>vào</b> thang: node là <b>điểm chờ</b> (nhiều điểm trên 1 tuyến thì xe tới sau đứng điểm xa hơn, nối đuôi nhau).
           Xe đi <b>ra</b> khỏi thang: node là <b>mốc thoát</b> — xe qua mốc thì xe kế tiếp mới được gọi thang.
@@ -1494,9 +1497,12 @@ function _refreshElevRole(n){
   ref.value = (n && n.elevRef) || '';
   if(role.value && !ref.value && state.elevators.length) ref.value = state.elevators[0].id;
   ref.style.display = role.value ? 'block' : 'none';
+  const dgr = document.getElementById('pn-elev-doorgate-row'), dg = document.getElementById('pn-elev-doorgate');
+  if(dgr) dgr.style.display = role.value === 'door' ? 'block' : 'none';
+  if(dg && n && n.elevDoorGate !== undefined) dg.checked = !!n.elevDoorGate;
 }
 document.addEventListener('change', e=>{
-  if(e.target && e.target.id === 'pn-elev-role') _refreshElevRole({elevRole:e.target.value, elevRef:(document.getElementById('pn-elev-ref')||{}).value});
+  if(e.target && e.target.id === 'pn-elev-role') _refreshElevRole({elevRole:e.target.value, elevRef:(document.getElementById('pn-elev-ref')||{}).value, elevDoorGate:(document.getElementById('pn-elev-doorgate')||{}).checked});
 });
 
 function _refreshElevField(n){
@@ -2491,6 +2497,7 @@ document.getElementById('btn-apply').onclick = ()=>{
     n.elevatorId = (n.type === 'elevator') ? (document.getElementById('pn-elev-id')?.value || '') : '';
     n.elevRole = document.getElementById('pn-elev-role')?.value || '';
     n.elevRef = n.elevRole ? (document.getElementById('pn-elev-ref')?.value || '') : '';
+    n.elevDoorGate = n.elevRole === 'door' && !!document.getElementById('pn-elev-doorgate')?.checked;
     n.cabinTag = (n.type === 'elevator') ? (document.getElementById('pn-cabin-tag')?.value || '').trim() : '';
     n.cabinDoor = (n.type === 'elevator') ? (document.getElementById('pn-cabin-door')?.value || '') : '';
     n.trailerStaging = document.getElementById('pn-trailer-staging')?.checked || false;
@@ -3821,6 +3828,7 @@ async function _parseMapData(data){
       elevRole: (['door','scan','lidar_off'].includes(act.elev_role) ? act.elev_role
                  : (['zone','queue','exit'].includes(act.elev_role) ? 'zone' : '')),
       elevRef: act.elev_ref || '',
+      elevDoorGate: !!act.elev_door_gate,
       cabinTag: '',
       cabinDoor: '',
       cabinDoors: (act.cabin_doors && typeof act.cabin_doors === 'object') ? act.cabin_doors : null,
@@ -4091,6 +4099,7 @@ async function _doSaveMap(name){
         ...(n.doorId ? {door_id:n.doorId} : {}),
         ...(n.type==='elevator' && n.elevatorId ? {elevator_id:n.elevatorId} : {}),
         ...(n.elevRole && n.elevRef ? {elev_role:n.elevRole, elev_ref:n.elevRef} : {}),
+        ...(n.elevRole === 'door' && n.elevDoorGate ? {elev_door_gate:true} : {}),
         ...(_cab.facets[_tag] ? {cabin_facets:_cab.facets[_tag]} : {}),
         ...(_cab.doors[_tag] ? {cabin_doors:_cab.doors[_tag]} : {}),
         ...(n.trailerStaging ? {trailer_staging:'yes'} : {}),

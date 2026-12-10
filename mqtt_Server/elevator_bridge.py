@@ -1020,7 +1020,8 @@ class ElevatorBridge(_LegacyCoordinator):
             if not lidar_rules.uses_new_lidar(agv_id):
                 return {}
             en = floor_nav.entry_nodes(ctx.eid, ctx.fa)
-            return {k: v for k, v in en.items() if k in ("scan", "off")}
+            keep = ("scan", "off", "door", "door_gate") if en.get("door_gate") else ("scan", "off")
+            return {k: v for k, v in en.items() if k in keep}
         except Exception as ex:
             print(f"[ELEVATOR] {agv_id}: đọc node quét/tắt lidar lỗi: {type(ex).__name__}: {ex}")
             return {}
@@ -1031,6 +1032,11 @@ class ElevatorBridge(_LegacyCoordinator):
         cấu hình hướng ra). Trả đúng list cũ nếu không đổi gì (idempotent: gửi lại plan không chèn đúp)."""
         out = steps
         scan, off = en.get("scan"), en.get("off")
+        door = en.get("door") if en.get("door_gate") else None
+        if door and any(str(s.get("t")) == str(door) for s in out) and self._io.route_direction(agv_id) != "bwd":
+            # Node mở cửa kiêm quét: kế hoạch rời node mở cửa chỉ được gửi SAU khi cabin báo mở hẳn (BOARD_ALLOWED)
+            # → bước 40 nằm ngay đầu cửa sổ: xe dừng quét, trống ≥1s mới đi tiếp.
+            out = lidar_rules.insert_gate(out, door, "fwd")
         if scan and any(str(s.get("t")) == str(scan) for s in out):
             if self._io.route_direction(agv_id) == "bwd":
                 print(f"[ELEVATOR] {agv_id}: đang đi LÙI tới cabin — không chèn quét lidar 40 (chỉ có phía tiến)")

@@ -144,6 +144,7 @@ def entry_nodes(elevator_id: str, fid: str, mm=None) -> dict:
       door = node MỞ CỬA: xe đứng đây chờ cabin mở cửa (BOARD_ALLOWED), thay cho node chờ sát cabin;
       scan = node BẬT LIDAR DÀI (action 40, xe dừng quét khoang cabin rồi tự đi tiếp);
       off  = node TẮT LIDAR (action 20), sát cabin nhất.
+      door_gate = "1" nếu node mở cửa được bật tuỳ chọn quét lidar dài (40) ngay khi cabin báo cửa mở hẳn.
     Thứ tự bắt buộc trên đường tới cabin: door → scan → off → cabin. Sai thứ tự / không nằm trên đường → in cảnh báo và
     trả {} (quay về cách cũ: chờ ở node sát cabin)."""
     mm = mm or _mm()
@@ -160,6 +161,10 @@ def entry_nodes(elevator_id: str, fid: str, mm=None) -> dict:
                               else mm.line_shortest_path(start, str(cab)))]
     except Exception:
         p = []
+    if "door" in cfg and key in (getattr(mm, "elev_door_gate", None) or set()):
+        cfg_gate = True
+    else:
+        cfg_gate = False
     order = [cfg[k] for k in ("door", "scan", "off") if k in cfg]
     idx = [p.index(n) if n in p else -1 for n in order]
     if not p or -1 in idx or idx != sorted(set(idx)):
@@ -168,6 +173,8 @@ def entry_nodes(elevator_id: str, fid: str, mm=None) -> dict:
             print(f"[ELEVATOR] {elevator_id}/{fid}: node chức năng ngoài thang {cfg} KHÔNG nằm đúng thứ tự "
                   f"mở cửa → quét lidar → tắt lidar → cabin trên đường {p} — BỎ QUA, dùng node chờ sát cabin")
         return {}
+    if cfg_gate:
+        cfg["door_gate"] = "1"      # node mở cửa kiêm bật lidar dài (40) ngay khi cửa mở hẳn
     return cfg
 
 
