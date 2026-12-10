@@ -141,13 +141,19 @@ class ApiService {
   // ── Tasks ────────────────────────────────────────────────────────────────
 
   /// POST /api/agv/resume-command → tiếp tục lệnh CHƯA bị huỷ từ vị trí hiện tại của xe
-  static Future<Map<String, dynamic>> resumeCommand(String agvId) async {
+  static Future<Map<String, dynamic>> resumeCommand(String agvId,
+      {bool manualEnabled = false, String? manualDir, String? manualNode}) async {
     final base = await baseUrl;
     final response = await http
         .post(
           Uri.parse('$base/api/agv/resume-command'),
           headers: await _headers(json: true),
-          body: jsonEncode({'agv_id': agvId}),
+          body: jsonEncode({
+            'agv_id': agvId,
+            if (manualEnabled) 'manual_enabled': true,
+            if (manualEnabled && manualDir != null) 'manual_dir': manualDir,
+            if (manualEnabled && manualNode != null) 'manual_node': manualNode,
+          }),
         )
         .timeout(const Duration(seconds: 15));
     _assertOk(response);
@@ -180,6 +186,9 @@ class ApiService {
     bool loaded = false,
     bool? cargo,       // go_charge: true = có hàng, false = không hàng, null = lệnh tự động
     String? mission,   // 'point' = đi tới điểm rồi dừng | 'delivery' = giao hàng (lấy hàng → giao → về thẳng trạm)
+    bool manualEnabled = false, // tùy chọn mở rộng: tự chọn hướng đi đầu + vị trí hiện tại (chỉ gửi ở lệnh ĐẦU của lượt)
+    String? manualDir,          // 'fwd' | 'bwd'
+    String? manualNode,         // null = giữ vị trí hiện có
   }) async {
     final base = await baseUrl;
     final who = await currentOperator;
@@ -198,6 +207,9 @@ class ApiService {
             if (loaded)               'loaded':         true,
             if (cargo != null)        'cargo':          cargo,
             if (mission != null)      'mission':        mission,
+            if (manualEnabled)        'manual_enabled': true,
+            if (manualEnabled && manualDir != null)  'manual_dir':  manualDir,
+            if (manualEnabled && manualNode != null) 'manual_node': manualNode,
             if (who.name.isNotEmpty)  'operator_name':  who.name,
             if (who.id.isNotEmpty)    'operator_id':    who.id,
           }),

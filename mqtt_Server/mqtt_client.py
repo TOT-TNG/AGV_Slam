@@ -1714,7 +1714,9 @@ def send_agv_to_special_target(agv_id: str, target_type: str, _require_locate: b
                            or str(_cfg_cur.get("arrival_action", "")).lower() == "wait_charge")
             _trusted = bool(_st_trust is not None and _st_trust.position_confirmed_tag is not None
                             and str(_st_trust.position_confirmed_tag) == str(current_node) and not _at_charger)
-            if not _trusted:
+            # Người vận hành đã chọn vị trí/hướng xuất phát (app mobile): tin lựa chọn đó, KHÔNG chạy dò vị trí (deba)
+            _manual_chosen = bool(_st_trust is not None and _lah_trust.peek_manual_start(agv_id) is not None)
+            if not _trusted and not _manual_chosen:
                 _start_locate_then_charge(agv_id)
                 return {
                     "success": True, "agv_id": agv_id,
@@ -1821,6 +1823,9 @@ def send_agv_to_special_target(agv_id: str, target_type: str, _require_locate: b
         # Đọc hướng xe hiện tại
         _lstate   = line_agv_handler.state_store.get(agv_id)
         _prev_tag = str(_lstate.prev_tag) if (_lstate and _lstate.prev_tag) else None
+        _manual_dir = line_agv_handler.take_manual_start(agv_id)     # None = không có lựa chọn của người vận hành
+        if _manual_dir is not None:
+            _prev_tag = None
         # PHÁT HIỆN THỰC TẾ (2026-09-28): task_lifecycle='charging' không có chỗ
         # nào xóa khi rời trạm sạc — đọc 1 lần ở đây rồi xóa ngay (giống hệt
         # last_transit_direction), không để nó nằm lại chặn mất cơ chế off_route
@@ -2157,6 +2162,11 @@ def send_agv_to_special_target(agv_id: str, target_type: str, _require_locate: b
         # Khi AGV vừa xong bwd transit → tiếp tục direction=bwd (rẽ + lùi tiếp).
         # KHÔNG dùng direction=fwd vì firmware có thể chạy tiến trước khi rẽ.
         _line_dir = "bwd" if (_last_tdir_pre == 'bwd' and not _is_post_charge) else "fwd"
+        if _manual_dir:
+            print(f"[SPECIAL] {agv_id}: hướng đi đầu tiên do người vận hành chọn → direction={_manual_dir}")
+            _line_dir = _manual_dir
+            _initial_prev = None
+            _initial_arrived_bwd = False
 
         if _lstate:
             _lstate.last_transit_direction = ''

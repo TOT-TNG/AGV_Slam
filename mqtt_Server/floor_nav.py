@@ -93,6 +93,12 @@ def cabin_node(elevator_id: str, fid: str, mm=None) -> str | None:
     return (getattr(mm, "elev_nodes", None) or {}).get((str(elevator_id), str(fid)))
 
 
+def is_cabin_node(node, mm=None) -> bool:
+    """`node` có phải node cabin của thang nào đó không (lệnh tới đó = xe VÀO cabin)."""
+    mm = mm or _mm()
+    return str(node) in {str(v) for v in (getattr(mm, "elev_nodes", None) or {}).values()}
+
+
 def elevator_floors(elevator_id: str, mm=None) -> list[str]:
     """Các tầng thang này dừng (có node cabin), theo thứ tự tầng trong map."""
     mm = mm or _mm()
@@ -128,6 +134,41 @@ def plan_rides(src_floor: str, dst_floor: str, mm=None) -> list[tuple[str, str, 
                 seen.add(g)
                 q.append((g, nr))
     return None
+
+
+_ENTRY_WARNED: set = set()
+
+
+def entry_nodes(elevator_id: str, fid: str, mm=None) -> dict:
+    """Node chức năng NGOÀI thang khai báo ở Map Editor (elev_role): {'door','scan','off'} (chỉ gồm node đã khai báo).
+      door = node MỞ CỬA: xe đứng đây chờ cabin mở cửa (BOARD_ALLOWED), thay cho node chờ sát cabin;
+      scan = node BẬT LIDAR DÀI (action 40, xe dừng quét khoang cabin rồi tự đi tiếp);
+      off  = node TẮT LIDAR (action 20), sát cabin nhất.
+    Thứ tự bắt buộc trên đường tới cabin: door → scan → off → cabin. Sai thứ tự / không nằm trên đường → in cảnh báo và
+    trả {} (quay về cách cũ: chờ ở node sát cabin)."""
+    mm = mm or _mm()
+    key = (str(elevator_id), str(fid))
+    cfg = {k: str(v) for k, v in (("door", (getattr(mm, "elev_door", None) or {}).get(key)),
+                                  ("scan", (getattr(mm, "elev_scan", None) or {}).get(key)),
+                                  ("off", (getattr(mm, "elev_off", None) or {}).get(key))) if v}
+    cab = cabin_node(elevator_id, fid, mm)
+    if not cfg or not cab:
+        return {}
+    start = cfg.get("door") or cfg.get("scan") or cfg.get("off")
+    try:
+        p = [str(x) for x in (mm.line_shortest_path(start, str(cab), floor=str(fid)) if getattr(mm, "shared_cabins", None)
+                              else mm.line_shortest_path(start, str(cab)))]
+    except Exception:
+        p = []
+    order = [cfg[k] for k in ("door", "scan", "off") if k in cfg]
+    idx = [p.index(n) if n in p else -1 for n in order]
+    if not p or -1 in idx or idx != sorted(set(idx)):
+        if key not in _ENTRY_WARNED:
+            _ENTRY_WARNED.add(key)
+            print(f"[ELEVATOR] {elevator_id}/{fid}: node chức năng ngoài thang {cfg} KHÔNG nằm đúng thứ tự "
+                  f"mở cửa → quét lidar → tắt lidar → cabin trên đường {p} — BỎ QUA, dùng node chờ sát cabin")
+        return {}
+    return cfg
 
 
 def is_shared_cabin(node, mm=None) -> bool:
@@ -302,7 +343,12 @@ def _manual_queue_points(path: list[str], eid: str, fid: str, mm) -> list[str] |
     declared = queue_nodes(eid, fid, mm)
     if not declared:
         return None
-    on_path = {str(n): i for i, n in enumerate(path[:-2])}
+    # không tính phần từ node chờ/mở cửa tới cabin (node mở cửa khai báo có thể cách cabin nhiều node: scan, off…)
+    cut = len(path) - 2
+    door = entry_nodes(eid, fid, mm).get("door")
+    if door and door in path:
+        cut = list(path).index(door)
+    on_path = {str(n): i for i, n in enumerate(path[:max(cut, 0)])}
     cands = [n for n in declared if n in on_path and on_path[n] > 0]      # >0: không phải chỗ xe đang đứng
     return sorted(cands, key=lambda n: -on_path[n])
 
@@ -422,7 +468,8 @@ def decompose(agv_id: str, cur: str, dest: str, mm=None) -> list[tuple[str, str]
             raise ValueError(f"Xe đang ở trong cabin thang {eid} (node {cab_a}) — đưa xe ra khỏi thang trước")
         # node chờ ngay trước cabin ở tầng a: node liền trước cabin trên đường từ vị trí hiện tại
         p_a = _path(pos, cab_a, "cabin thang", mm, floor=a)
-        w_a = wait_node(eid, a, mm) or (p_a[-2:][0] if pos != cab_a else pos)
+        _en = entry_nodes(eid, a, mm)
+        w_a = _en.get("door") or wait_node(eid, a, mm) or (p_a[-2:][0] if pos != cab_a else pos)
         q_a = None
         if i == 0 and pos != cab_a:
             from elevator_coordinator import elevator_coordinator as _ec

@@ -1244,6 +1244,10 @@ ELEVATOR_BACKEND=legacy    # mặc định: elevator/v1 (open/close)
 ELEVATOR_BACKEND=uelev_v2  # uelev/v2 qua thư viện elevator_coord (mqtt_Server/elevator_bridge.py)
 ELEVATOR_UELEV_CONFIG=...  # (tuỳ chọn) JSON ghi đè: {"factory": "...", "elevators": {"E1": {"master": "master", "callers": {...}, "timing": {...}, "zones": [...]}}}
 ELEVATOR_LIDAR_GATE=1  # (mặc định TẮT) quét lidar trước cửa thang (action 40/41, xe kéo/chở — fms-lidar-gate.md); chỉ bật khi xe đã nạp firmware 2026-12-09
+# Node chức năng vào thang (Map Editor → "Vai trò quanh thang", chỉ xe kéo/chở dùng quét/tắt lidar):
+#   door (mở cửa: xe chờ BOARD_ALLOWED) → scan (LIDAR_GATE_FWD 40, dừng quét, trống 1s tự đi) → lidar_off (LIDAR_OFF 20) → cabin.
+#   Khai báo scan/lidar_off thì quét 40 luôn làm tại node scan (không cần ELEVATOR_LIDAR_GATE). Xe luôn TIẾN vào, LÙI ra;
+#   ra khỏi thang (lùi): LIDAR_ON + DIR_BWD → RUN, KHÔNG quét 41; lidar hướng ra theo cấu hình của cabin/cạnh cabin→thẻ thoát.
 ```
 
 Cấu hình thang tự suy ra từ bản đồ: mỗi tầng của thang → 1 bộ gọi `call<số tầng>` (tầng thấp nhất chỉ UP, cao nhất chỉ DN,

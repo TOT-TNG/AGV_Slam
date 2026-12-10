@@ -293,13 +293,36 @@ rig.io.send_action = lambda agv, a: sent.append(a)
 rig.bridge._prepare_exit(ctx)
 check("LIDAR_OFF → DIR chiều ra → LIDAR_OFF", sent == [LOFF, DBWD, LOFF], sent)
 
-print("9) xe kéo/chở: quét 40 ở thẻ trước cabin (vào), 41 ở cabin trước khi lùi ra")
+print("9) xe kéo/chở: quét 40 ở thẻ trước cabin (vào); ra khỏi cabin KHÔNG quét 41, chỉ bật lidar thường")
 mm.node_actions, mm.roads = {}, []
 IO = type(Rig().io)
 IO.lidar_gate = lambda self, agv: True
 tail, ex = run_chain()
-check("41 ở cabin, sau DIR lùi và trước RUN", tail[-4:] == [(5, DBWD), (5, 41), (5, RUN), (24, WSYS)], tail)
-check("plan ra độc lập cũng có 41", (5, 41) in ex, ex)
+check("ra: không có 41", all(s[1] != 41 for s in tail) and all(s[1] != 41 for s in ex), (tail, ex))
+check("ra: LIDAR_ON rồi DIR lùi rồi RUN", (5, DBWD) in tail and (5, RUN) in tail and (5, 21) in ex, (tail, ex))
+
+print("9b) node chức năng ngoài thang: mở cửa → quét lidar dài (40) → tắt lidar (20) → cabin")
+mm.elev_door, mm.elev_scan, mm.elev_off = {("ELV01", "F1"): "2"}, {("ELV01", "F1"): "3"}, {("ELV01", "F1"): "4"}
+mm.shared_cabins = ()
+en = floor_nav.entry_nodes("ELV01", "F1", mm)
+check("khai báo đúng thứ tự → nhận cả 3 node", en == {"door": "2", "scan": "3", "off": "4"}, en)
+mm.elev_scan, mm.elev_off = {("ELV01", "F1"): "4"}, {("ELV01", "F1"): "3"}
+check("sai thứ tự (tắt lidar trước quét) → bỏ qua", floor_nav.entry_nodes("ELV01", "F1", mm) == {}, None)
+mm.elev_scan, mm.elev_off = {("ELV01", "F1"): "3"}, {("ELV01", "F1"): "4"}
+rig9 = Rig()
+rig9.add_agv("A", "1")
+rig9.start_chain("A", "22")
+ctx9 = rig9.bridge._ctx.get("A") or next(iter(rig9.bridge._ctx.values()))
+ctx9.eid, ctx9.fa = "ELV01", "F1"
+plain = [{"t": 3, "a": 4, "v": 70}, {"t": 3, "a": 3, "v": 0}, {"t": 4, "a": 4, "v": 70}, {"t": 4, "a": 3, "v": 0},
+         {"t": 5, "a": 21, "v": 0}, {"t": 5, "a": 1, "v": 0}]
+out = rig9.bridge._entry_node_steps("A", plain, {"scan": "3", "off": "4"}, 5)
+seq = [(s["t"], s["a"]) for s in out]
+check("node quét: 40 đứng trước SPEED/RUN", seq[:3] == [(3, 40), (3, 4), (3, 3)], seq)
+check("node tắt lidar: LIDAR_OFF trước RUN", (4, 20) in seq and seq.index((4, 20)) < seq.index((4, 3)), seq)
+check("cabin: bỏ LIDAR_ON (lidar tắt suốt trong cabin)", (5, 21) not in seq, seq)
+again = rig9.bridge._entry_node_steps("A", out, {"scan": "3", "off": "4"}, 5)
+check("gửi lại plan không chèn đúp", [(s["t"], s["a"]) for s in again] == seq, again)
 print("10) đang bị chắn lúc quét: không gửi lại plan/run")
 rig = Rig()
 rig.add_agv("A", "1")

@@ -529,12 +529,18 @@ select:focus{border-color:var(--accent) !important}
         <select id="pn-elev-role" style="width:100%">
           <option value="">— không —</option>
           <option value="zone">Điểm chờ / thoát thang</option>
+          <option value="door">Node MỞ CỬA thang (xe đứng chờ cabin mở cửa)</option>
+          <option value="scan">Node BẬT LIDAR DÀI (quét khoang, action 40)</option>
+          <option value="lidar_off">Node TẮT LIDAR (sát cabin nhất, action 20)</option>
         </select>
         <select id="pn-elev-ref" style="width:100%;margin-top:4px;display:none"></select>
         <div style="font-size:10px;color:var(--muted);margin-top:4px">
           Xe đi <b>vào</b> thang: node là <b>điểm chờ</b> (nhiều điểm trên 1 tuyến thì xe tới sau đứng điểm xa hơn, nối đuôi nhau).
           Xe đi <b>ra</b> khỏi thang: node là <b>mốc thoát</b> — xe qua mốc thì xe kế tiếp mới được gọi thang.
-          Đặt NGOÀI hành lang dẫn vào thang (trước ngã ba). Node này cùng node cabin không tính vào xử lý giao thông/ngã tư. Chưa đặt thì server tự suy theo ngã ba.
+          Đặt NGOÀI hành lang dẫn vào thang (trước ngã ba). Node này cùng node cabin không tính vào xử lý giao thông/ngã tư. Chưa đặt thì server tự suy theo ngã ba.<br>
+          <b>Node chức năng vào thang</b> (mỗi thang/tầng 1 node mỗi loại), thứ tự trên đường tới cabin: <b>Mở cửa → Bật lidar dài → Tắt lidar → cabin</b>.
+          Xe luôn TIẾN vào (quét 40) và LÙI ra (chỉ bật lidar thường chiều lùi, không quét 41); sai thứ tự thì server bỏ qua và dùng node chờ sát cabin.
+          Lidar khi ra khỏi thang theo cấu hình lidar của node cabin / cạnh cabin→thẻ thoát (chỉ tính hướng ra).
         </div>
       </div>
 
@@ -3812,7 +3818,8 @@ async function _parseMapData(data){
       exitTurn: (['left','right'].includes(act.exit_turn) ? act.exit_turn : 'none'),
       doorId: act.door_id || '',
       elevatorId: act.elevator_id || '',
-      elevRole: (['zone','queue','exit'].includes(act.elev_role) ? 'zone' : ''),
+      elevRole: (['door','scan','lidar_off'].includes(act.elev_role) ? act.elev_role
+                 : (['zone','queue','exit'].includes(act.elev_role) ? 'zone' : '')),
       elevRef: act.elev_ref || '',
       cabinTag: '',
       cabinDoor: '',

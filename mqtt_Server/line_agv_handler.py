@@ -721,6 +721,11 @@ class LineAGVState:
     # Thẻ xe VỪA TỚI theo event arrived_wait_* (firmware tự đọc thẻ → vị trí chắc chắn). None khi xe đã được gửi plan/stop/deba mới
     # (đang/đã di chuyển) → lệnh Về trạm chỉ bỏ qua bước dò vị trí (deba) khi thẻ hiện tại còn trùng thẻ này.
     position_confirmed_tag: Optional[str] = None
+    # Vị trí/hướng xuất phát do NGƯỜI VẬN HÀNH chọn khi gửi lệnh mới (app mobile → "Tuỳ chọn mở rộng"): dùng MỘT LẦN cho lệnh
+    # kế tiếp được dispatch (hết hạn sau MANUAL_START_TTL_S). Hướng '' = chỉ đặt lại vị trí, hướng vẫn suy như cũ.
+    manual_start_pending: bool = False
+    manual_start_dir: str = ""
+    manual_start_at: float = 0.0
 
     # ── Lidar khi lái thủ công (D-pad / Chạy thử đến node) — MỚI ─────────────
     manual_lidar_off: Optional[bool] = None   # trạng thái Lidar đã gửi lần gần nhất khi lái thủ công (None = chưa rõ)
@@ -7370,6 +7375,41 @@ class LineAGVHandler:
             state.current_edge_pair = None
 
     # ── Manual position override ─────────────────────────────────────────────
+
+    MANUAL_START_TTL_S = 90.0
+
+    def set_manual_start(self, agv_id: str, node, direction: str = "") -> None:
+        """Người vận hành chọn vị trí hiện tại (node, có thể None = giữ nguyên) và HƯỚNG ĐI ĐẦU TIÊN ('fwd'|'bwd'|'') cho lệnh
+        kế tiếp. Xoá lịch sử hướng/thẻ trước (prev_tag, last_transit_direction) để lệnh mới tính từ đúng vị trí + hướng này,
+        không suy từ chặng cũ. Dùng 1 lần (take_manual_start)."""
+        state = self.state_store.get_or_create(agv_id)
+        if node is not None and str(node).strip() != "":
+            self.override_position(agv_id, int(str(node).strip()))
+            state.position_confirmed_tag = str(int(str(node).strip()))
+        state.prev_tag = 0
+        state.last_transit_direction = ""
+        state.manual_start_pending = True
+        state.manual_start_dir = direction if direction in ("fwd", "bwd") else ""
+        state.manual_start_at = time.monotonic()
+        print(f"[MANUAL_START] {agv_id}: vị trí={node if node not in (None, '') else '(giữ nguyên)'} "
+              f"hướng đầu={state.manual_start_dir or '(tự suy)'} — dùng cho lệnh kế tiếp")
+
+    def peek_manual_start(self, agv_id: str):
+        """('fwd'|'bwd'|'') nếu đang có lựa chọn xuất phát thủ công còn hạn, ngược lại None. Không tiêu thụ."""
+        st = self.state_store.get(agv_id)
+        if st is None or not st.manual_start_pending:
+            return None
+        if time.monotonic() - st.manual_start_at > self.MANUAL_START_TTL_S:
+            st.manual_start_pending = False
+            return None
+        return st.manual_start_dir
+
+    def take_manual_start(self, agv_id: str):
+        """Như peek nhưng TIÊU THỤ (chỉ áp cho 1 lệnh)."""
+        d = self.peek_manual_start(agv_id)
+        if d is not None:
+            self.state_store.get(agv_id).manual_start_pending = False
+        return d
 
     def override_position(self, agv_id: str, tag: int) -> None:
         """Đặt thủ công vị trí AGV (dùng khi server mới khởi động chưa nhận state)."""

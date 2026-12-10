@@ -1013,6 +1013,41 @@ class ElevatorBridge(_LegacyCoordinator):
         except Exception:
             return False, False
 
+    def _entry_nodes(self, agv_id: str, ctx: _Ctx) -> dict:
+        """Node chức năng ngoài thang (quét lidar dài / tắt lidar) áp dụng cho xe này: chỉ xe kéo/chở (firmware lidar mới)."""
+        try:
+            import floor_nav
+            if not lidar_rules.uses_new_lidar(agv_id):
+                return {}
+            en = floor_nav.entry_nodes(ctx.eid, ctx.fa)
+            return {k: v for k, v in en.items() if k in ("scan", "off")}
+        except Exception as ex:
+            print(f"[ELEVATOR] {agv_id}: đọc node quét/tắt lidar lỗi: {type(ex).__name__}: {ex}")
+            return {}
+
+    def _entry_node_steps(self, agv_id: str, steps: list, en: dict, cab: int) -> list:
+        """Chèn bước lidar theo node chức năng: node `scan` → LIDAR_GATE_FWD (40: dừng, quét, trống mới đi tiếp);
+        node `off` → LIDAR_OFF (xe vào cabin không bị vách cabin chặn). Lidar giữ TẮT tới lúc RA (đuôi plan bật lại theo
+        cấu hình hướng ra). Trả đúng list cũ nếu không đổi gì (idempotent: gửi lại plan không chèn đúp)."""
+        out = steps
+        scan, off = en.get("scan"), en.get("off")
+        if scan and any(str(s.get("t")) == str(scan) for s in out):
+            if self._io.route_direction(agv_id) == "bwd":
+                print(f"[ELEVATOR] {agv_id}: đang đi LÙI tới cabin — không chèn quét lidar 40 (chỉ có phía tiến)")
+            else:
+                out = lidar_rules.insert_gate(out, scan, "fwd")
+        if off:
+            grp = [i for i, s in enumerate(out) if str(s.get("t")) == str(off)]
+            runs = [i for i in grp if out[i].get("a") == lidar_rules.RUN]
+            if runs and not any(out[i].get("a") == lidar_rules.LIDAR_OFF for i in grp):
+                at = runs[-1]
+                out = list(out[:at]) + [{"t": out[at]["t"], "a": lidar_rules.LIDAR_OFF, "v": 0}] + list(out[at:])
+        if off:
+            kept = [s for s in out if not (s.get("t") == cab and s.get("a") == lidar_rules.LIDAR_ON)]
+            if len(kept) != len(out):
+                out = kept
+        return out
+
     def plan_tail(self, agv_id: str, order: dict):
         ctx = self._ctx.get(agv_id)
         if ctx is None or not ctx.tail or ctx.exited or not isinstance(order, dict) or order.get("c") != "plan":
@@ -1022,6 +1057,12 @@ class ElevatorBridge(_LegacyCoordinator):
             cab, wb = int(ctx.cab_a), int(ctx.w_b)
         except (TypeError, ValueError):
             return order
+        en = self._entry_nodes(agv_id, ctx)
+        if en and steps:
+            new_steps = self._entry_node_steps(agv_id, steps, en, cab)
+            if new_steps is not steps:
+                order = dict(order)
+                order["d"] = steps = new_steps       # mọi cửa sổ (không chỉ cửa sổ cuối) đi qua node quét/tắt lidar
         if not steps or steps[-1].get("t") != cab or steps[-1].get("a") != ACT_WAIT_SYS:
             return order                            # chưa phải cửa sổ cuối tới cabin
         if any(s.get("t") == wb for s in steps):
@@ -1038,7 +1079,9 @@ class ElevatorBridge(_LegacyCoordinator):
             xp = {"exit_dir": "bwd" if d_in == "fwd" else "fwd", "turns": [], "kind": "reverse"}
         ctx.exit_dir = xp["exit_dir"]
         gate_fn = getattr(self._io, "lidar_gate", None)
-        gate = bool(gate_fn and gate_fn(agv_id))
+        # VÀO: có node quét khai báo thì quét 40 làm TẠI node đó (_entry_node_steps); chưa khai báo → kiểu cũ ở node chờ.
+        # RA: KHÔNG quét 41 — chỉ bật lidar thường của chiều ra (LIDAR_ON sau khi đặt chiều lùi, hoặc theo cấu hình map).
+        gate = bool(gate_fn and gate_fn(agv_id)) and not en.get("scan")
         if gate and len(steps) >= 2:
             # VÀO: dừng ở thẻ ngay trước cabin, quét cả khoang, trống mới vào
             wa = next((s["t"] for s in reversed(steps) if s.get("t") != cab), None)
@@ -1050,8 +1093,6 @@ class ElevatorBridge(_LegacyCoordinator):
             tail = self._turn_tail(agv_id, ctx, steps, cab, wb, d_in, xp["turns"][0])
             if tail is None:
                 return order
-            if gate:
-                tail = lidar_rules.insert_gate(tail, cab, d_in)
         else:
             d_out = ACT_DIR_FWD if xp["exit_dir"] == "fwd" else ACT_DIR_BWD
             lidar_off_exit, lidar_off_wb = self._exit_lidar_cfg(cab, wb, xp["exit_dir"])
@@ -1071,8 +1112,6 @@ class ElevatorBridge(_LegacyCoordinator):
             else:
                 tail = [{"t": cab, "a": ACT_LIDAR_ON, "v": 0}, {"t": cab, "a": d_out, "v": 0},
                         {"t": cab, "a": ACT_RUN, "v": 0}, {"t": wb, "a": ACT_WAIT_SYS, "v": 0}]
-            if gate:
-                tail = lidar_rules.insert_gate(tail, cab, xp["exit_dir"])   # RA: quét phía sẽ đi trước khi rời cabin
         # Bản ĐỘC LẬP của đoạn đuôi (bắt đầu bằng DIR) — gửi như plan mới nếu `run` không thoát được WAIT_SYS ở cabin
         if xp["turns"] or tail[0].get("a") in (ACT_DIR_FWD, ACT_DIR_BWD, ACT_LIDAR_OFF):
             ctx.exit_steps = [dict(s) for s in tail]

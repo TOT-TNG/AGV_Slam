@@ -224,6 +224,7 @@ class _TaskQueueScreenState extends State<TaskQueueScreen>
         () async {
           final r = await ApiService.cancelOrder(agvId); // gửi lệnh dừng xuống xe
           await ApiService.cancelAllCommands(agvId);     // nhả giữ chỗ giao thông
+          if (r['had_command'] == false) return '$agvId: không còn lệnh để hủy';
           return r['success'] == false
               ? 'Đã xóa lệnh nhưng CHƯA gửi được lệnh dừng xuống $agvId — kiểm tra xe'
               : 'Đã hủy lệnh của $agvId';

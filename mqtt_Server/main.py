@@ -648,6 +648,11 @@ class AgvActionRequest(BaseModel):
     agv_id: str
     operator_name: str | None = None    # người thao tác (app gửi kèm khi huỷ lệnh)
 
+class ResumeRequest(AgvActionRequest):
+    manual_enabled: bool = False        # tuỳ chọn mở rộng: tự chọn hướng đi đầu + vị trí hiện tại khi tiếp tục lệnh dở
+    manual_dir:     str | None = None   # 'fwd' | 'bwd'
+    manual_node:    str | None = None   # None = giữ vị trí hiện có
+
 class SetTagRequest(BaseModel):
     agv_id: str
     node_id: str
@@ -3534,7 +3539,7 @@ async def api_go_wait(req: AgvActionRequest):
         raise HTTPException(status_code=400, detail=str(e))
 
 
-def _resume_agv_command(agv_id: str) -> dict:
+def _resume_agv_command(agv_id: str, manual: dict | None = None) -> dict:
     """TIẾP TỤC lệnh CHƯA bị huỷ từ VỊ TRÍ HIỆN TẠI của xe (xe đứng giữa đường vì lỗi/đi sai/dừng/lặp off_route…).
     - Có lệnh đang chạy (go_to/go_charge/go_wait): bỏ route cũ, dựng lại lệnh từ node xe đang đứng tới đích cũ (giữ session).
     - Không có lệnh đang chạy nhưng còn lệnh trong hàng đợi: chạy lệnh đầu hàng đợi.
@@ -3562,9 +3567,22 @@ def _resume_agv_command(agv_id: str) -> dict:
     if st.task_lifecycle or st.hook_pending:
         raise ValueError("Xe đang chờ xác nhận lấy/giao hàng hoặc móc — hãy xác nhận bước đó thay vì Tiếp tục")
     run = _q.get_running(agv_id)
+    if manual:
+        # Tuỳ chọn mở rộng: vị trí + hướng đi đầu do người vận hành chọn cho chặng đầu của lệnh tiếp tục (dùng 1 lần)
+        _md = str(manual.get("dir") or "").strip().lower()
+        _mn = str(manual.get("node") or "").strip()
+        if _md not in ("", "fwd", "bwd"):
+            raise ValueError("Hướng đi phải là 'fwd' (tiến) hoặc 'bwd' (lùi)")
+        if _mn and not _mn.lstrip("-").isdigit():
+            raise ValueError(f"Node không hợp lệ: {_mn!r}")
+        if not run and _q.queue_size(agv_id) == 0:
+            raise ValueError("Không có lệnh dang dở để tiếp tục (lệnh đã hoàn tất hoặc đã bị huỷ)")
+        _lah.set_manual_start(agv_id, _mn or None, _md)
     if run:
         cmd = str(run.get("command") or "")
         if cmd not in ("go_to", "go_charge", "go_wait"):
+            if manual:
+                _lah.take_manual_start(agv_id)
             raise ValueError(f"Lệnh đang chạy ({cmd}) do hệ thống thang máy điều khiển — không tiếp tục thủ công được")
         dest = run.get("dest_node")
         if cmd == "go_to":
@@ -3586,17 +3604,21 @@ def _resume_agv_command(agv_id: str) -> dict:
 
 
 @app.post("/api/agv/resume-command")
-async def api_resume_command(req: AgvActionRequest):
+async def api_resume_command(req: ResumeRequest):
     """Tiếp tục lệnh dang dở (chưa huỷ) của AGV từ vị trí hiện tại."""
     try:
         print(f"[API] Tiếp tục lệnh dang dở: AGV={req.agv_id}")
-        result = await asyncio.to_thread(_resume_agv_command, req.agv_id.strip())
+        _manual = ({"dir": req.manual_dir, "node": req.manual_node} if req.manual_enabled else None)
+        result = await asyncio.to_thread(_resume_agv_command, req.agv_id.strip(), _manual)
         asyncio.create_task(broadcast_update({
             "type": "external_command", "action": "RESUME", "agv_id": req.agv_id,
             "timestamp": datetime.now(ZoneInfo("Asia/Ho_Chi_Minh")).isoformat(),
         }))
         return result
     except ValueError as e:
+        if req.manual_enabled:                      # lệnh bị từ chối → bỏ lựa chọn xuất phát đã đặt, không để dính sang lệnh sau
+            from line_agv_handler import line_agv_handler as _lah_rs
+            _lah_rs.take_manual_start(req.agv_id.strip())
         raise HTTPException(status_code=409, detail=str(e))
     except Exception as e:
         print("[ERROR] /api/agv/resume-command:")
@@ -3615,7 +3637,25 @@ async def api_cancel_order(req: AgvActionRequest):
     try:
         print(f"[API] Nhận lệnh hủy order: AGV={req.agv_id}")
 
+        # Còn lệnh để hủy không? (đo TRƯỚC khi hủy) — app báo "không còn lệnh để hủy" khi bấm hủy lúc xe đã rảnh.
+        # Vẫn gửi stop như cũ: xe có thể đang chạy plan cũ mà server không còn lệnh nào trong hàng đợi.
+        _had_cmd = False
+        try:
+            from task_queue import agv_task_queue as _tq0
+            from line_agv_handler import line_agv_handler as _lah0
+            _st0 = _lah0.state_store.get(req.agv_id)
+            _had_cmd = bool(_tq0.get_running(req.agv_id) or _tq0.queue_size(req.agv_id) > 0
+                            or _lah0._routes.get(req.agv_id) is not None
+                            or (_st0 is not None and (_st0.task_lifecycle or _st0.hook_pending)))
+        except Exception as _e0:
+            print(f"[CANCEL] {req.agv_id}: kiểm tra còn lệnh lỗi: {_e0}")
+            _had_cmd = True
+
         result = await asyncio.to_thread(cancel_agv_order, req.agv_id)
+        result["had_command"] = _had_cmd
+        if not _had_cmd:
+            result["message"] = "Không còn lệnh để hủy"
+            print(f"[CANCEL] {req.agv_id}: không còn lệnh nào để hủy (đã gửi stop để chắc chắn xe dừng)")
 
         # Xóa in-memory task queue (queue_size về 0 ngay lập tức)
         from task_queue import agv_task_queue as _tq
@@ -4598,6 +4638,12 @@ def _dispatch_go_to(agv_id: str, dest_node: str, start_node: str | None = None,
         # Thay vì raise error, notify queue để chạy lệnh kế tiếp
         print(f"[DISPATCH] {agv_id}: đã ở tại {dest_node} — auto-complete, dispatch tiếp")
         try:
+            if agv_registry.is_line(agv_id):
+                from line_agv_handler import line_agv_handler as _lah_ad
+                _lah_ad.take_manual_start(agv_id)              # lựa chọn xuất phát thủ công không còn dùng tới
+        except Exception:
+            pass
+        try:
             from task_queue import agv_task_queue as _atq_done, CMD_GO_TO as _CGT_done
             # CHỈ hoàn tất đúng lệnh go_to tới đích này. Lệnh đang chạy lúc này có thể đã là lệnh KHÁC (sự kiện "xe tới thẻ" đã hoàn
             # tất go_to này và lệnh kế đã được lấy ra chạy) — hoàn tất nhầm sẽ lấy 2 lệnh khỏi hàng đợi cùng lúc, gửi 2 plan ngược
@@ -5398,6 +5444,9 @@ def _dispatch_go_to(agv_id: str, dest_node: str, start_node: str | None = None,
         # Đọc prev_tag để xác định hướng xe đang nhìn
         _lstate      = line_agv_handler.state_store.get(agv_id)
         _prev_tag    = str(_lstate.prev_tag) if (_lstate and _lstate.prev_tag) else None
+        _manual_dir  = line_agv_handler.take_manual_start(agv_id)   # None = không có; ''/'fwd'/'bwd' = người vận hành đã chọn
+        if _manual_dir is not None:
+            _prev_tag = None                                          # không suy hướng/rẽ từ thẻ trước — theo lựa chọn
         print(f"[DISPATCH] {agv_id}: path={path} prev_tag={_prev_tag} "
               f"node_actions_count={len(node_actions)} edge_speeds_count={len(edge_spd)}")
 
@@ -5408,6 +5457,13 @@ def _dispatch_go_to(agv_id: str, dest_node: str, start_node: str | None = None,
         # - Trạm sạc (charger): _at_charge_bwd=True → "post-backward fwd exit" ✓
         # - Pingpong reversal (path[1]==prev): backward transit thật → AGV lùi đúng ✓
         # - Node thường đi tiếp: path[1] != prev_tag → không vào block này ✓
+        # VÀO CABIN THANG: luôn TIẾN vào (và lùi ra — plan_tail). Chặng tới node cabin ép direction=fwd dù chặng trước
+        # tới đây là lùi (khi đó plan builder tự thêm cú rẽ/đảo mũi cần thiết qua initial_arrived_bwd).
+        try:
+            import floor_nav as _fn_cab
+            _enter_cabin = bool(path) and _fn_cab.is_cabin_node(str(path[-1]))
+        except Exception:
+            _enter_cabin = False
         if _prev_tag and len(path) >= 2 and str(path[1]) == _prev_tag:
             _last_tdir_bwd = getattr(_lstate, 'last_transit_direction', '') if _lstate else ''
             # Kiểm tra xe có đang ở trạm sạc không (approach_dir=bwd HOẶC arrival_action=wait_charge).
@@ -5494,6 +5550,7 @@ def _dispatch_go_to(agv_id: str, dest_node: str, start_node: str | None = None,
             # thiệp thủ công. Sửa: CHỈ ép fwd khi thực sự _at_charge_bwd; pingpong
             # không-phải-trạm-sạc rơi xuống nhánh else (tiếp tục lùi, đúng comment).
             _retrace_fwd = (RETRACE_FWD_AFTER_BWD_ARRIVAL and not _at_charge_bwd and _last_tdir_bwd == 'bwd')
+            _retrace_fwd = _retrace_fwd or (_enter_cabin and not _at_charge_bwd and _last_tdir_bwd == 'bwd')
             if _at_charge_bwd or _retrace_fwd:
                 # AGV vừa lùi vào (server-route hoặc thủ công) — front đang hướng ra đường chính.
                 # path[1]==prev_tag chỉ nghĩa là route đi qua node đó theo chiều TIẾN.
@@ -5888,6 +5945,15 @@ def _dispatch_go_to(agv_id: str, dest_node: str, start_node: str | None = None,
         # firmware/execution — ép sang fwd chỉ dịch chuyển chỗ lộ lỗi, không sửa
         # được gốc — nên không đổi hướng xử lý vì lo tái phát ca đó.)
         _line_dir = "bwd" if (_last_tdir_pre == 'bwd' and not _is_post_charge) else "fwd"
+        if _manual_dir:
+            print(f"[DISPATCH] {agv_id}: hướng đi đầu tiên do người vận hành chọn → direction={_manual_dir}")
+            _line_dir = _manual_dir
+            _initial_prev = None
+            _initial_arrived_bwd = False
+        if _enter_cabin and _line_dir != "fwd":
+            print(f"[DISPATCH] {agv_id}: vào cabin thang {path[-1]} → ép direction=fwd (xe luôn TIẾN vào, lùi ra)")
+            _line_dir = "fwd"
+            _initial_arrived_bwd = _initial_arrived_bwd or (_last_tdir_pre == 'bwd')
 
         if _lstate:
             _lstate.last_transit_direction = ''
@@ -7181,6 +7247,9 @@ class ExecuteDispatchRequest(BaseModel):
     loaded:        bool = False         # LỆNH DỞ: xe ĐÃ CÓ HÀNG sẵn (đã lấy trước khi lệnh cũ bị huỷ) → bỏ bước lấy hàng, đi thẳng tới điểm giao
     operator_name: str | None = None    # người gửi lệnh (lưu vào lịch sử)
     operator_id:   str | None = None
+    manual_enabled: bool = False        # TUỲ CHỌN MỞ RỘNG (app mobile): người vận hành tự chọn hướng đi đầu tiên và/hoặc vị trí hiện tại
+    manual_dir:    str | None = None    # 'fwd' | 'bwd' — hướng đi của chặng ĐẦU (chỉ có hiệu lực khi manual_enabled)
+    manual_node:   str | None = None    # node xe đang đứng (bỏ trống = giữ vị trí hiện có, xe không bị coi là di chuyển)
     mission:       str | None = None    # "point" = đi từ điểm tới điểm (tới đích là DỪNG, không lấy hàng/không tự về trạm) | "delivery" = giao hàng (lấy hàng → giao → về thẳng trạm). Không gửi: có session_id → delivery (như cũ), không có → point
 
 
@@ -7574,6 +7643,23 @@ async def execute_dispatch(req: ExecuteDispatchRequest):
             status_code=409,
             detail=f"AGV {agv_id} đang bị khóa do pin yếu — chỉ cho phép lệnh 'go_charge'",
         )
+
+    # ── TUỲ CHỌN MỞ RỘNG: hướng đi đầu tiên + vị trí hiện tại do người vận hành chọn (chỉ khi xe đã DỪNG, không còn lệnh) ──
+    if req.manual_enabled and command in (CMD_GO_TO, "go_charge", "go_wait") and agv_registry.is_line(agv_id):
+        _md = (req.manual_dir or "").strip().lower()
+        if _md not in ("", "fwd", "bwd"):
+            raise HTTPException(status_code=400, detail="manual_dir phải là 'fwd' (tiến) hoặc 'bwd' (lùi)")
+        _mn = (req.manual_node or "").strip()
+        if _mn and not _mn.lstrip("-").isdigit():
+            raise HTTPException(status_code=400, detail=f"manual_node không hợp lệ: {req.manual_node!r}")
+        _st_m = line_agv_handler.state_store.get(agv_id)
+        _busy_m = (agv_task_queue.get_running(agv_id) is not None or agv_task_queue.queue_size(agv_id) > 0
+                   or bool(_st_m and _st_m.driving))
+        # Cùng 1 lượt có nhiều lệnh (nhiều Tổ + về trạm): chỉ lệnh ĐẦU mang tuỳ chọn; các lệnh sau cùng session đi qua nhánh gom.
+        if _busy_m and not (req.session_id and (agv_id, req.session_id) in _supply_batch):
+            raise HTTPException(status_code=409, detail=f"{agv_id} đang chạy hoặc còn lệnh — hãy hủy lệnh và chờ xe dừng "
+                                                         f"trước khi chọn hướng/vị trí xuất phát")
+        line_agv_handler.set_manual_start(agv_id, _mn or None, _md)
 
     _cargo_stg = None
     if command == "go_charge" and req.cargo is True and not req.session_id:

@@ -9,6 +9,7 @@ import 'services/agv_status.dart';
 import 'services/factory_info.dart';
 import 'widgets/confirm_step.dart';
 import 'widgets/factory_title.dart';
+import 'widgets/manual_start_options.dart';
 import 'map_screen.dart';
 
 class AGVManagementScreen extends StatefulWidget {
@@ -219,6 +220,7 @@ class _AGVManagementScreenState extends State<AGVManagementScreen> {
     final Set<String> selectedTeamNodes = {};
     String? selectedExtraNode;
     bool loaded = false;   // lệnh dở: xe đã có hàng → bỏ bước lấy hàng
+    final manual = ManualStart();   // tùy chọn mở rộng: hướng đi đầu + vị trí hiện tại
     List<Map<String, dynamic>> teamNodes = [];
     List<Map<String, dynamic>> allNodes = [];
     bool loading = true;
@@ -366,6 +368,7 @@ class _AGVManagementScreenState extends State<AGVManagementScreen> {
                     subtitle: const Text('Lệnh trước bị hủy giữa đường: xe đi thẳng tới điểm giao rồi về trạm, không ghé điểm lấy hàng',
                         style: TextStyle(fontSize: 11)),
                   ),
+                  ManualStartOptions(value: manual, nodes: allNodes, onChanged: () => setS(() {})),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                     decoration: BoxDecoration(border: Border(top: BorderSide(color: Colors.grey[200]!))),
@@ -393,7 +396,7 @@ class _AGVManagementScreenState extends State<AGVManagementScreen> {
                           ];
                           Navigator.pop(ctx);
                           _sendMultipleOrders(agvId, dests, mapId,
-                              teamNodeObjects: selectedTeamObjs, loaded: loaded);
+                              teamNodeObjects: selectedTeamObjs, loaded: loaded, manual: manual);
                         },
                       ),
                     ]),
@@ -454,6 +457,7 @@ class _AGVManagementScreenState extends State<AGVManagementScreen> {
     String? mapId, {
     List<Map<String, dynamic>> teamNodeObjects = const [],
     bool loaded = false,
+    ManualStart? manual,
   }) async {
     if (dests.isEmpty) return;
     final sessionId = _newSessionId();
@@ -480,6 +484,9 @@ class _AGVManagementScreenState extends State<AGVManagementScreen> {
           mapId: mapId,
           sessionLabel: 'Mobile → $destDesc',
           mission: 'point',
+          manualEnabled: manual?.enabled ?? false,
+          manualDir: manual?.dir,
+          manualNode: manual?.node,
         );
         _showSnack('$agvId → đi tới $destDesc', Colors.green);
         _fetchAgvs();
@@ -495,12 +502,13 @@ class _AGVManagementScreenState extends State<AGVManagementScreen> {
     if (dests.length == 1) {
       await _sendOrder(agvId, dests.first, mapId,
           addCharge: true, sessionId: sessionId, sessionLabel: sessionLabel,
-          teamLabel: labels.first, loaded: loaded);
+          teamLabel: labels.first, loaded: loaded, manual: manual);
       return;
     }
 
     _showSnack('Đang gửi ${dests.length} lệnh…', Colors.blue);
     int ok = 0, fail = 0;
+    String? firstError;
     for (final dest in dests) {
       try {
         await ApiService.dispatchCommand(
@@ -512,9 +520,21 @@ class _AGVManagementScreenState extends State<AGVManagementScreen> {
           sessionLabel: sessionLabel,
           loaded: loaded,
           mission: 'delivery',
+          // Tùy chọn mở rộng chỉ gắn vào lệnh ĐẦU của lượt (server dùng 1 lần cho chặng đầu tiên)
+          manualEnabled: ok + fail == 0 ? (manual?.enabled ?? false) : false,
+          manualDir: ok + fail == 0 ? manual?.dir : null,
+          manualNode: ok + fail == 0 ? manual?.node : null,
         );
         ok++;
+      } on ApiException catch (e) {
+        fail++;
+        firstError ??= e.message;
+        if (ok == 0 && (manual?.enabled ?? false)) break; // lệnh đầu mang tùy chọn bị từ chối → không gửi tiếp
       } catch (_) { fail++; }
+    }
+    if (ok == 0 && firstError != null) {
+      _showSnack('Lỗi: $firstError', Colors.red);
+      return;
     }
     // Tự về sạc sau khi hoàn thành hết lệnh giao hàng
     try {
@@ -539,7 +559,7 @@ class _AGVManagementScreenState extends State<AGVManagementScreen> {
 
   Future<void> _sendOrder(String agvId, String dest, String? mapId,
       {bool addCharge = true, String? sessionId, String? sessionLabel,
-       String? teamLabel, bool loaded = false}) async {
+       String? teamLabel, bool loaded = false, ManualStart? manual}) async {
     _showSnack('Đang gửi lệnh…', Colors.blue);
     try {
       final sid = sessionId ?? _newSessionId();
@@ -555,6 +575,9 @@ class _AGVManagementScreenState extends State<AGVManagementScreen> {
         sessionLabel: slbl,
         loaded: loaded,
         mission: 'delivery',
+        manualEnabled: manual?.enabled ?? false,
+        manualDir: manual?.dir,
+        manualNode: manual?.node,
       );
       if (addCharge) {
         await ApiService.dispatchCommand(
@@ -599,8 +622,12 @@ class _AGVManagementScreenState extends State<AGVManagementScreen> {
     );
     if (ok != true) return;
     try {
-      await ApiService.cancelOrder(agvId);
-      _showSnack('Đã hủy lệnh của $agvId', Colors.orange);
+      final r = await ApiService.cancelOrder(agvId);
+      if (r['had_command'] == false) {
+        _showSnack('$agvId: không còn lệnh để hủy', Colors.blueGrey);
+      } else {
+        _showSnack('Đã hủy lệnh của $agvId', Colors.orange);
+      }
       _fetchAgvs();
     } on ApiException catch (e) {
       _showSnack('Lỗi: ${e.message}', Colors.red);
@@ -610,20 +637,36 @@ class _AGVManagementScreenState extends State<AGVManagementScreen> {
   Future<void> _goCharge(String agvId) async {
     // Hỏi xe đang có hàng hay không: có hàng → quy trình cũ (có thể ghé điểm tập kết thả hàng rồi mới về trạm);
     // không hàng → về thẳng trạm.
+    final manual = ManualStart();
+    final agvRow = _agvs.firstWhere((a) => a['agv_id']?.toString() == agvId, orElse: () => <String, dynamic>{});
+    final nodesForManual = await _getNodes(agvRow['map_id']?.toString());
+    if (!mounted) return;
     final choice = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('Về sạc — $agvId'),
-        content: Text('Xe đang có hàng không?' + String.fromCharCode(10) + String.fromCharCode(10) + '• Có hàng: về điểm tập kết thả hàng rồi mới về trạm (theo cấu hình xe).' + String.fromCharCode(10) + '• Không có hàng: về thẳng trạm sạc.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Hủy')),
-          OutlinedButton(onPressed: () => Navigator.pop(ctx, 'cargo'), child: const Text('Có hàng')),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF4CAF50)),
-            onPressed: () => Navigator.pop(ctx, 'nocargo'),
-            child: const Text('Không có hàng', style: TextStyle(color: Colors.white)),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setS) => AlertDialog(
+          title: Text('Về sạc — $agvId'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Xe đang có hàng không?' + String.fromCharCode(10) + String.fromCharCode(10) + '• Có hàng: về điểm tập kết thả hàng rồi mới về trạm (theo cấu hình xe).' + String.fromCharCode(10) + '• Không có hàng: về thẳng trạm sạc.'),
+                const SizedBox(height: 8),
+                ManualStartOptions(value: manual, nodes: nodesForManual, onChanged: () => setS(() {})),
+              ],
+            ),
           ),
-        ],
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Hủy')),
+            OutlinedButton(onPressed: () => Navigator.pop(ctx, 'cargo'), child: const Text('Có hàng')),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF4CAF50)),
+              onPressed: () => Navigator.pop(ctx, 'nocargo'),
+              child: const Text('Không có hàng', style: TextStyle(color: Colors.white)),
+            ),
+          ],
+        ),
       ),
     );
     if (choice == null) return;
@@ -633,6 +676,9 @@ class _AGVManagementScreenState extends State<AGVManagementScreen> {
         command: 'go_charge',
         sessionLabel: choice == 'cargo' ? 'Mobile → về sạc (có hàng)' : 'Mobile → về thẳng trạm (không hàng)',
         cargo: choice == 'cargo',
+        manualEnabled: manual.enabled,
+        manualDir: manual.dir,
+        manualNode: manual.node,
       );
       _showSnack(choice == 'cargo' ? '$agvId → về sạc (có hàng)' : '$agvId → về thẳng trạm sạc', Colors.green);
       _fetchAgvs();
@@ -640,8 +686,37 @@ class _AGVManagementScreenState extends State<AGVManagementScreen> {
   }
 
   Future<void> _resumeCommand(String agvId) async {
+    final manual = ManualStart();
+    final agvRow = _agvs.firstWhere((a) => a['agv_id']?.toString() == agvId, orElse: () => <String, dynamic>{});
+    final nodesForManual = await _getNodes(agvRow['map_id']?.toString());
+    if (!mounted) return;
+    final go = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setS) => AlertDialog(
+          title: Text('Tiếp tục lệnh — $agvId'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Xe tiếp tục lệnh dang dở từ vị trí hiện tại.'),
+                const SizedBox(height: 8),
+                ManualStartOptions(value: manual, nodes: nodesForManual, onChanged: () => setS(() {})),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Hủy')),
+            ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Tiếp tục')),
+          ],
+        ),
+      ),
+    );
+    if (go != true) return;
     try {
-      final r = await ApiService.resumeCommand(agvId);
+      final r = await ApiService.resumeCommand(agvId,
+          manualEnabled: manual.enabled, manualDir: manual.dir, manualNode: manual.node);
       final dest = r['dest_node']?.toString();
       _showSnack('$agvId tiếp tục lệnh từ node ${r['from_node']}${dest != null && dest != 'null' ? ' → $dest' : ''}', Colors.green);
       _fetchAgvs();

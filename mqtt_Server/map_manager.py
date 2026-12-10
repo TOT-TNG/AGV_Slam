@@ -57,6 +57,9 @@ class MapManager:
         self.elev_queue: dict = {}          # {(elevator_id, floor_id): [name_id,...]} — điểm xếp hàng khai báo THỦ CÔNG (Map Editor)
         self.elev_exit: dict = {}           # {(elevator_id, floor_id): [name_id,...]} — mốc thoát khu vực thang khai báo thủ công
         self.elev_zone: frozenset = frozenset()   # cabin + điểm chờ/thoát thang: vùng cấm, KHÔNG tính vào giao thông/ngã tư (thang tự khóa vùng)
+        self.elev_door: dict = {}           # {(elevator_id, floor_id): name_id} — node MỞ CỬA thang (xe đứng chờ cabin mở cửa) khai báo ở Map Editor
+        self.elev_scan: dict = {}           # {(elevator_id, floor_id): name_id} — node BẬT LIDAR DÀI (quét khoang, action 40) trước cabin
+        self.elev_off: dict = {}            # {(elevator_id, floor_id): name_id} — node TẮT LIDAR (action 20), sát cabin nhất
         self.elev_wait: dict = {}           # {(elevator_id, floor_id): name_id} — node chờ (hàng xóm của cabin) ở tầng đó
         self.cabin_xy: dict = {}            # {cabin: {floor_id: (x, y)}} vị trí mặt cabin theo tầng (toạ độ thế giới)
         self.relax_directions: bool = False   # True khi đang nạp từ DB mô phỏng (xem load_from_db)
@@ -526,10 +529,15 @@ class MapManager:
         self.elev_nodes = _elev_nodes
         self.elev_wait = _elev_wait
         self.elev_queue, self.elev_exit = {}, {}
+        self.elev_door, self.elev_scan, self.elev_off = {}, {}, {}
         self.elev_zone = frozenset()
         for _nid, _act in node_actions.items():
             _role = str((_act or {}).get("elev_role") or "").lower() if isinstance(_act, dict) else ""
             _ref = str((_act or {}).get("elev_ref") or "").strip() if isinstance(_act, dict) else ""
+            if _role in ("door", "scan", "lidar_off") and _ref:
+                _kd = (_ref, self.node_floor.get(str(_nid), _first_fl))
+                _tbl = {"door": self.elev_door, "scan": self.elev_scan, "lidar_off": self.elev_off}[_role]
+                _tbl.setdefault(_kd, str(_nid))
             if _role in ("zone", "queue", "exit") and _ref:
                 # "zone" = 1 node vừa là điểm chờ (xe đi VÀO thang) vừa là mốc thoát (xe đi RA); queue/exit là kiểu cũ
                 _k = (_ref, self.node_floor.get(str(_nid), _first_fl))
@@ -539,7 +547,9 @@ class MapManager:
                     self.elev_exit.setdefault(_k, []).append(str(_nid))
         self.elev_zone = frozenset({str(v) for v in _elev_nodes.values()}
                                    | {n for L in self.elev_queue.values() for n in L}
-                                   | {n for L in self.elev_exit.values() for n in L})
+                                   | {n for L in self.elev_exit.values() for n in L}
+                                   | set(self.elev_door.values()) | set(self.elev_scan.values())
+                                   | set(self.elev_off.values()))
         self.shared_cabins = _shared
         self.cabin_xy = self.derive_cabin_xy(_shared, node_actions, self.node_floor, point_dict)
         if _shared:
