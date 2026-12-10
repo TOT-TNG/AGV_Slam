@@ -282,6 +282,7 @@ class ElevatorBridge(_LegacyCoordinator):
         self._cfg = config
         self._coord: Optional[LibCoordinator] = None
         self._ctx: Dict[str, _Ctx] = {}
+        self._door_gate_logged: set = set()
         self._by_ride: Dict[str, _Ctx] = {}
         # eid -> {agv, nodes(set thẻ hành lang), since, timeout|None, why}: xe đã ra/đang kẹt trong vùng thang, chờ đi qua mốc
         self._areas: Dict[str, dict] = {}
@@ -1026,6 +1027,35 @@ class ElevatorBridge(_LegacyCoordinator):
             print(f"[ELEVATOR] {agv_id}: đọc node quét/tắt lidar lỗi: {type(ex).__name__}: {ex}")
             return {}
 
+    def _door_gate_steps(self, agv_id: str, steps: list, door, stop_at) -> list:
+        """Node mở cửa kiêm quét: lidar PHẢI bật từ node mở cửa tới node tắt lidar.
+        • bỏ mọi LIDAR_OFF nằm từ node mở cửa tới TRƯỚC node `stop_at` (node tắt lidar / cabin) — cấu hình tắt lidar trên
+          node/cạnh ở đoạn này bị bỏ qua, việc tắt chỉ do node tắt lidar làm;
+        • bảo đảm có LIDAR_ON ở node mở cửa (xe có thể rời node trước với lidar đang tắt);
+        • chèn LIDAR_GATE_FWD (40) tại node mở cửa. Idempotent."""
+        out = list(steps)
+        i0 = next((i for i, s in enumerate(out) if str(s.get("t")) == str(door)), None)
+        if i0 is None:
+            return steps
+        i1 = next((i for i, s in enumerate(out) if i > i0 and str(s.get("t")) == str(stop_at)), len(out))
+        kept = [s for i, s in enumerate(out) if not (i0 <= i < i1 and s.get("a") == lidar_rules.LIDAR_OFF)]
+        removed = len(out) - len(kept)
+        out = kept
+        grp = [i for i, s in enumerate(out) if str(s.get("t")) == str(door)]
+        if not any(out[i].get("a") == lidar_rules.LIDAR_ON for i in grp):
+            at = grp[0]
+            while at < len(out) and str(out[at].get("t")) == str(door) and out[at].get("a") in (7, 8):
+                at += 1
+            out = out[:at] + [{"t": out[grp[0]]["t"], "a": lidar_rules.LIDAR_ON, "v": 0}] + out[at:]
+        out = lidar_rules.insert_gate(out, door, "fwd")
+        if out != list(steps):
+            key = (agv_id, str(door))
+            if key not in self._door_gate_logged:
+                self._door_gate_logged.add(key)
+                print(f"[ELEVATOR] {agv_id}: node mở cửa {door} bật quét lidar dài (40)"
+                      + (f"; bỏ {removed} lệnh tắt lidar trước node {stop_at}" if removed else ""))
+        return out if out != list(steps) else steps
+
     def _entry_node_steps(self, agv_id: str, steps: list, en: dict, cab: int) -> list:
         """Chèn bước lidar theo node chức năng: node `scan` → LIDAR_GATE_FWD (40: dừng, quét, trống mới đi tiếp);
         node `off` → LIDAR_OFF (xe vào cabin không bị vách cabin chặn). Lidar giữ TẮT tới lúc RA (đuôi plan bật lại theo
@@ -1036,7 +1066,7 @@ class ElevatorBridge(_LegacyCoordinator):
         if door and any(str(s.get("t")) == str(door) for s in out) and self._io.route_direction(agv_id) != "bwd":
             # Node mở cửa kiêm quét: kế hoạch rời node mở cửa chỉ được gửi SAU khi cabin báo mở hẳn (BOARD_ALLOWED)
             # → bước 40 nằm ngay đầu cửa sổ: xe dừng quét, trống ≥1s mới đi tiếp.
-            out = lidar_rules.insert_gate(out, door, "fwd")
+            out = self._door_gate_steps(agv_id, out, door, off or cab)
         if scan and any(str(s.get("t")) == str(scan) for s in out):
             if self._io.route_direction(agv_id) == "bwd":
                 print(f"[ELEVATOR] {agv_id}: đang đi LÙI tới cabin — không chèn quét lidar 40 (chỉ có phía tiến)")

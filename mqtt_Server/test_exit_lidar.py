@@ -327,7 +327,14 @@ dplan = [{"t": 2, "a": 7, "v": 0}, {"t": 2, "a": 4, "v": 70}, {"t": 2, "a": 3, "
          {"t": 5, "a": 21, "v": 0}, {"t": 5, "a": 1, "v": 0}]
 od = rig9.bridge._entry_node_steps("A", dplan, {"door": "2", "door_gate": "1", "off": "4"}, 5)
 sd = [(s["t"], s["a"]) for s in od]
-check("node mở cửa có tuỳ chọn: 40 ngay trước SPEED/RUN tại node mở cửa", sd[:4] == [(2, 7), (2, 40), (2, 4), (2, 3)], sd)
+check("node mở cửa có tuỳ chọn: 40 ngay trước SPEED/RUN tại node mở cửa", sd[:5] == [(2, 7), (2, 21), (2, 40), (2, 4), (2, 3)], sd)
+dplan2 = [{"t": 2, "a": 7, "v": 0}, {"t": 2, "a": 4, "v": 70}, {"t": 2, "a": 20, "v": 0}, {"t": 2, "a": 3, "v": 0},
+          {"t": 4, "a": 20, "v": 0}, {"t": 4, "a": 3, "v": 0}, {"t": 5, "a": 1, "v": 0}]
+o3 = rig9.bridge._entry_node_steps("A", dplan2, {"door": "2", "door_gate": "1", "off": "4"}, 5)
+s3 = [(s["t"], s["a"]) for s in o3]
+check("door_gate: bỏ LIDAR_OFF ở node mở cửa, có 21 + 40", (2, 20) not in s3 and (2, 21) in s3 and (2, 40) in s3 and s3.index((2, 21)) < s3.index((2, 40)), s3)
+check("door_gate: LIDAR_OFF ở node tắt lidar vẫn còn", (4, 20) in s3, s3)
+check("door_gate: gửi lại không đổi", [(s["t"], s["a"]) for s in rig9.bridge._entry_node_steps("A", o3, {"door": "2", "door_gate": "1", "off": "4"}, 5)] == s3)
 od2 = rig9.bridge._entry_node_steps("A", dplan, {"door": "2", "off": "4"}, 5)
 check("không bật tuỳ chọn: node mở cửa không có 40", (2, 40) not in [(s["t"], s["a"]) for s in od2])
 print("10) đang bị chắn lúc quét: không gửi lại plan/run")
