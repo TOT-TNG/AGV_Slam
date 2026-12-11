@@ -375,6 +375,10 @@ select:focus{border-color:var(--accent) !important}
               <option value="bwd">↩ Lùi vào (điểm cụt/điểm chờ cần lùi vào — trạm sạc hoặc bất kỳ node nào)</option>
             </select>
           </div>
+          <div class="field" style="margin-bottom:0">
+            <label style="font-size:11px">Lùi theo lệnh: khi đi TỚI node này, lùi trên các node (vd 5,9,4)</label>
+            <input id="pn-bwd-route" type="text" placeholder="vd: 5,9,4 — node đầu là nơi xe đổi chiều; để trống = không áp dụng" style="font-size:11px">
+          </div>
           <!-- Trạm sạc dành riêng cho loại AGV — chỉ hiện khi arrival_action = wait_charge -->
           <div id="pn-station-agv-type-field" style="display:none;border-left:3px solid #a855f7;padding-left:8px;margin-top:6px">
             <label style="font-size:11px;color:#a855f7">🔌 Trạm sạc dành riêng cho loại AGV</label>
@@ -2393,6 +2397,7 @@ function updateProps(){
     document.getElementById('pn-vda-turn-angle').value= n.vdaTurnAngle || '360';
     document.getElementById('pn-arrival-action').value = n.arrivalAction || 'none';
     document.getElementById('pn-approach-dir').value   = n.approachDir   || 'none';
+    document.getElementById('pn-bwd-route').value      = n.bwdRoute      || '';
     const _prioEl = document.getElementById('pn-station-priority');
     if (_prioEl) _prioEl.value = n.stationPriority || '';
     const stationTypeEl = document.getElementById('pn-station-agv-type');
@@ -2520,6 +2525,7 @@ document.getElementById('btn-apply').onclick = ()=>{
     n.vdaTurnAngle= document.getElementById('pn-vda-turn-angle').value|| '360';
     n.arrivalAction = document.getElementById('pn-arrival-action').value || 'none';
     n.approachDir   = document.getElementById('pn-approach-dir').value   || 'none';
+    n.bwdRoute      = (document.getElementById('pn-bwd-route').value || '').trim();
     n.stationAgvType = document.getElementById('pn-station-agv-type')?.value || 'none';
     const _prioV = parseInt(document.getElementById('pn-station-priority')?.value, 10);
     n.stationPriority = (!isNaN(_prioV) && _prioV > 0) ? _prioV : null;
@@ -2627,6 +2633,7 @@ const NODE_BULK_FIELDS = [
   {k:'action', label:'Hành động', src:'pn-action'},
   {k:'arrivalAction', label:'Hành động khi tới', src:'pn-arrival-action'},
   {k:'approachDir', label:'Hướng vào', src:'pn-approach-dir'},
+  {k:'bwdRoute', label:'Lùi theo lệnh', src:'pn-bwd-route'},
   {k:'turnAllowed', label:'Cho phép quay', src:'pn-turn-allowed'},
   {k:'fwdTurn', label:'Rẽ chiều tiến', src:'pn-fwd-turn'},
   {k:'bwdTurn', label:'Rẽ chiều lùi', src:'pn-bwd-turn'},
@@ -3515,7 +3522,7 @@ function _importDrawioXml(xmlText){
       id, name: '', floor: _fidImp, x: Math.round(v.cx), y: Math.round(v.cy),
       type: 'normal', action: '', speed: 0.5, agvCompat: 'RFID',
       fwdTurn: 'none', bwdTurn: 'none', turnAllowed: 'yes', lidarOff: 'no', vdaTurnAngle: '360',
-      arrivalAction: 'none', approachDir: 'none', stationAgvType: 'none', stationPriority: null,
+      arrivalAction: 'none', approachDir: 'none', bwdRoute: '', stationAgvType: 'none', stationPriority: null,
       exitReverseMs: null, exitTurn: 'none', doorId: '', trailerStaging: false, trailerEmptyStaging: false, trailerRole: 'none',
       turnMap: {}, team: null, teamAgvType: 'none', supplyGroups: [], trailerPickupTeams: [], trailerDropTeams: [],
     };
@@ -3819,6 +3826,7 @@ async function _parseMapData(data){
       vdaTurnAngle:act.vda_turn_angle || '360',
       arrivalAction: (['wait_sys','wait_user','wait_charge'].includes(act.arrival_action) ? act.arrival_action : 'none'),
       approachDir:   act.approach_dir   || 'none',
+      bwdRoute:      Array.isArray(act.bwd_route) ? act.bwd_route.join(',') : (act.bwd_route || ''),
       stationAgvType: (['carry','tow','trailer'].includes(act.station_agv_type) ? act.station_agv_type : 'none'),
       stationPriority: (act.station_priority != null && parseInt(act.station_priority) > 0) ? parseInt(act.station_priority) : null,
       exitReverseMs: (act.exit_reverse_ms != null) ? parseInt(act.exit_reverse_ms) : null,
@@ -4093,6 +4101,7 @@ async function _doSaveMap(name){
         ...(n.vdaTurnAngle && n.vdaTurnAngle!=='360'  ? {vda_turn_angle:n.vdaTurnAngle}       : {}),
         ...(n.arrivalAction && n.arrivalAction!=='none' ? {arrival_action:n.arrivalAction} : {}),
         ...(n.approachDir   && n.approachDir!=='none'   ? {approach_dir:n.approachDir}     : {}),
+        ...(n.bwdRoute ? {bwd_route:n.bwdRoute} : {}),
         ...(n.stationPriority > 0 ? {station_priority:n.stationPriority} : {}),
         ...(n.arrivalAction==='wait_charge' && n.stationAgvType && n.stationAgvType!=='none' ? {station_agv_type:n.stationAgvType} : {}),
         ...(n.exitReverseMs && n.exitTurn && n.exitTurn!=='none' ? {exit_reverse_ms:n.exitReverseMs, exit_turn:n.exitTurn} : {}),

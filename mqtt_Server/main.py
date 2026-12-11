@@ -5955,6 +5955,47 @@ def _dispatch_go_to(agv_id: str, dest_node: str, start_node: str | None = None,
             _line_dir = "fwd"
             _initial_arrived_bwd = _initial_arrived_bwd or (_last_tdir_pre == 'bwd')
 
+        # ── LÙI THEO LỆNH (node ĐÍCH có bwd_route="5,9,4") ─────────────────────────────────────
+        # Chỉ khi lệnh đi TỚI node đích đó, các cạnh giữa các node trong bwd_route phải LÙI. Gặp cạnh đầu tiên khác chiều
+        # đang chạy → xe tới node biên, dừng, đổi chiều (quay mũi theo turn_map) rồi chạy tiếp; phần còn lại là lệnh go_to kế.
+        # Không đặt bwd_route thì không ảnh hưởng. Chỉ xe đi được 2 chiều (rơ-moóc/đầu kéo bỏ qua).
+        if (not _enter_cabin and _lstate and agv_registry.is_line(agv_id)
+                and agv_registry.can_reverse(agv_id) and len(path) >= 2):
+            try:
+                import dir_zone as _dz
+                _k_dz, _new_dz = _dz.first_change(path, _line_dir, node_actions)
+                if _k_dz is not None and split_idx is not None and _k_dz >= split_idx:
+                    _k_dz = None                                    # dừng lấy/thả hàng trước đã — tính lại ở chặng sau
+                if _k_dz == 0:
+                    print(f"[DISPATCH] {agv_id}: vùng bắt buộc {_new_dz.upper()} — đổi chiều tại node {path[0]} "
+                          f"({_line_dir} → {_new_dz}, quay mũi theo cấu hình rẽ)")
+                    _initial_arrived_bwd = (_line_dir == 'bwd')
+                    _line_dir = _new_dz
+                    _initial_prev = _prev_tag
+                elif _k_dz is not None:
+                    _flip_dz = str(path[_k_dz])
+                    print(f"[DISPATCH] {agv_id}: vùng bắt buộc {_new_dz.upper()} từ node {_flip_dz} → chạy {_line_dir.upper()} "
+                          f"tới {_flip_dz}, dừng, đổi sang {_new_dz.upper()} rồi tới {dest_node}")
+                    _path_dz = path[:_k_dz + 1]
+                    _rt_dz = line_agv_handler.set_route(agv_id, _path_dz, "transit", direction=_line_dir)
+                    _plan_dz = build_plan_window(
+                        full_path=_path_dz, w_start=0, w_end=_rt_dz.window_end, points=points,
+                        is_final=_rt_dz.is_complete, task_type="transit",
+                        node_actions=node_actions, direction=_line_dir,
+                        edge_speeds=edge_spd, edge_lidar=edge_lidar, agv_id=agv_id,
+                        initial_prev_tag=_initial_prev, initial_arrived_bwd=_initial_arrived_bwd)
+                    from task_queue import agv_task_queue as _atq_dz
+                    _run_dz = _atq_dz.get_running(agv_id) or {}
+                    _has_elev_dz = any(str((c or {}).get('command') or '').startswith('elev_')
+                                       for c in _atq_dz.get_queue(agv_id))
+                    _rest_dz = _atq_dz.insert_next(agv_id, "go_to", dest_node=str(dest_node))
+                    _atq_dz.mark_chain_leg(_rest_dz, bool(_run_dz.get('chain_leg') or _has_elev_dz))
+                    _lstate.last_transit_direction = ''
+                    send_order(agv_id, _plan_dz)
+                    return True
+            except Exception as _e_dz:
+                print(f"[DISPATCH] {agv_id}: tính hướng bắt buộc theo node lỗi: {_e_dz}")
+
         # ── ĐỔI CHIỀU LÙI → TIẾN trước khi vào thang ────────────────────────────────────────────────────────────────
         # Xe vào cabin luôn TIẾN; xe đang LÙI (vd vừa lùi ra khỏi điểm lấy hàng cụt) mà cứ lùi tới cửa thang sẽ quay ngược.
         # Chọn node RẼ cuối cùng trên đường đi làm điểm đổi chiều: xe lùi tới đó, dừng, quay mũi theo cấu hình rẽ của node
