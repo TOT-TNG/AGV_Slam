@@ -786,6 +786,7 @@ class LineAGVRoute:
     # nhầm thành tiến thẳng). Dùng để watchdog cứu-kẹt biết KHÔNG được resend khi
     # current_idx == 0 cho route này (xem _on_state, khối "CỨU KẸT: DỪNG GIỮA route").
     has_exit_steps: bool = False
+    flip_from_fwd: bool = False            # tiến tới node đầu rồi đổi sang lùi (bwd_route) — gửi lại cửa sổ phải rẽ giống lần đầu
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -5756,6 +5757,7 @@ class LineAGVHandler:
                 edge_lidar=edge_lidar,
                 agv_id=agv_id,
                 initial_prev_tag=_init_prev_w,
+                flip_from_fwd=bool(getattr(route, 'flip_from_fwd', False)) and w_start == 0,
             )
 
             route.window_start = w_start

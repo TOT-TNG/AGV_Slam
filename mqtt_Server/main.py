@@ -5955,6 +5955,7 @@ def _dispatch_go_to(agv_id: str, dest_node: str, start_node: str | None = None,
             _line_dir = "fwd"
             _initial_arrived_bwd = _initial_arrived_bwd or (_last_tdir_pre == 'bwd')
 
+        _flip_from_fwd = False                    # tiến tới node đầu rồi đổi sang LÙI tại đó (bwd_route)
         # ── LÙI THEO LỆNH (node ĐÍCH có bwd_route="5,9,4") ─────────────────────────────────────
         # Chỉ khi lệnh đi TỚI node đích đó, các cạnh giữa các node trong bwd_route phải LÙI. Gặp cạnh đầu tiên khác chiều
         # đang chạy → xe tới node biên, dừng, đổi chiều (quay mũi theo turn_map) rồi chạy tiếp; phần còn lại là lệnh go_to kế.
@@ -5975,6 +5976,7 @@ def _dispatch_go_to(agv_id: str, dest_node: str, start_node: str | None = None,
                     print(f"[DISPATCH] {agv_id}: vùng bắt buộc {_new_dz.upper()} — đổi chiều tại node {path[0]} "
                           f"({_line_dir} → {_new_dz}, quay mũi theo cấu hình rẽ)")
                     _initial_arrived_bwd = (_line_dir == 'bwd')
+                    _flip_from_fwd = (_line_dir == 'fwd' and _new_dz == 'bwd')
                     _line_dir = _new_dz
                     _initial_prev = _prev_tag
                 elif _k_dz is not None:
@@ -6093,13 +6095,14 @@ def _dispatch_go_to(agv_id: str, dest_node: str, start_node: str | None = None,
             # đoạn dài. Phần còn lại do rolling (arrived_wait_sys → _send_window) gửi tiếp.
             _rt = line_agv_handler.set_route(agv_id, first_seg, _first_seg_task, direction=_line_dir)
             _rt.has_exit_steps = bool(_trailer_exit_steps)
+            _rt.flip_from_fwd = _flip_from_fwd
             plan = build_plan_window(
                 full_path=first_seg, w_start=0, w_end=_rt.window_end, points=points,
                 is_final=_rt.is_complete, task_type=_first_seg_task,
                 node_actions=node_actions, direction=_line_dir,
                 edge_speeds=edge_spd, edge_lidar=edge_lidar, agv_id=agv_id,
                 initial_prev_tag=_initial_prev, initial_arrived_bwd=_initial_arrived_bwd,
-                skip_initial_dir=bool(_trailer_exit_steps))
+                skip_initial_dir=bool(_trailer_exit_steps), flip_from_fwd=_flip_from_fwd)
             if _trailer_exit_steps:
                 plan["d"] = _trailer_exit_steps + plan.get("d", [])
             send_order(agv_id, plan)
@@ -6118,6 +6121,7 @@ def _dispatch_go_to(agv_id: str, dest_node: str, start_node: str | None = None,
                 _no_split_task = 'transit'
             _rt = line_agv_handler.set_route(agv_id, path, _no_split_task, direction=_line_dir)
             _rt.has_exit_steps = bool(_trailer_exit_steps)
+            _rt.flip_from_fwd = _flip_from_fwd
             # Chỉ gửi CỬA SỔ ĐẦU — rolling sẽ gửi tiếp khi path dài (tránh tràn buffer).
             plan = build_plan_window(
                 full_path=path, w_start=0, w_end=_rt.window_end, points=points,
@@ -6125,7 +6129,7 @@ def _dispatch_go_to(agv_id: str, dest_node: str, start_node: str | None = None,
                 node_actions=node_actions, direction=_line_dir,
                 edge_speeds=edge_spd, edge_lidar=edge_lidar, agv_id=agv_id,
                 initial_prev_tag=_initial_prev, initial_arrived_bwd=_initial_arrived_bwd,
-                skip_initial_dir=bool(_trailer_exit_steps))
+                skip_initial_dir=bool(_trailer_exit_steps), flip_from_fwd=_flip_from_fwd)
             if _trailer_exit_steps:
                 plan["d"] = _trailer_exit_steps + plan.get("d", [])
             send_order(agv_id, plan)

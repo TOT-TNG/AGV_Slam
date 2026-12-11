@@ -2168,6 +2168,7 @@ def send_agv_to_special_target(agv_id: str, target_type: str, _require_locate: b
             _initial_prev = None
             _initial_arrived_bwd = False
 
+        _flip_from_fwd = False                    # tiến tới node đầu rồi đổi sang LÙI tại đó (bwd_route)
         # ── LÙI THEO LỆNH (node ĐÍCH có bwd_route) — cùng quy tắc với main._dispatch_go_to ──
         # Lệnh "về khu chờ"/"về trạm" không đi qua _dispatch_go_to nên phải áp dụng ở đây. Xe tới node bắt đầu lùi (đang tiến) thì
         # dừng, đổi chiều theo turn_map `_bwd` rồi lùi tới đích; phần còn lại là lệnh go_wait/go_charge kế tiếp.
@@ -2186,6 +2187,7 @@ def send_agv_to_special_target(agv_id: str, target_type: str, _require_locate: b
                 elif _k_dz == 0:
                     print(f"[SPECIAL] {agv_id}: vùng bắt buộc BWD — đổi chiều tại node {path[0]} ({_line_dir} → bwd)")
                     _initial_arrived_bwd = (_line_dir == 'bwd')
+                    _flip_from_fwd = (_line_dir == 'fwd')
                     _line_dir = 'bwd'
                     _initial_prev = _prev_tag
                 elif _k_dz is not None:
@@ -2249,6 +2251,7 @@ def send_agv_to_special_target(agv_id: str, target_type: str, _require_locate: b
         except Exception as _e_te:
             print(f"[SPECIAL] {agv_id}: tạo bước lùi mù thoát trạm lỗi (bỏ qua): {_e_te}")
         _rt.has_exit_steps = bool(_te_steps)
+        _rt.flip_from_fwd = _flip_from_fwd
         # Gửi CỬA SỔ ĐẦU (≤LOOKAHEAD node) — rolling gửi tiếp nếu đường dài (tránh tràn buffer)
         order = build_plan_window(
             full_path=path, w_start=0, w_end=_rt.window_end, points=points,
@@ -2256,7 +2259,7 @@ def send_agv_to_special_target(agv_id: str, target_type: str, _require_locate: b
             node_actions=node_actions, direction=_line_dir,
             edge_speeds=edge_spd, edge_lidar=edge_lidar, agv_id=agv_id,
             initial_prev_tag=_initial_prev, initial_arrived_bwd=_initial_arrived_bwd,
-            skip_initial_dir=bool(_te_steps))
+            skip_initial_dir=bool(_te_steps), flip_from_fwd=_flip_from_fwd)
         if _te_steps:
             order["d"] = _te_steps + order.get("d", [])
         send_generated_order(agv_id, order)

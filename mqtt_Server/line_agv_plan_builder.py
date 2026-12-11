@@ -314,6 +314,8 @@ def _build_steps(
     initial_arrived_bwd: bool = False,       # True khi xe đến start node theo chiều lùi (charger exit)
     skip_initial_dir:    bool = False,       # True khi caller đã tự chèn DIR_FWD/BWD + SPEED cho node
                                               # đầu (vd _trailer_exit_steps ở main.py) — tránh chèn trùng
+    flip_from_fwd:       bool = False,       # True khi xe vừa TIẾN tới node đầu rồi đổi sang LÙI tại đó (bwd_route):
+                                              # rẽ theo cấu hình tiến ĐẢO chiều (đuôi hướng về node kế), dừng, rồi DIR_BWD
 ) -> list[dict]:
     """
     Tạo action steps cho cửa sổ full_path[w_start..w_end].
@@ -367,10 +369,20 @@ def _build_steps(
         print(f"[PLAN] {_agv} | BỎ backward-approach vào {full_path[w_end]} "
               f"vì node trước ({_pre_final_node}) là trạm sạc (sau trạm không có đường lùi) → đi tiến")
 
+    # Đổi chiều TIẾN → LÙI ngay tại node đầu: cần 1 cú rẽ (theo cấu hình tiến, đảo L↔R) để đuôi xe hướng về node kế. Không có rẽ
+    # (đường thẳng) thì không làm được → giữ cách cũ (DIR_BWD ngay).
+    _flip_turn0 = None
+    if flip_from_fwd and direction == "bwd" and w_start == 0 and initial_prev_tag is not None and len(full_path) >= 2:
+        _flip_turn0, _flip_src0 = _resolve_turn(str(full_path[0]), str(initial_prev_tag), str(full_path[1]), points,
+                                                node_actions, "fwd", skip_geometry=not _can_reverse_agv)
+    _flip_active = _flip_turn0 is not None
+    if flip_from_fwd and direction == "bwd" and not _flip_active:
+        print(f"[PLAN] {_agv} | node {full_path[0]}: đổi TIẾN→LÙI nhưng không có cú rẽ để đảo hướng (đường thẳng) — DIR_BWD ngay")
+
     # Đặt chiều đi ở bước đầu tiên của cửa sổ đầu tiên — BỎ QUA nếu caller đã tự
     # chèn DIR_FWD/BWD cho node này rồi (skip_initial_dir=True, vd _trailer_exit_steps)
     if w_start == 0 and not skip_initial_dir:
-        dir_action = ACTION_DIR_BWD if direction == "bwd" else ACTION_DIR_FWD
+        dir_action = ACTION_DIR_BWD if (direction == "bwd" and not _flip_active) else ACTION_DIR_FWD
         first_tag  = int(full_path[0]) if full_path else 0
         # KHÔNG chèn WAIT_SYS ở đây (đã bỏ theo xác nhận từ team firmware,
         # 2026-09-28): first_tag LUÔN LÀ thẻ hiện tại của xe tại thời điểm
@@ -467,6 +479,7 @@ def _build_steps(
         # vì turn tại CHÍNH node này (dẫn ra khỏi node, hướng về đích) cần bị ĐẢO —
         # xem giải thích chi tiết ngay dưới.
         is_pre_final = final_approach_bwd and (global_i == w_end - 1) and direction == 'fwd'
+        _is_flip_here = _flip_active and global_i == 0 and w_start == 0     # rẽ rồi dừng, đổi DIR_BWD (như pre_final)
 
         # ── Rẽ TẠI NÚT HIỆN TẠI ─────────────────────────────────────────────
         # Nếu global_i==0 và biết hướng xe trước đó (initial_prev_tag), tính turn ngay tại node đầu
@@ -487,6 +500,10 @@ def _build_steps(
                     points, node_actions,
                     skip_geometry=not _can_reverse_agv,
                 )
+            elif _using_initial_prev and global_i == 0 and _flip_active:
+                # TIẾN tới node này rồi LÙI ra nhánh kế: quy ước rẽ cấu hình là "đi tiếp bằng TIẾN" → ĐẢO để đuôi hướng về node kế
+                turn_at_current = _invert_turn(_flip_turn0)
+                _turn_src_cur = f"{_flip_src0} [flip_fwd_to_bwd,inverted {_act_name(_flip_turn0)}→{_act_name(turn_at_current)}]"
             else:
                 # Xe đến start node theo chiều tiến (bình thường, bao gồm cả staging node),
                 # HOẶC xe tiếp tục theo chiều lùi → dùng _resolve_turn với direction thực tế.
@@ -594,7 +611,7 @@ def _build_steps(
                 if not _skip_first_speed:
                     steps.append({"t": tag, "a": ACTION_SPEED, "v": spd_approach})
                 steps.append({"t": tag, "a": ACTION_LIDAR_OFF, "v": 0})
-                if is_pre_final:
+                if is_pre_final or _is_flip_here:
                     # Theo PROTOCOL_GUIDE.md mục "Đổi chiều lùi": PHẢI dừng hẳn
                     # (WAIT_SYS) TRƯỚC khi đổi DIR_BWD — thiếu bước này firmware
                     # vẫn đang ở trạng thái "đang chạy" sau TURN nên không chuyển
@@ -612,7 +629,7 @@ def _build_steps(
                 if force_lidar_off:
                     steps.append({"t": tag, "a": ACTION_LIDAR_OFF, "v": 0})
                     incoming_lidar_off = True
-                if is_pre_final:
+                if is_pre_final or _is_flip_here:
                     # Xem giải thích ở nhánh trên (PROTOCOL_GUIDE.md "Đổi chiều lùi").
                     steps.append({"t": tag, "a": ACTION_WAIT_SYS, "v": 0})
                     steps.append({"t": tag, "a": ACTION_DIR_BWD, "v": 0})
@@ -704,6 +721,7 @@ def build_plan_window(
     initial_prev_tag:    str | None = None,  # hướng xe trước node đầu tiên
     initial_arrived_bwd: bool = False,       # True khi xe đến start node theo chiều lùi
     skip_initial_dir:    bool = False,       # True khi caller đã tự chèn DIR_FWD/BWD + SPEED cho node đầu
+    flip_from_fwd:       bool = False,       # xe tiến tới node đầu rồi đổi sang lùi tại đó (xem _build_steps)
 ) -> dict:
     """
     Build plan cho cửa sổ [w_start, w_end] trong full_path.
@@ -721,7 +739,7 @@ def build_plan_window(
     str_path = [str(p) for p in full_path]
     steps    = _build_steps(str_path, w_start, w_end, points, is_final,
                             task_type, node_actions, direction, edge_speeds, edge_lidar,
-                            agv_id, initial_prev_tag, initial_arrived_bwd, skip_initial_dir)
+                            agv_id, initial_prev_tag, initial_arrived_bwd, skip_initial_dir, flip_from_fwd)
 
     return {"c": "plan", "id": cmd_id, "d": steps}
 
