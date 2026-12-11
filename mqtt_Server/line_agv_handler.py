@@ -786,6 +786,7 @@ class LineAGVRoute:
     # nhầm thành tiến thẳng). Dùng để watchdog cứu-kẹt biết KHÔNG được resend khi
     # current_idx == 0 cho route này (xem _on_state, khối "CỨU KẸT: DỪNG GIỮA route").
     has_exit_steps: bool = False
+    flip_done: bool = False                # đã quay xong ở node đổi chiều → gửi tiếp KHÔNG rẽ lại
     flip_from_fwd: bool = False            # tiến tới node đầu rồi đổi sang lùi (bwd_route) — gửi lại cửa sổ phải rẽ giống lần đầu
 
 
@@ -5743,7 +5744,8 @@ class LineAGVHandler:
             # w_start>0: build_plan_window tự dùng full_path[w_start-1] nên không cần.
             _st_w = self.state_store.get(agv_id)
             _init_prev_w = (str(_st_w.prev_tag)
-                            if (w_start == 0 and _st_w and _st_w.prev_tag) else None)
+                            if (w_start == 0 and _st_w and _st_w.prev_tag
+                                and not getattr(route, 'flip_done', False)) else None)
             plan = build_plan_window(
                 full_path=route.full_path,
                 w_start=w_start,
@@ -6534,6 +6536,15 @@ class LineAGVHandler:
                 # trước trong TRAFFIC_LOOKAHEAD). Trước đây gửi thẳng [idx→+LOOKAHEAD]
                 # đè lên quyết định chờ → 2 xe lao vào sát nhau.
                 tag_str = str(state.current_tag)
+                if (getattr(route, 'flip_from_fwd', False) and route.window_start == 0
+                        and route.full_path and tag_str == route.full_path[0]):
+                    # Xe đã QUAY xong ở node đổi chiều tiến→lùi và dừng (WAIT_SYS giữa plan): gửi lại
+                    # cửa sổ từ node này, KHÔNG rẽ nữa — chỉ DIR_BWD rồi chạy lùi.
+                    route.flip_from_fwd = False
+                    route.flip_done = True
+                    print(f"[LINE_AGV] {agv_id}: quay xong tại {tag_str} (đổi tiến→lùi) → gửi tiếp [0→{route.window_end}] chiều lùi")
+                    self._send_window(agv_id, route, 0, route.window_end, route.is_complete)
+                    return
                 if tag_str in route.full_path:
                     print(f"[LINE_AGV] {agv_id}: rolling stop tại {tag_str} "
                           f"→ re-check traffic rồi mới gửi cửa sổ tiếp")
