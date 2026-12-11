@@ -732,6 +732,7 @@ class LineAGVState:
     # Chế độ Lidar do người vận hành chọn trên màn Quản lý AGV: 'off' = tắt cho tới khi bật lại, 'on' = bật cho tới khi tắt,
     # None = tự động theo cấu hình node. CHỈ có hiệu lực khi lái thủ công; plan từ hệ thống tự xoá (xem _send_line_order).
     manual_lidar_mode: Optional[str] = None
+    arrived_bwd_tag: Optional[str] = None   # node xe vừa LÙI vào (đích) — rời bằng TIẾN phải tắt cả 2 lidar
 
     # ── Cảnh báo hệ thống đang hiển thị (map/UI) — MỚI ───────────────────────
     # {"kind": str, "message": str, "since": float} | None — set tại ĐÚNG các
@@ -6822,6 +6823,28 @@ class LineAGVHandler:
                     and not _is_confirm_only_ws and not self._is_sim_run(agv_id)):
                 self._handle_trailer_hook_arrival(agv_id, state, route)
                 return
+            # ── LỆNH "VỀ KHU CHỜ" (go_wait): tới đích là XONG — không có hàng để lấy/giao nên KHÔNG vào "picking"
+            # chờ xác nhận (trước đây lệnh treo 'running' mãi, không báo hoàn thành).
+            try:
+                from task_queue import agv_task_queue as _atq_gw
+                _run_gw = _atq_gw._running.get(agv_id)
+                if (_run_gw and getattr(_run_gw, 'command', '') == "go_wait" and route and route.is_complete
+                        and route.full_path and str(route.full_path[-1]) == str(state.current_tag)):
+                    if route.direction == 'bwd':
+                        state.last_transit_direction = 'bwd'
+                        state.arrived_bwd_tag = str(state.current_tag)
+                    print(f"[LINE_AGV] {agv_id}: tới khu chờ {state.current_tag} → hoàn thành lệnh 'Về khu chờ'")
+                    self._routes.pop(agv_id, None)
+                    traffic_coordinator.deregister(agv_id)
+                    if self.on_state_changed:
+                        try:
+                            self.on_state_changed(state)
+                        except Exception as _e_sc:
+                            print(f"[LINE_AGV] on_state_changed error: {_e_sc}")
+                    _atq_gw.on_agv_completed(agv_id, notes="wait_arrived")
+                    return
+            except Exception as _e_gw:
+                print(f"[LINE_AGV] {agv_id}: go_wait arrival error: {_e_gw}")
             # Genuine wait: đến điểm dừng thực sự → chờ xác nhận.
             # Có 2 cách xác nhận:
             #   (1) HMI: người bấm nút → AGV gửi event 'confirm'
@@ -6829,6 +6852,7 @@ class LineAGVHandler:
             # Nếu plan lùi (direction='bwd'), lưu lại để dispatch tiếp theo biết mũi xe ngược
             if route and route.direction == 'bwd':
                 state.last_transit_direction = 'bwd'
+                state.arrived_bwd_tag = str(state.current_tag)
             state.task_lifecycle = "picking"
             print(f"[LINE_AGV] {agv_id}: lifecycle → picking "
                   f"(node={state.current_tag} — chờ xác nhận HMI hoặc system API)")

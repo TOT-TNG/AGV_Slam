@@ -90,3 +90,25 @@ def lidar_off_at(steps: list, tag) -> bool:
         if s.get("a") in (LIDAR_OFF, LIDAR_ON):
             off = s["a"] == LIDAR_OFF
     return off if reached else False
+
+
+DIR_FWD, DIR_BWD = 7, 8
+
+
+def lidar_off_both_on_leave(steps: list, arrived_bwd_tag) -> list:
+    """Xe vừa LÙI vào `arrived_bwd_tag` (sau lưng thường là tường/xe hàng) rồi rời bằng TIẾN: LIDAR_OFF chỉ tắt lidar của chiều đang chạy
+    → lidar sau vẫn bật, báo vật cản ngay. Nếu plan tắt lidar ở thẻ đầu, chèn thêm LIDAR_OFF TRƯỚC DIR_FWD (lúc firmware còn ở chiều
+    lùi) để tắt nốt lidar phía sau. Không đụng plan khác."""
+    if not steps or arrived_bwd_tag is None:
+        return steps
+    first = steps[0].get("t")
+    if str(first) != str(arrived_bwd_tag) or steps[0].get("a") != DIR_FWD:
+        return steps
+    head = []
+    for s in steps:
+        if s.get("t") != first:
+            break
+        head.append(s.get("a"))
+    if RUN not in head or LIDAR_OFF not in head:
+        return steps
+    return [{"t": first, "a": LIDAR_OFF, "v": 0}] + list(steps)

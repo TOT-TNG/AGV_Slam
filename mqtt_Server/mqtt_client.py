@@ -5680,6 +5680,12 @@ def _send_line_order(agv_id: str, order: dict) -> None:
         order = _ec_t.plan_tail(agv_id, order) or order
     except Exception as _e_t:
         print(f"[ELEVATOR] nối đuôi plan lỗi: {_e_t}")
+    # Vừa LÙI vào đích (sau lưng là tường) rồi rời bằng TIẾN: tắt cả 2 lidar (xem lidar_rules.lidar_off_both_on_leave)
+    if order.get("c") == "plan" and _st_order is not None:
+        _d_both = lidar_rules.lidar_off_both_on_leave(order.get("d") or [], getattr(_st_order, 'arrived_bwd_tag', None))
+        if len(_d_both) != len(order.get("d") or []):
+            print(f"[MQTT] LINE {agv_id}: rời node vừa lùi vào → LIDAR_OFF thêm 1 lần ở chiều lùi để tắt cả lidar sau")
+            order = {**order, "d": _d_both}
     # Firmware lidar mới (xe kéo/chở): LIDAR_OFF không tự mất khi nhận plan mới → plan phải tự bật lại
     if order.get("c") == "plan" and lidar_rules.uses_new_lidar(agv_id):
         order = {**order, "d": lidar_rules.ensure_lidar_state(order.get("d") or [])}
