@@ -96,6 +96,9 @@
   .badge-q{background:rgba(129,140,248,.15);color:#a5b4fc;border:1px solid rgba(129,140,248,.3)}
 
   /* ── Status feedback ── */
+  .lidar-mode-btn{flex:1;padding:6px 4px;border-radius:6px;background:rgba(34,42,61,.8);border:1px solid rgba(66,71,84,.5);color:#8c909f;font-size:11px;font-weight:600;cursor:pointer;transition:all .15s}
+  .lidar-mode-btn.active{background:rgba(77,142,255,.2);border-color:#adc6ff;color:#adc6ff}
+  .lidar-mode-btn.active.off{background:rgba(248,113,113,.15);border-color:#f87171;color:#f87171}
   #manual-status{font-size:11px;text-align:center;min-height:18px;font-family:'JetBrains Mono',monospace;color:#555;margin-top:6px}
 
   @keyframes spin{to{transform:rotate(360deg)}}
@@ -190,6 +193,19 @@
         </div>
 
         <div id="manual-status"></div>
+
+        <!-- Lidar khi lái thủ công: giữ nguyên cho tới khi đổi. Không ảnh hưởng xe chạy theo lệnh hệ thống -->
+        <div style="margin-top:12px">
+          <div style="font-size:10px;color:#8c909f;margin-bottom:4px;display:flex;align-items:center;gap:4px">
+            <span class="material-symbols-outlined" style="font-size:13px">radar</span>Lidar khi lái thủ công
+          </div>
+          <div style="display:flex;gap:4px">
+            <button class="lidar-mode-btn" id="lidar-mode-auto" onclick="setLidarMode('auto')">Tự động</button>
+            <button class="lidar-mode-btn" id="lidar-mode-on"   onclick="setLidarMode('on')">BẬT</button>
+            <button class="lidar-mode-btn" id="lidar-mode-off"  onclick="setLidarMode('off')">TẮT</button>
+          </div>
+          <div id="lidar-mode-hint" style="font-size:9px;color:#555;margin-top:3px;line-height:1.4"></div>
+        </div>
       </div>
 
       <!-- Speed -->
@@ -605,6 +621,7 @@ async function openPanel(agv_id) {
   manualOn = false;
   updateManualToggleUI();
   switchTab('manual');
+  refreshLidarMode();
   updatePanelHeader();
   populateConfigTab();
   loadQueue();
@@ -812,6 +829,48 @@ async function sendManualAction(action) {
   }
 
   setTimeout(() => { manualCd = false; }, 350);
+}
+
+// ── Lidar thủ công: auto = theo cấu hình node · on = bật tới khi tắt · off = tắt tới khi bật ──
+function renderLidarMode(mode) {
+  ['auto','on','off'].forEach(m => {
+    const b = document.getElementById('lidar-mode-' + m);
+    if (b) b.classList.toggle('active', m === mode);
+    if (b) b.classList.toggle('off', m === 'off');
+  });
+  const h = document.getElementById('lidar-mode-hint');
+  if (h) h.textContent = ({
+    auto: 'Theo cấu hình "Tắt Lidar" của node xe đang đứng.',
+    on:   'Lidar BẬT liên tục cho tới khi bạn đổi.',
+    off:  'Lidar TẮT liên tục cho tới khi bạn bật lại. Khi hệ thống gửi lệnh chạy, Lidar tự bật lại.'
+  })[mode] || '';
+}
+async function refreshLidarMode() {
+  renderLidarMode('auto');
+  if (!curAgv || curAgv.agv_type !== 'LINE') return;
+  try {
+    const r = await fetch(`${API}/api/execute/manual-lidar/${encodeURIComponent(curAgv.agv_id)}`);
+    if (r.ok) renderLidarMode((await r.json()).mode || 'auto');
+  } catch(e) {}
+}
+async function setLidarMode(mode) {
+  if (!curAgv || curAgv.agv_type !== 'LINE') return;
+  const st = document.getElementById('manual-status');
+  try {
+    const r = await fetch(`${API}/api/execute/manual-lidar`, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({agv_id: curAgv.agv_id, mode}),
+    });
+    if (!r.ok) {
+      const d = await r.json().catch(() => ({}));
+      st.textContent = '✗ ' + (d.detail || 'Lỗi'); st.style.color = '#f87171';
+      return;
+    }
+    renderLidarMode(mode);
+  } catch(e) {
+    st.textContent = '✗ Mất kết nối'; st.style.color = '#f87171';
+  }
 }
 
 // ════════════════════════════════════════════════════════════════

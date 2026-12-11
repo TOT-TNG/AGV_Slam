@@ -729,6 +729,9 @@ class LineAGVState:
 
     # ── Lidar khi lái thủ công (D-pad / Chạy thử đến node) — MỚI ─────────────
     manual_lidar_off: Optional[bool] = None   # trạng thái Lidar đã gửi lần gần nhất khi lái thủ công (None = chưa rõ)
+    # Chế độ Lidar do người vận hành chọn trên màn Quản lý AGV: 'off' = tắt cho tới khi bật lại, 'on' = bật cho tới khi tắt,
+    # None = tự động theo cấu hình node. CHỈ có hiệu lực khi lái thủ công; plan từ hệ thống tự xoá (xem _send_line_order).
+    manual_lidar_mode: Optional[str] = None
 
     # ── Cảnh báo hệ thống đang hiển thị (map/UI) — MỚI ───────────────────────
     # {"kind": str, "message": str, "since": float} | None — set tại ĐÚNG các

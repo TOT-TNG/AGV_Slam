@@ -5617,6 +5617,15 @@ def _send_line_order(agv_id: str, order: dict) -> None:
         # mà không tiến được bước nào. Chờ ngắn ở đây để plan chắc chắn tới
         # SAU khi firmware đã chuyển hẳn sang AUTOMATIC.
         time.sleep(0.3)
+    # Lidar do người vận hành ép khi lái thủ công KHÔNG được ảnh hưởng chạy theo lệnh hệ thống: xoá chế độ ép và trả Lidar
+    # về BẬT (plan tự điều khiển Lidar theo cấu hình node từ đây).
+    if _st_order is not None and getattr(_st_order, 'manual_lidar_mode', None) is not None:
+        _was_off = bool(_st_order.manual_lidar_off)
+        _st_order.manual_lidar_mode = None
+        _st_order.manual_lidar_off = None
+        if _was_off:
+            print(f"[MQTT] LINE {agv_id}: hệ thống gửi plan → bỏ chế độ Lidar thủ công, BẬT lại Lidar")
+            send_line_command(agv_id, "action", a=21, v=0)
     # Backend thang uelev_v2: nối ĐUÔI plan (cabin → lùi ra → thẻ thoát) cho xe sắp vào cabin — xe mất mạng
     # khi cabin đóng cửa nên không nhận thêm plan (07-tich-hop-fms.md §3.1).
     try:

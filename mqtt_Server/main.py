@@ -5963,7 +5963,12 @@ def _dispatch_go_to(agv_id: str, dest_node: str, start_node: str | None = None,
                 and agv_registry.can_reverse(agv_id) and len(path) >= 2):
             try:
                 import dir_zone as _dz
-                _k_dz, _new_dz = _dz.first_change(path, _line_dir, node_actions)
+                _k_dz, _new_dz = _dz.first_change(
+                    path, _line_dir, node_actions,
+                    path_fn=lambda _a, _b: map_manager.line_shortest_path(str(_a), str(_b)))
+                if _k_dz is None and _line_dir != 'bwd' and _dz.listed_nodes(node_actions, path[-1]):
+                    print(f"[DISPATCH] {agv_id}: đích {path[-1]} có bwd_route={_dz.listed_nodes(node_actions, path[-1])} "
+                          f"nhưng đường đi {path} không đi qua đoạn đó → giữ chiều {_line_dir}")
                 if _k_dz is not None and split_idx is not None and _k_dz >= split_idx:
                     _k_dz = None                                    # dừng lấy/thả hàng trước đã — tính lại ở chặng sau
                 if _k_dz == 0:
@@ -7880,7 +7885,7 @@ async def execute_dispatch(req: ExecuteDispatchRequest):
     }
 
 
-def _sync_manual_lidar(agv_id: str, force_on: bool = False) -> None:
+def _sync_manual_lidar(agv_id: str, force_on: bool = False, honor_override: bool = False) -> None:
     """
     Đồng bộ Lidar khi lái THỦ CÔNG (D-pad / Chạy thử đến node) — lệnh 'deba'
     là instant action gửi thẳng xuống firmware, KHÔNG đi qua plan builder nên
@@ -7898,7 +7903,10 @@ def _sync_manual_lidar(agv_id: str, force_on: bool = False) -> None:
         return
 
     want_off = False
-    if not force_on and state.current_tag is not None:
+    _mode = getattr(state, "manual_lidar_mode", None) if honor_override else None
+    if _mode in ("off", "on"):
+        want_off = (_mode == "off")          # người vận hành ép: giữ nguyên tới khi đổi (kể cả lúc dừng)
+    elif not force_on and state.current_tag is not None:
         node_actions = getattr(map_manager, "node_actions", {}) or {}
         cfg = node_actions.get(str(state.current_tag)) or {}
         want_off = str(cfg.get("lidar_off", "no")).lower() == "yes"
@@ -7925,22 +7933,52 @@ async def manual_control(request: Request):
 
     spd = int(body.get("speed", 150))
     if action == "up":
-        _sync_manual_lidar(agv_id)
+        _sync_manual_lidar(agv_id, honor_override=True)
         ok = send_line_command(agv_id, "deba", spd=spd, dir="toi")
     elif action == "down":
-        _sync_manual_lidar(agv_id)
+        _sync_manual_lidar(agv_id, honor_override=True)
         ok = send_line_command(agv_id, "deba", spd=spd, dir="lui")
     elif action == "right":
         ok = send_line_command(agv_id, "action", a=5, v=0)
     elif action == "left":
         ok = send_line_command(agv_id, "action", a=6, v=0)
     elif action == "stop":
-        _sync_manual_lidar(agv_id, force_on=True)
+        _sync_manual_lidar(agv_id, force_on=True, honor_override=True)
         ok = send_line_command(agv_id, "stop")
     else:
         raise HTTPException(400, f"action không hợp lệ: {action}")
 
     return {"ok": ok, "agv_id": agv_id, "action": action}
+
+
+@app.post("/api/execute/manual-lidar")
+async def manual_lidar_set(request: Request):
+    """Đặt chế độ Lidar khi lái thủ công: off = tắt tới khi bật lại, on = bật tới khi tắt, auto = theo cấu hình node.
+    Chỉ ảnh hưởng lái thủ công/chạy thử; khi hệ thống gửi plan, chế độ này tự xoá và Lidar được bật lại."""
+    from agv_registry import agv_registry
+    from line_agv_handler import line_agv_handler
+    body = await request.json()
+    agv_id = str(body.get("agv_id", "")).strip()
+    mode = str(body.get("mode", "")).strip().lower()
+    if not agv_id:
+        raise HTTPException(400, "agv_id required")
+    if not agv_registry.is_line(agv_id):
+        raise HTTPException(400, "Chỉ hỗ trợ Line AGV")
+    if mode not in ("off", "on", "auto"):
+        raise HTTPException(400, "mode phải là off | on | auto")
+    state = line_agv_handler.state_store.get_or_create(agv_id)
+    state.manual_lidar_mode = None if mode == "auto" else mode
+    state.manual_lidar_off = None                 # ép gửi lại lệnh Lidar theo chế độ mới
+    _sync_manual_lidar(agv_id, honor_override=True)
+    print(f"[MANUAL] {agv_id}: chế độ Lidar thủ công = {mode}")
+    return {"ok": True, "agv_id": agv_id, "mode": mode}
+
+
+@app.get("/api/execute/manual-lidar/{agv_id}")
+async def manual_lidar_get(agv_id: str):
+    from line_agv_handler import line_agv_handler
+    state = line_agv_handler.state_store.get(agv_id.strip())
+    return {"agv_id": agv_id, "mode": (getattr(state, "manual_lidar_mode", None) or "auto") if state else "auto"}
 
 
 async def _test_drive_keepalive_loop(agv_id: str, seq: int, spd: int) -> None:
@@ -7961,7 +7999,7 @@ async def _test_drive_keepalive_loop(agv_id: str, seq: int, spd: int) -> None:
         state = line_agv_handler.state_store.get(agv_id)
         if not state or state.test_drive_seq != seq or not state.test_drive_target:
             return
-        _sync_manual_lidar(agv_id)
+        _sync_manual_lidar(agv_id, honor_override=True)
         send_line_command(agv_id, "deba", spd=spd, dir="toi")
 
 
@@ -7994,7 +8032,7 @@ async def test_drive_to_node(request: Request):
     state.test_drive_seq += 1
     my_seq = state.test_drive_seq
     state.test_drive_target = target_node
-    _sync_manual_lidar(agv_id)
+    _sync_manual_lidar(agv_id, honor_override=True)
     ok = send_line_command(agv_id, "deba", spd=spd, dir="toi")
     asyncio.create_task(_test_drive_keepalive_loop(agv_id, my_seq, spd))
     print(f"[TEST-DRIVE] {agv_id}: chạy tiến tới tag {target_node} (speed={spd})")
@@ -8011,7 +8049,7 @@ async def test_drive_cancel(agv_id: str):
     if state:
         state.test_drive_target = None
         state.test_drive_seq += 1
-    _sync_manual_lidar(agv_id, force_on=True)
+    _sync_manual_lidar(agv_id, force_on=True, honor_override=True)
     ok = send_line_command(agv_id, "stop")
     return {"ok": ok, "agv_id": agv_id}
 
