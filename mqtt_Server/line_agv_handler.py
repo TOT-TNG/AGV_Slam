@@ -6344,6 +6344,14 @@ class LineAGVHandler:
             ) or str(_errors)
             _msg = f"⚠️ AGV {agv_id}: firmware báo lỗi — {_desc}"
             print(f"[LINE_AGV] {agv_id}: {_msg}")
+            try:    # dữ kiện thô để chẩn đoán (vd obstacle mà mô tả trống): toàn bộ errors + safetyState + trạng thái chạy
+                import json as _json_fe
+                print(f"[LINE_AGV] {agv_id}: [FW_ERR_RAW] errors={_json_fe.dumps(_errors, ensure_ascii=False)} "
+                      f"safetyState={_json_fe.dumps(_safety, ensure_ascii=False)} driving={state.driving} "
+                      f"paused={data.get('paused')} mode={state.operating_mode} tag={state.current_tag} "
+                      f"keys={sorted(k for k in data.keys() if 'lidar' in str(k).lower() or 'sensor' in str(k).lower() or 'bump' in str(k).lower())}")
+            except Exception as _e_raw:
+                print(f"[LINE_AGV] {agv_id}: FW_ERR_RAW lỗi: {_e_raw}")
             self._set_alert(agv_id, state, "FIRMWARE_ERROR", _msg)
             try:
                 from telegram_bot import notify_error as _tg_fw
