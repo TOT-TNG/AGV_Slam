@@ -2168,6 +2168,50 @@ def send_agv_to_special_target(agv_id: str, target_type: str, _require_locate: b
             _initial_prev = None
             _initial_arrived_bwd = False
 
+        # ── LÙI THEO LỆNH (node ĐÍCH có bwd_route) — cùng quy tắc với main._dispatch_go_to ──
+        # Lệnh "về khu chờ"/"về trạm" không đi qua _dispatch_go_to nên phải áp dụng ở đây. Xe tới node bắt đầu lùi (đang tiến) thì
+        # dừng, đổi chiều theo turn_map `_bwd` rồi lùi tới đích; phần còn lại là lệnh go_wait/go_charge kế tiếp.
+        try:
+            from agv_registry import agv_registry as _reg_dz
+            if (not _manual_dir and len(path) >= 2 and _reg_dz.can_reverse(agv_id)):
+                import dir_zone as _dz
+                _k_dz, _new_dz = _dz.first_change(
+                    path, _line_dir, node_actions,
+                    path_fn=lambda _a, _b: map_manager.line_shortest_path(str(_a), str(_b)))
+                if _k_dz is None and _line_dir != 'bwd' and _dz.listed_nodes(node_actions, path[-1]):
+                    print(f"[SPECIAL] {agv_id}: đích {path[-1]} có bwd_route={_dz.listed_nodes(node_actions, path[-1])} "
+                          f"nhưng đường đi {path} không đi qua đoạn đó → giữ chiều {_line_dir}")
+                if _k_dz == 0 and _exit_from_charger:
+                    pass                                    # đang ở trạm sạc: giữ kịch bản rời trạm có sẵn
+                elif _k_dz == 0:
+                    print(f"[SPECIAL] {agv_id}: vùng bắt buộc BWD — đổi chiều tại node {path[0]} ({_line_dir} → bwd)")
+                    _initial_arrived_bwd = (_line_dir == 'bwd')
+                    _line_dir = 'bwd'
+                    _initial_prev = _prev_tag
+                elif _k_dz is not None:
+                    _flip_dz = str(path[_k_dz])
+                    print(f"[SPECIAL] {agv_id}: vùng bắt buộc BWD từ node {_flip_dz} → chạy {_line_dir.upper()} tới {_flip_dz}, "
+                          f"dừng, đổi sang BWD rồi tới {target_node}")
+                    _path_dz = path[:_k_dz + 1]
+                    _rt_dz = line_agv_handler.set_route(agv_id, _path_dz, "transit", direction=_line_dir)
+                    _plan_dz = build_plan_window(
+                        full_path=_path_dz, w_start=0, w_end=_rt_dz.window_end, points=points,
+                        is_final=_rt_dz.is_complete, task_type="transit",
+                        node_actions=node_actions, direction=_line_dir,
+                        edge_speeds=edge_spd, edge_lidar=edge_lidar, agv_id=agv_id,
+                        initial_prev_tag=_initial_prev, initial_arrived_bwd=_initial_arrived_bwd)
+                    _atq_s.insert_next(agv_id, _CGC_S if target_type == "charge" else _CGW_S)
+                    if _lstate:
+                        _lstate.last_transit_direction = ''
+                    send_generated_order(agv_id, _plan_dz)
+                    return {
+                        "success": True, "agv_id": agv_id, "target_type": target_type,
+                        "target_node": target_node, "target_name": target_info.get("name"),
+                        "map_id": resolved_map_id, "planId": _plan_dz.get("id"), "path": _path_dz,
+                    }
+        except Exception as _e_dz:
+            print(f"[SPECIAL] {agv_id}: tính lùi theo lệnh lỗi (bỏ qua): {_e_dz}")
+
         if _lstate:
             _lstate.last_transit_direction = ''
         print(f"[SPECIAL] {agv_id}: direction={_line_dir} "
