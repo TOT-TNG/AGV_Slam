@@ -378,6 +378,56 @@ class ApiService {
 
   // ── Helpers ──────────────────────────────────────────────────────────────
 
+  // ── Điều khiển thủ công Line AGV (giống tab "Điều khiển thủ công" trên Web) ──
+
+  static Future<Map<String, dynamic>> _postJson(String path, Map<String, dynamic> body,
+      {int timeoutSec = 8}) async {
+    final base = await baseUrl;
+    final response = await http
+        .post(Uri.parse('$base$path'), headers: await _headers(json: true), body: jsonEncode(body))
+        .timeout(Duration(seconds: timeoutSec));
+    _assertOk(response);
+    if (response.body.isEmpty) return {};
+    final d = jsonDecode(response.body);
+    return d is Map<String, dynamic> ? d : {};
+  }
+
+  /// POST /api/execute/manual-control — action: up | down | left | right | stop
+  static Future<Map<String, dynamic>> manualControl(String agvId, String action, int speed) =>
+      _postJson('/api/execute/manual-control', {'agv_id': agvId, 'action': action, 'speed': speed});
+
+  /// GET /api/execute/manual-lidar/{agv} → mode: auto | on | off
+  static Future<String> getManualLidar(String agvId) async {
+    final base = await baseUrl;
+    final response = await http
+        .get(Uri.parse('$base/api/execute/manual-lidar/${Uri.encodeComponent(agvId)}'),
+            headers: await _headers())
+        .timeout(const Duration(seconds: 8));
+    _assertOk(response);
+    return (jsonDecode(response.body)['mode'] ?? 'auto').toString();
+  }
+
+  /// POST /api/execute/manual-lidar
+  static Future<void> setManualLidar(String agvId, String mode) =>
+      _postJson('/api/execute/manual-lidar', {'agv_id': agvId, 'mode': mode});
+
+  /// POST /api/execute/test-drive-to-node — chạy tiến tới khi đọc đúng thẻ
+  static Future<void> testDriveToNode(String agvId, String node, int speed) =>
+      _postJson('/api/execute/test-drive-to-node',
+          {'agv_id': agvId, 'target_node': node, 'speed': speed});
+
+  /// POST /api/execute/test-drive-cancel/{agv}
+  static Future<void> testDriveCancel(String agvId) =>
+      _postJson('/api/execute/test-drive-cancel/${Uri.encodeComponent(agvId)}', {});
+
+  /// POST /api/execute/line-action — âm thanh 22-27, móc 30-31, đèn 32-34
+  static Future<void> lineAction(String agvId, int code, {int value = 0}) =>
+      _postJson('/api/execute/line-action', {'agv_id': agvId, 'action_code': code, 'value': value});
+
+  /// POST /api/execute/override-position — gán lại vị trí (node) của xe
+  static Future<void> overridePosition(String agvId, String nodeId) =>
+      _postJson('/api/execute/override-position', {'agv_id': agvId, 'node_id': nodeId});
+
   static void _assertOk(http.Response r) {
     if (r.statusCode < 200 || r.statusCode >= 300) {
       String detail = '';

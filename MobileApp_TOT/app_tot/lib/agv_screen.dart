@@ -11,6 +11,7 @@ import 'widgets/confirm_step.dart';
 import 'widgets/factory_title.dart';
 import 'widgets/manual_start_options.dart';
 import 'map_screen.dart';
+import 'agv_manual_screen.dart';
 
 class AGVManagementScreen extends StatefulWidget {
   const AGVManagementScreen({super.key});
@@ -211,6 +212,14 @@ class _AGVManagementScreenState extends State<AGVManagementScreen> {
   }
 
   // ── Actions ─────────────────────────────────────────────────────────────────
+
+  Future<void> _openManual(Map<String, dynamic> agv) async {
+    final nodes = await _getNodes(agv['map_id']?.toString());
+    if (!mounted) return;
+    await Navigator.push(context,
+        MaterialPageRoute(builder: (_) => AgvManualScreen(agv: agv, nodes: nodes)));
+    _fetchAgvs();
+  }
 
   Future<void> _showSendOrderDialog(Map<String, dynamic> agv) async {
     final agvId = agv['agv_id']?.toString() ?? '';
@@ -845,6 +854,7 @@ class _AGVManagementScreenState extends State<AGVManagementScreen> {
                               onCharge: () => _goCharge(agv['agv_id']?.toString() ?? ''),
                               onWait: () => _goWait(agv['agv_id']?.toString() ?? ''),
                               onResume: () => _resumeCommand(agv['agv_id']?.toString() ?? ''),
+                              onManual: () => _openManual(agv),
                               onConfirm: () async {
                                 final kind = confirmKind(agv);
                                 if (kind != null &&
@@ -938,6 +948,7 @@ class _AgvCard extends StatefulWidget {
   final VoidCallback onWait;
   final VoidCallback onResume;
   final VoidCallback onConfirm;
+  final VoidCallback onManual;
 
   const _AgvCard({
     required this.agv,
@@ -952,6 +963,7 @@ class _AgvCard extends StatefulWidget {
     required this.onWait,
     required this.onResume,
     required this.onConfirm,
+    required this.onManual,
   });
 
   @override
@@ -1195,6 +1207,11 @@ class _AgvCardState extends State<_AgvCard> {
                          Row(children: [
                           _ActionBtn(label: 'Tiếp tục lệnh', icon: Icons.play_circle_outline, color: const Color(0xFF689F38),
                               onPressed: isOffline ? null : widget.onResume),
+                          if (agvType == 'LINE') ...[
+                            const SizedBox(width: 6),
+                            _ActionBtn(label: 'Thủ công', icon: Icons.gamepad, color: const Color(0xFF6A1B9A),
+                                onPressed: isOffline ? null : widget.onManual),
+                          ],
                          ]),
                         ]),
                       ),
