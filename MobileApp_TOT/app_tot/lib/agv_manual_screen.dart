@@ -23,7 +23,7 @@ class _AgvManualScreenState extends State<AgvManualScreen> {
   Timer? _hold;
   bool _manualOn = false;
   bool _advOpen = false;
-  static const String _advPassword = '1234'; // đổi mật khẩu mở phần Nâng cao tại đây
+  static const String _advPassword = 'TNG12345'; // đổi mật khẩu mở phần Nâng cao tại đây
   bool _cooldown = false;
   double _speed = 150;
   String _lidarMode = 'auto';
@@ -67,30 +67,45 @@ class _AgvManualScreenState extends State<AgvManualScreen> {
       return;
     }
     final ctrl = TextEditingController();
+    bool show = false;
+    String? err;
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Nhập mật khẩu'),
-        content: TextField(
-          controller: ctrl,
-          obscureText: true,
-          autofocus: true,
-          decoration: const InputDecoration(hintText: 'Mật khẩu phần Nâng cao'),
-          onSubmitted: (v) => Navigator.pop(ctx, v == _advPassword),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Huỷ')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, ctrl.text == _advPassword), child: const Text('Mở')),
-        ],
-      ),
+      builder: (ctx) => StatefulBuilder(builder: (ctx, setD) {
+        void submit() {
+          if (ctrl.text.trim() == _advPassword) {
+            Navigator.pop(ctx, true);
+          } else {
+            setD(() => err = 'Sai mật khẩu');
+          }
+        }
+
+        return AlertDialog(
+          title: const Text('Nhập mật khẩu'),
+          content: TextField(
+            controller: ctrl,
+            obscureText: !show,
+            autofocus: true,
+            autocorrect: false,
+            enableSuggestions: false,
+            decoration: InputDecoration(
+              hintText: 'Mật khẩu phần Nâng cao',
+              errorText: err,
+              suffixIcon: IconButton(
+                icon: Icon(show ? Icons.visibility_off : Icons.visibility),
+                onPressed: () => setD(() => show = !show),
+              ),
+            ),
+            onSubmitted: (_) => submit(),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Huỷ')),
+            FilledButton(onPressed: submit, child: const Text('Mở')),
+          ],
+        );
+      }),
     );
-    ctrl.dispose();
-    if (!mounted || ok == null) return;
-    if (ok) {
-      setState(() => _advOpen = true);
-    } else {
-      _say('Sai mật khẩu', Colors.red);
-    }
+    if (mounted && ok == true) setState(() => _advOpen = true);
   }
 
   Widget _advancedPanel(List<Widget> children) {
