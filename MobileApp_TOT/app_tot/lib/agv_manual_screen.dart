@@ -22,6 +22,8 @@ class _AgvManualScreenState extends State<AgvManualScreen> {
   Timer? _poll;
   Timer? _hold;
   bool _manualOn = false;
+  bool _advOpen = false;
+  static const String _advPassword = '1234'; // đổi mật khẩu mở phần Nâng cao tại đây
   bool _cooldown = false;
   double _speed = 150;
   String _lidarMode = 'auto';
@@ -57,6 +59,54 @@ class _AgvManualScreenState extends State<AgvManualScreen> {
       final me = all.where((a) => a['agv_id']?.toString() == _id);
       if (me.isNotEmpty && mounted) setState(() => _agv = me.first);
     } catch (_) {}
+  }
+
+  Future<void> _toggleAdvanced() async {
+    if (_advOpen) {
+      setState(() => _advOpen = false);
+      return;
+    }
+    final ctrl = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Nhập mật khẩu'),
+        content: TextField(
+          controller: ctrl,
+          obscureText: true,
+          autofocus: true,
+          decoration: const InputDecoration(hintText: 'Mật khẩu phần Nâng cao'),
+          onSubmitted: (v) => Navigator.pop(ctx, v == _advPassword),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Huỷ')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, ctrl.text == _advPassword), child: const Text('Mở')),
+        ],
+      ),
+    );
+    ctrl.dispose();
+    if (!mounted || ok == null) return;
+    if (ok) {
+      setState(() => _advOpen = true);
+    } else {
+      _say('Sai mật khẩu', Colors.red);
+    }
+  }
+
+  Widget _advancedPanel(List<Widget> children) {
+    return Card(
+      margin: const EdgeInsets.only(bottom: 10),
+      child: Column(children: [
+        ListTile(
+          leading: Icon(_advOpen ? Icons.lock_open : Icons.lock, color: const Color(0xFF6A1B9A)),
+          title: const Text('Nâng cao (Lidar, chạy thử)', style: TextStyle(fontWeight: FontWeight.w600)),
+          subtitle: Text(_advOpen ? 'Bấm để thu gọn' : 'Cần mật khẩu để mở', style: const TextStyle(fontSize: 11)),
+          trailing: Icon(_advOpen ? Icons.expand_less : Icons.expand_more),
+          onTap: _toggleAdvanced,
+        ),
+        if (_advOpen) Padding(padding: const EdgeInsets.fromLTRB(8, 0, 8, 8), child: Column(children: children)),
+      ]),
+    );
   }
 
   Future<void> _loadLidar() async {
@@ -331,6 +381,7 @@ class _AgvManualScreenState extends State<AgvManualScreen> {
             ]),
           ])),
 
+          _advancedPanel(<Widget>[
           _section('Lidar khi lái thủ công', Icons.radar, Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             SizedBox(
               width: double.infinity,
@@ -374,6 +425,7 @@ class _AgvManualScreenState extends State<AgvManualScreen> {
                   onPressed: _offline ? null : _testDriveCancel),
             ]),
           ])),
+          ]),
 
           _section('Âm thanh / Đèn', Icons.volume_up, Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             const Text('Âm thanh', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
