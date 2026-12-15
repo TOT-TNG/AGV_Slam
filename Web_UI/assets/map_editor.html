@@ -172,6 +172,7 @@ select:focus{border-color:var(--accent) !important}
 #floor-modal-box .fimg{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 #fd-img-name{font-size:11px;color:var(--muted);flex:1;min-width:120px}
 </style>
+<script src="glass_delete.js"></script>
 </head>
 <body>
 <div id="app">
@@ -1230,8 +1231,9 @@ function _fdImageChosen(ev){
   };
   rd.readAsDataURL(file);
 }
-function _fdRemoveImage(){
+async function _fdRemoveImage(){
   if(!_fd) return;
+  if(!await glassDelete(['Bỏ ảnh nền của tầng này?','Remove this floor\'s background image?'], ['Chỉ có hiệu lực khi bấm Áp dụng.','Takes effect when you press Apply.'])) return;
   _fd.image = null; _fd.removeImage = true;
   _fdRefreshImgLabel();
 }
@@ -1304,7 +1306,7 @@ function deleteFloorFromDialog(){
     switchFloor(state.floors[0].id);
     toast(`Đã xóa ${f.name}`);
   };
-  _confirmOverFloorDialog('Xóa tầng', `Xóa "${f.name}" cùng ${cnt} node và các cạnh của tầng này?`, doDel);
+  glassDelete([`Xóa "${f.name}"?`, `Delete "${f.name}"?`], [`Xóa cùng ${cnt} node và các cạnh của tầng này.`, `Its ${cnt} nodes and their edges are deleted too.`]).then(yes=>{ if(yes) doDel(); });
 }
 
 // confirm() của editor dùng modal riêng → tạm ẩn hộp thoại tầng; Hủy thì mở lại hộp thoại tầng.
@@ -1613,7 +1615,7 @@ function renderElevRows(){
         `<button class="props-btn danger ev-del" type="button" title="Bỏ thang này khỏi bản đồ">🗑</button></div>` +
         `<div class="ev-info" style="color:#d97706">⚠ ${elevCatalog ? 'Thang này chưa có trong danh mục — khai báo ở Quản lý AGV → Khai báo thang máy' : 'Không tải được danh mục thang từ server'}</div>` + info;
     }
-    row.querySelector('.ev-del').onclick = ()=>{
+    row.querySelector('.ev-del').onclick = async ()=>{
       const used = _elevNodes(e.id).length;
       const doDel = ()=>{
         state.elevators = state.elevators.filter(x=>x.id!==e.id);
@@ -1622,11 +1624,8 @@ function renderElevRows(){
         renderElevRows();
         document.getElementById('elev-modal-overlay').classList.add('open');
       };
-      if(!used){ doDel(); return; }
-      document.getElementById('elev-modal-overlay').classList.remove('open');
-      const cancelBtn = document.getElementById('modal-cancel');
-      confirm('Xóa thang máy', `Xóa "${e.name}"? ${used} node đang dùng thang này sẽ bị bỏ liên kết.`, ()=>{ cancelBtn.onclick = closeModal; doDel(); });
-      cancelBtn.onclick = ()=>{ cancelBtn.onclick = closeModal; closeModal(); document.getElementById('elev-modal-overlay').classList.add('open'); };
+      if(await glassDelete([`Bỏ thang "${e.name}" khỏi bản đồ?`, `Remove lift "${e.name}" from the map?`],
+          used ? [`${used} node đang dùng thang này sẽ bị bỏ liên kết.`, `${used} nodes using this lift will be unlinked.`] : '')) doDel();
     };
     box.appendChild(row);
   });
@@ -2144,21 +2143,25 @@ function resetBezier(){
   document.getElementById('bezier-preview').setAttribute('opacity','0');
 }
 
-function deleteNode(id){
+async function deleteNode(id){
+  if(!state.nodes[id] || !await glassDelete([`Xóa node ${id}?`, `Delete node ${id}?`], ['Các cạnh nối với node cũng bị xóa. Có thể hoàn tác bằng Ctrl+Z.','Its edges are deleted too. You can undo this with Ctrl+Z.'])) return;
   saveSnapshot();
   delete state.nodes[id];
   state.edges = state.edges.filter(e=>e.src!==id&&e.dst!==id);
   selNodes.delete(id);
   renderAll(); updateProps();
 }
-function deleteEdge(eid){
+async function deleteEdge(eid){
+  const edge = state.edges.find(e=>e.id===eid);
+  if(!edge || !await glassDelete([`Xóa cạnh ${edge.src} – ${edge.dst}?`, `Delete edge ${edge.src} – ${edge.dst}?`], ['Có thể hoàn tác bằng Ctrl+Z.','You can undo this with Ctrl+Z.'])) return;
   saveSnapshot();
   state.edges = state.edges.filter(e=>e.id!==eid);
   selEdges.delete(eid);
   renderAll(); updateProps();
 }
-function deleteSelected(){
+async function deleteSelected(){
   if(!selNodes.size&&!selEdges.size) return;
+  if(!await glassDelete([`Xóa ${selNodes.size} node, ${selEdges.size} cạnh đã chọn?`, `Delete the ${selNodes.size} nodes and ${selEdges.size} edges selected?`], ['Có thể hoàn tác bằng Ctrl+Z.','You can undo this with Ctrl+Z.'])) return;
   saveSnapshot();
   selNodes.forEach(id=>{ delete state.nodes[id]; state.edges=state.edges.filter(e=>e.src!==id&&e.dst!==id); });
   selEdges.forEach(eid=>{ state.edges=state.edges.filter(e=>e.id!==eid); });
@@ -3036,7 +3039,8 @@ function addEditorTurnMapEntry() {
   renderEditorTurnMap();
 }
 
-function removeEditorTurnMapEntry(key) {
+async function removeEditorTurnMapEntry(key) {
+  if(!await glassDelete(['Xóa dòng rẽ này?','Delete this turn rule?'])) return;
   delete currentNodeTurnMap[key];
   renderEditorTurnMap();
 }
@@ -3369,7 +3373,9 @@ document.getElementById('btn-zoom-in').onclick  = ()=>{ zoom=Math.min(8,zoom*1.2
 document.getElementById('btn-zoom-out').onclick = ()=>{ zoom=Math.max(0.08,zoom/1.2); applyTransform(); };
 document.getElementById('snap-grid').onchange  = ev=>{ snapGrid=ev.target.checked; };
 document.getElementById('btn-clear').onclick   = ()=>{
-  confirm('Xóa toàn bộ tầng', `Tất cả node và cạnh của "${curFloor().name}" sẽ bị xóa (các tầng khác giữ nguyên). Tiếp tục?`,()=>{
+  glassDelete([`Xóa toàn bộ "${curFloor().name}"?`, `Clear the whole floor "${curFloor().name}"?`],
+      ['Tất cả node và cạnh của tầng này sẽ bị xóa, các tầng khác giữ nguyên.', 'All nodes and edges of this floor are deleted; other floors stay.'], {ok:['Xóa hết','Clear all']}).then(yes=>{
+    if(!yes) return;
     saveSnapshot();
     for(const id of Object.keys(state.nodes)){ if(nodeInCurFloor(state.nodes[id])) delete state.nodes[id]; }
     state.edges = state.edges.filter(e=>state.nodes[e.src] && state.nodes[e.dst]);

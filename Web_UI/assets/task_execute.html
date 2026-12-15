@@ -107,6 +107,7 @@
   @keyframes imminentPulse{0%,100%{box-shadow:inset 0 0 0 rgba(250,204,21,0)}50%{box-shadow:inset 3px 0 12px rgba(250,204,21,.08)}}
   .sched-entry.imminent{animation:imminentPulse 2.5s ease-in-out infinite}
 </style>
+<script src="glass_delete.js"></script>
 </head>
 <body style="height:100vh;display:flex;flex-direction:column;overflow:hidden">
 
@@ -3287,6 +3288,7 @@ async function resumeCommand(){
 
 async function cancelAllQueue(){
   if(!selAgv) return;
+  if(!await glassDelete([`Xóa hàng chờ của ${selAgv.agv_id}?`,`Clear the queue of ${selAgv.agv_id}?`], ['Mọi lệnh đang chờ sẽ bị xóa. Lệnh đang chạy không bị ảnh hưởng.','All waiting orders are removed. The running order is not affected.'])) return;
   const r = await fetch(`${API}/api/execute/cancel-queue/${encodeURIComponent(selAgv.agv_id)}`,{method:'DELETE'});
   const d = await r.json();
   toast(`${_t('cancel_q_ok')} ${d.cancelled_count} ${_t('cancel_q_cmds')}`,'warn');
@@ -3295,7 +3297,7 @@ async function cancelAllQueue(){
 
 async function cancelEverything(){
   if(!selAgv) return;
-  if(!confirm(`${_t('cancel_all_confirm')} ${selAgv.agv_id}?\n${_t('cancel_all_detail')}`)) return;
+  if(!await glassDelete(`${_t('cancel_all_confirm')} ${selAgv.agv_id}?`, _t('cancel_all_detail'), {ok:['Hủy tất cả','Cancel all'], cancel:['Đóng','Close']})) return;
   const r = await fetch(`${API}/api/execute/cancel-all/${encodeURIComponent(selAgv.agv_id)}`,{method:'DELETE'});
   const d = await r.json();
   const n = d.cancelled_queued || 0;
@@ -3304,6 +3306,7 @@ async function cancelEverything(){
 }
 
 async function cancelSingle(cmdId){
+  if(!await glassDelete(['Xóa lệnh này khỏi hàng chờ?','Remove this order from the queue?'])) return;
   const r = await fetch(`${API}/api/execute/cancel-cmd/${encodeURIComponent(cmdId)}`,{method:'DELETE'});
   if(r.ok){ toast(_t('cancel_ok'),'warn'); await refreshQueueManager(); setTimeout(loadAgvs,300); }
   else { toast(_t('cancel_fail'),'error'); }
@@ -3671,13 +3674,15 @@ function simAddNode(n) {
   renderMap(); // redraw to show route
 }
 
-function simRemoveNode(idx) {
+async function simRemoveNode(idx) {
+  if (!await glassDelete([`Xóa node ${simRoute[idx]} khỏi tuyến mô phỏng?`, `Remove node ${simRoute[idx]} from the simulated route?`])) return;
   simRoute.splice(idx, 1);
   simRenderRoute();
   renderMap();
 }
 
-function simClearRoute() {
+async function simClearRoute() {
+  if (simRoute.length && !await glassDelete(['Xóa toàn bộ tuyến mô phỏng?','Clear the whole simulated route?'])) return;
   simRoute = [];
   simRenderRoute();
   renderMap();
@@ -4057,7 +4062,7 @@ async function schedToggle(sid) {
 }
 
 async function schedDelete(sid) {
-  if (!confirm(_t('sched_delete'))) return;
+  if (!await glassDelete(_t('sched_delete'))) return;
   try {
     await fetch(`${API}/api/schedule/${sid}`, {method:'DELETE'});
     schedLoad();

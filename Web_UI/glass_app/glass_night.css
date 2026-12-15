@@ -1,0 +1,31 @@
+/* PREVIEW — night mode as coloured glass, shared by every preview page (day mode is untouched) */
+html:root[data-theme="night"] {
+  --canvas-bg: #0a1128;
+  --surface-bg: rgba(34, 54, 102, 0.38);
+  --inset-bg: rgba(8, 17, 46, 0.40);
+  --surface-border: rgba(168, 204, 255, 0.22);
+  --control-border: rgba(168, 204, 255, 0.32);
+  --pop-bg: rgba(24, 42, 86, 0.93);
+  --glass-blur: blur(24px) saturate(140%);
+  /* monitoring tab */
+  --g-surface: rgba(34, 54, 102, 0.40);
+  --g-inset: rgba(8, 17, 46, 0.42);
+  --g-border: rgba(168, 204, 255, 0.28);
+  --g-map: #152449;
+}
+html:root[data-theme="night"],
+html:root[data-theme="night"] .backdrop {
+  background:
+    radial-gradient(34vmax 30vmax at 8% 6%, rgba(6, 182, 212, 0.34), transparent 70%),
+    radial-gradient(30vmax 28vmax at 92% 10%, rgba(147, 77, 234, 0.31), transparent 70%),
+    radial-gradient(38vmax 34vmax at 62% 58%, rgba(37, 99, 235, 0.28), transparent 72%),
+    radial-gradient(32vmax 30vmax at 14% 92%, rgba(206, 60, 150, 0.21), transparent 70%),
+    radial-gradient(30vmax 26vmax at 96% 94%, rgba(16, 185, 129, 0.23), transparent 70%),
+    var(--canvas-bg) fixed !important;
+}
+html:root[data-theme="night"] .backdrop { position: fixed; }
+html:root[data-theme="night"] .agv-card { background-color: rgba(10, 24, 58, 0.42); }
+html:root[data-theme="night"] .agv-card.is-online { background-color: rgba(40, 68, 118, 0.45); }
+/* AGV Manager */
+html:root[data-theme="night"] .ag-info { background: rgba(8, 17, 46, 0.36); }
+html:root[data-theme="night"] :is(.ag-card, .ag-bar) { -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); }

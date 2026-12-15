@@ -224,7 +224,6 @@ def make_sidebar(lang: str, pathname: str = ""):
     is_journal_history   = p in {"/journal-history",   "/home/journal-history"}
     is_journal_logs      = p in {"/journal-logs",      "/home/journal-logs"}
     is_integration       = p in {"/integration",       "/home/integration"}
-    is_lang_settings     = p in {"/settings-language", "/home/settings-language"}
     is_broker_settings   = p in {"/settings-broker",   "/home/settings-broker"}
     is_settings          = p in SETTINGS_PATHS
     settings_cls         = "submenu open" if is_settings else "submenu"
@@ -349,11 +348,6 @@ def make_sidebar(lang: str, pathname: str = ""):
                                         t(lang, "menu.settings.integration", "Tích hợp hệ thống"),
                                         id="submenu-integration",
                                         className=si(is_integration),
-                                    ),
-                                    html.Div(
-                                        t(lang, "menu.settings.language", "Ngôn ngữ"),
-                                        id="submenu-lang",
-                                        className=si(is_lang_settings),
                                     ),
                                     html.Div(
                                         t(lang, "menu.settings.broker", "Kết nối Broker"),
@@ -728,7 +722,6 @@ TASK_PATHS     = {"/task-create", "/home/task-create", "/task-manager", "/home/t
 LOG_PATHS      = {"/journal-history", "/home/journal-history", "/journal-logs", "/home/journal-logs"}
 SETTINGS_PATHS = {
     "/integration",         "/home/integration",
-    "/settings-language",   "/home/settings-language",
     "/settings-broker",     "/home/settings-broker",
 }
 
@@ -750,7 +743,6 @@ SETTINGS_PATHS = {
     Input("menu-stat", "n_clicks"),
     Input("menu-settings", "n_clicks"),
     Input("submenu-integration", "n_clicks"),
-    Input("submenu-lang", "n_clicks"),
     Input("submenu-broker", "n_clicks"),
     prevent_initial_call=True,
 )
@@ -758,7 +750,7 @@ def go_to_pages(create_click, home_click, agv_mgr_click, elevator_click,
                 task_create_click, task_list_click, task_execute_click,
                 task_simulation_click,
                 journal_history_click, journal_logs_click, stat_click,
-                settings_click, integration_click, lang_click, broker_click):
+                settings_click, integration_click, broker_click):
     ctx = dash.callback_context
     if not ctx.triggered:
         return no_update
@@ -789,8 +781,6 @@ def go_to_pages(create_click, home_click, agv_mgr_click, elevator_click,
         return "/statistics"
     if trigger in ("menu-settings", "submenu-integration"):
         return "/integration"
-    if trigger == "submenu-lang":
-        return "/settings-language"
     if trigger == "submenu-broker":
         return "/settings-broker"
 
@@ -799,70 +789,6 @@ def go_to_pages(create_click, home_click, agv_mgr_click, elevator_click,
 
 
 
-
-
-# ======= SETTINGS: NGÔN NGỮ =======
-def settings_language_layout(lang: str):
-    lang = normalize_lang(lang)
-    is_vi = lang == "vi"
-
-    _CARD = {
-        "background": "rgba(10,18,36,.88)",
-        "border": "1px solid rgba(255,255,255,.08)",
-        "borderRadius": "16px",
-        "padding": "24px 28px",
-        "maxWidth": "480px",
-        "backdropFilter": "blur(6px)",
-    }
-
-    def _lang_opt(icon, label, code, active):
-        return html.Div(
-            [
-                html.Span(icon, style={"fontSize": "20px", "marginRight": "12px"}),
-                html.Span(label, style={"flex": "1"}),
-                html.Span("✓", style={"color": "#34d399", "fontWeight": "700", "fontSize": "16px"})
-                if active else None,
-            ],
-            id=f"settings-lang-{code}",
-            n_clicks=0,
-            style={
-                "display": "flex", "alignItems": "center",
-                "padding": "14px 18px", "borderRadius": "10px", "cursor": "pointer",
-                "border": "1px solid " + ("rgba(52,211,153,.4)" if active else "rgba(255,255,255,.1)"),
-                "background": "rgba(52,211,153,.08)" if active else "rgba(255,255,255,.03)",
-                "color": "#34d399" if active else "#e2e8f0",
-                "fontWeight": "600" if active else "400",
-                "marginBottom": "10px", "fontSize": "14px",
-                "transition": "all .15s", "userSelect": "none",
-            },
-        )
-
-    return html.Div(
-        [
-            html.Div(
-                t(lang, "settings.language.title"),
-                style={"fontSize": "20px", "fontWeight": "700", "color": "#fff",
-                       "marginBottom": "20px", "letterSpacing": "-.02em"},
-            ),
-            html.Div(
-                [
-                    html.Div(
-                        t(lang, "settings.language.desc"),
-                        style={"fontSize": "12px", "color": "rgba(255,255,255,.4)",
-                               "marginBottom": "18px"},
-                    ),
-                    _lang_opt("🇻🇳", t(lang, "lang.vi"), "vi", is_vi),
-                    _lang_opt("🇺🇸", t(lang, "lang.en"), "en", not is_vi),
-                    html.Div(
-                        t(lang, "settings.language.note"),
-                        style={"fontSize": "11px", "color": "rgba(255,255,255,.28)", "marginTop": "8px"},
-                    ),
-                ],
-                style=_CARD,
-            ),
-        ],
-        style={"padding": "24px 28px"},
-    )
 
 
 # ======= SETTINGS: KẾT NỐI BROKER =======
@@ -920,6 +846,8 @@ def settings_broker_layout(lang: str):
                             "fontSize": "13px", "fontWeight": "600",
                         },
                     ),
+                    dcc.ConfirmDialog(id="settings-switch-confirm"),
+                    dcc.Store(id="settings-switch-target"),
                     dcc.Loading(
                         html.Div(id="settings-switch-result", children="",
                                  style={"fontSize": "12px", "marginTop": "10px", "minHeight": "18px"}),
@@ -1103,20 +1031,42 @@ def _settings_refresh_broker(_, lang):
 
 
 @callback(
-    Output("settings-mqtt-interval", "n_intervals"),
-    Output("settings-switch-result", "children"),
-    Output("settings-switch-result", "style"),
+    Output("settings-switch-confirm", "displayed"),
+    Output("settings-switch-confirm", "message"),
+    Output("settings-switch-target", "data"),
     Input("settings-btn-switch-mqtt", "n_clicks"),
     State("settings-lang-store-broker", "data"),
     prevent_initial_call=True,
 )
-def _settings_switch_broker(_, lang):
+def _settings_ask_switch_broker(n_clicks, lang):
+    lang = normalize_lang(lang or "vi")
+    if not n_clicks:
+        return False, "", None
+    try:
+        mode = _req.get(f"{_API}/api/config/mqtt-mode", timeout=2).json().get("mode", "local")
+    except Exception:
+        mode = None
+    if mode not in ("local", "cloud"):
+        return True, t(lang, "settings.broker.server_down"), None
+    new = "cloud" if mode == "local" else "local"
+    return True, t(lang, "settings.broker.confirm").replace("{mode}", new.upper()), new
+
+
+@callback(
+    Output("settings-mqtt-interval", "n_intervals"),
+    Output("settings-switch-result", "children"),
+    Output("settings-switch-result", "style"),
+    Input("settings-switch-confirm", "submit_n_clicks"),
+    State("settings-switch-target", "data"),
+    State("settings-lang-store-broker", "data"),
+    prevent_initial_call=True,
+)
+def _settings_switch_broker(n_ok, new, lang):
     lang = normalize_lang(lang or "vi")
     base = {"fontSize": "12px", "marginTop": "10px", "minHeight": "18px"}
+    if not n_ok or not new:   # chỉ đổi khi người dùng đã bấm OK, đúng chế độ ghi trong hộp xác nhận
+        return no_update, no_update, no_update
     try:
-        r    = _req.get(f"{_API}/api/config/mqtt-mode", timeout=2)
-        mode = r.json().get("mode", "local")
-        new  = "cloud" if mode == "local" else "local"
         rp   = _req.post(f"{_API}/api/config/mqtt-mode", json={"mode": new}, timeout=15)
         if not rp.ok:
             try:

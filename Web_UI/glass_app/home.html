@@ -1,0 +1,2604 @@
+<!DOCTYPE html>
+<html lang="vi" data-theme="day">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TOT ACS - Hệ thống điều khiển AGV (ACS)</title>
+    <style>
+        /* ==========================================================================
+           1. SOFT NEUMORPHISM (SOFT UI) DESIGN TOKENS & SHADOW SYSTEM
+           ========================================================================== */
+        :root {
+            --font-main: Arial, 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
+
+            /* Canvas & Surfaces */
+            --canvas-bg: #dfe6df;
+            --surface-bg: #ecf0ec;
+            --inset-bg: #e4eae4;
+            --surface-border: rgba(255, 255, 255, 0.78);
+
+            /* Multi-layered Neumorphic Shadows */
+            --shadow-raised:
+                -8px -8px 18px rgba(255, 255, 255, 0.88),
+                10px 12px 24px rgba(154, 170, 158, 0.48);
+
+            --shadow-raised-sm:
+                -5px -5px 12px rgba(255, 255, 255, 0.88),
+                6px 7px 14px rgba(154, 170, 158, 0.44);
+
+            --shadow-raised-hover:
+                -10px -10px 22px rgba(255, 255, 255, 0.94),
+                13px 15px 28px rgba(154, 170, 158, 0.54);
+
+            --shadow-inset:
+                inset 4px 4px 8px rgba(154, 170, 158, 0.45),
+                inset -4px -4px 8px rgba(255, 255, 255, 0.90);
+
+            --shadow-inset-sm:
+                inset 2.5px 2.5px 6px rgba(154, 170, 158, 0.42),
+                inset -2.5px -2.5px 6px rgba(255, 255, 255, 0.90);
+
+            /* Primary Teal-Emerald Accent */
+            --teal-dark: #136f63;
+            --teal-mid: #177b6e;
+            --teal-light: #1b8274;
+            --teal-gradient: linear-gradient(135deg, #1b8274 0%, #136f63 100%);
+            --teal-shadow: 0 6px 16px rgba(19, 111, 99, 0.28);
+
+            /* Typography */
+            --text-heading: #1e2925;
+            --text-body: #34433d;
+            --text-muted: #63736c;
+            --text-subtle: #7d8d86;
+
+            /* Status Accents */
+            --coral: #c96a4b;
+            --rose: #cf5663;
+            --amber: #c78828;
+            --violet: #6d63b8;
+            --cyan: #167c8a;
+            --slate: #75847e;
+        }
+
+        /* ==========================================================================
+           2. RESET & BASE LAYOUT
+           ========================================================================== */
+        *, *::before, *::after {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: var(--font-main);
+        }
+
+        html, body {
+            min-height: 100vh;
+            width: 100%;
+            background-color: var(--canvas-bg);
+            color: var(--text-heading);
+            overflow-x: hidden;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        .app-shell {
+            display: flex;
+            min-height: 100vh;
+            width: 100%;
+            align-items: stretch;
+        }
+
+        /* ==========================================================================
+           3. LEFT FLOATING NEUMORPHIC SIDEBAR
+           ========================================================================== */
+        .sidebar {
+            width: 255px;
+            flex-shrink: 0;
+            margin: 18px 0 18px 18px;
+            padding: 22px 16px 18px;
+            border-radius: 28px;
+            background-color: var(--surface-bg);
+            border: 1px solid var(--surface-border);
+            box-shadow: var(--shadow-raised);
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            position: sticky;
+            top: 18px;
+            height: calc(100vh - 36px);
+            z-index: 30;
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        .sidebar-top {
+            display: flex;
+            flex-direction: column;
+            gap: 18px;
+            overflow-y: auto;
+            padding-right: 2px;
+        }
+
+        /* Custom subtle scrollbar inside sidebar */
+        .sidebar-top::-webkit-scrollbar {
+            width: 4px;
+        }
+        .sidebar-top::-webkit-scrollbar-thumb {
+            background: rgba(154, 170, 158, 0.4);
+            border-radius: 99px;
+        }
+
+        /* Brand Header */
+        .brand-header {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 4px 6px 8px;
+        }
+
+        .brand-badge {
+            width: 42px;
+            height: 42px;
+            border-radius: 50%;
+            background: var(--teal-gradient);
+            box-shadow: var(--teal-shadow), -3px -3px 8px rgba(255, 255, 255, 0.85);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            color: #ffffff;
+        }
+
+        .brand-title {
+            font-size: 19px;
+            font-weight: 800;
+            letter-spacing: 0.02em;
+            color: var(--text-heading);
+        }
+
+        /* Navigation Groups */
+        .nav-group {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        .nav-group-label {
+            font-size: 10.5px;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            color: var(--text-subtle);
+            padding: 0 12px 4px;
+            text-transform: uppercase;
+        }
+
+        .nav-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            width: 100%;
+            padding: 10px 14px;
+            border-radius: 14px;
+            border: 1px solid transparent;
+            background: transparent;
+            color: var(--text-muted);
+            font-size: 13.5px;
+            font-weight: 600;
+            text-align: left;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .nav-item svg {
+            width: 17px;
+            height: 17px;
+            flex-shrink: 0;
+            stroke: currentColor;
+            transition: transform 0.2s ease;
+        }
+
+        .nav-item:hover:not(.is-active) {
+            color: var(--text-heading);
+            background: rgba(255, 255, 255, 0.42);
+        }
+
+        .nav-item.is-active {
+            background-color: var(--inset-bg);
+            box-shadow: var(--shadow-inset-sm);
+            color: var(--teal-dark);
+            font-weight: 700;
+        }
+
+        .nav-item.is-active svg {
+            color: var(--teal-dark);
+        }
+
+        /* Bottom Sidebar Widgets */
+        .sidebar-bottom {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            padding-top: 12px;
+        }
+
+        .completion-widget {
+            background-color: var(--inset-bg);
+            box-shadow: var(--shadow-inset);
+            border-radius: 18px;
+            padding: 13px 14px;
+            border: 1px solid rgba(255, 255, 255, 0.55);
+        }
+
+        .completion-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 4px;
+        }
+
+        .completion-label {
+            font-size: 12px;
+            font-weight: 700;
+            color: var(--text-heading);
+        }
+
+        .completion-pct {
+            font-size: 12px;
+            font-weight: 800;
+            color: var(--teal-dark);
+        }
+
+        .completion-sub {
+            font-size: 11px;
+            color: var(--text-muted);
+            margin-bottom: 9px;
+        }
+
+        .progress-track {
+            width: 100%;
+            height: 8px;
+            border-radius: 99px;
+            background-color: var(--inset-bg);
+            box-shadow: var(--shadow-inset-sm);
+            overflow: hidden;
+            padding: 1px;
+        }
+
+        .progress-fill {
+            height: 100%;
+            border-radius: 99px;
+            background: var(--teal-gradient);
+            transition: width 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        /* Operator Profile Pill */
+        .profile-pill {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 12px;
+            border-radius: 18px;
+            background-color: var(--inset-bg);
+            box-shadow: var(--shadow-inset);
+            border: 1px solid rgba(255, 255, 255, 0.55);
+        }
+
+        .avatar-badge {
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #d7e3dc 0%, #c6d6cd 100%);
+            box-shadow: var(--shadow-raised-sm);
+            color: var(--teal-dark);
+            font-size: 12px;
+            font-weight: 800;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .profile-info {
+            min-width: 0;
+            flex: 1;
+        }
+
+        .profile-name {
+            font-size: 12.5px;
+            font-weight: 700;
+            color: var(--text-heading);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .profile-email {
+            font-size: 10.5px;
+            color: var(--text-muted);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .profile-more {
+            border: none;
+            background: transparent;
+            color: var(--text-muted);
+            cursor: pointer;
+            padding: 4px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .profile-more:hover {
+            color: var(--text-heading);
+        }
+
+        /* ==========================================================================
+           4. MAIN CONTENT WORKSPACE
+           ========================================================================== */
+        .main-workspace {
+            flex: 1;
+            min-width: 0;
+            padding: 22px 26px 28px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        /* Top Header Bar */
+        .topbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            flex-wrap: wrap;
+        }
+
+        .topbar-left {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .mobile-menu-btn {
+            display: none;
+            width: 40px;
+            height: 40px;
+            border-radius: 14px;
+            border: 1px solid var(--surface-border);
+            background: var(--surface-bg);
+            box-shadow: var(--shadow-raised-sm);
+            color: var(--text-heading);
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+        }
+
+        .page-title {
+            font-size: 22px;
+            font-weight: 800;
+            color: var(--text-heading);
+            letter-spacing: -0.01em;
+            line-height: 1.25;
+        }
+
+        .page-subtitle {
+            font-size: 12.5px;
+            color: var(--text-muted);
+            margin-top: 3px;
+        }
+
+        .topbar-actions {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        /* Inset Search Input */
+        .search-box {
+            position: relative;
+            width: 245px;
+        }
+
+        .search-box svg {
+            position: absolute;
+            left: 14px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 15px;
+            height: 15px;
+            color: var(--text-muted);
+            pointer-events: none;
+        }
+
+        .search-input {
+            width: 100%;
+            height: 40px;
+            padding: 0 14px 0 38px;
+            border-radius: 99px;
+            border: 1px solid rgba(255, 255, 255, 0.6);
+            background-color: var(--inset-bg);
+            box-shadow: var(--shadow-inset);
+            color: var(--text-heading);
+            font-size: 12.5px;
+            transition: box-shadow 0.2s ease, border-color 0.2s ease;
+        }
+
+        .search-input::placeholder {
+            color: var(--text-subtle);
+        }
+
+        .search-input:focus {
+            outline: none;
+            border-color: rgba(19, 111, 99, 0.35);
+        }
+
+        /* Circular Notification Bell Button */
+        .bell-btn {
+            position: relative;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            border: 1px solid var(--surface-border);
+            background-color: var(--surface-bg);
+            box-shadow: var(--shadow-raised-sm);
+            color: var(--text-heading);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .bell-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-raised);
+        }
+
+        .bell-dot {
+            position: absolute;
+            top: 9px;
+            right: 10px;
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background-color: var(--rose);
+            border: 1.5px solid var(--surface-bg);
+        }
+
+        /* Primary Emerald Pill CTA Button */
+        .cta-btn {
+            height: 40px;
+            padding: 0 18px;
+            border-radius: 99px;
+            border: none;
+            background: var(--teal-gradient);
+            box-shadow: var(--teal-shadow), -3px -3px 8px rgba(255, 255, 255, 0.7);
+            color: #ffffff;
+            font-size: 13px;
+            font-weight: 700;
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            cursor: pointer;
+            transition: transform 0.2s ease, filter 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .cta-btn:hover {
+            transform: translateY(-2px);
+            filter: brightness(1.06);
+            box-shadow: 0 9px 20px rgba(19, 111, 99, 0.36), -3px -3px 8px rgba(255, 255, 255, 0.75);
+        }
+
+        .cta-btn:active {
+            transform: translateY(0);
+        }
+
+        /* ==========================================================================
+           5. ROW 1: 6 NEUMORPHIC KPI METRIC CARDS
+           ========================================================================== */
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(6, minmax(0, 1fr));
+            gap: 16px;
+        }
+
+        .kpi-card {
+            background-color: var(--surface-bg);
+            border: 1px solid var(--surface-border);
+            border-radius: 22px;
+            box-shadow: var(--shadow-raised);
+            padding: 16px 16px 15px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: 14px;
+            transition: transform 0.22s ease, box-shadow 0.22s ease;
+        }
+
+        .kpi-card:hover {
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-raised-hover);
+        }
+
+        .kpi-header {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+        }
+
+        .kpi-icon {
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            box-shadow: inset 1.5px 1.5px 3px rgba(255, 255, 255, 0.85), 2px 2px 5px rgba(154, 170, 158, 0.25);
+        }
+
+        .kpi-icon.is-cyan    { background: #d5ecee; color: #137685; }
+        .kpi-icon.is-emerald { background: #d4ece2; color: #136f63; }
+        .kpi-icon.is-rose    { background: #f2dce0; color: #c44d5b; }
+        .kpi-icon.is-amber   { background: #f2e7d2; color: #b67a1e; }
+        .kpi-icon.is-gold    { background: #f5e9cc; color: #b88214; }
+        .kpi-icon.is-violet  { background: #e3e0f3; color: #6358b0; }
+
+        .kpi-title {
+            font-size: 10.5px;
+            font-weight: 700;
+            letter-spacing: 0.04em;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            line-height: 1.25;
+        }
+
+        .kpi-footer {
+            display: flex;
+            align-items: baseline;
+            justify-content: space-between;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+
+        .kpi-value {
+            font-size: 24px;
+            font-weight: 800;
+            color: var(--text-heading);
+            letter-spacing: -0.02em;
+            line-height: 1;
+        }
+
+        .kpi-pill {
+            font-size: 10.5px;
+            font-weight: 700;
+            padding: 3px 8px;
+            border-radius: 99px;
+            background-color: var(--inset-bg);
+            box-shadow: var(--shadow-inset-sm);
+            white-space: nowrap;
+        }
+
+        .kpi-pill.is-teal    { color: var(--teal-dark); }
+        .kpi-pill.is-green   { color: #157a54; }
+        .kpi-pill.is-neutral { color: var(--text-muted); }
+        .kpi-pill.is-amber   { color: #a86c14; }
+        .kpi-pill.is-gold    { color: #9c6d0c; }
+        .kpi-pill.is-violet  { color: #5b50a6; }
+
+        /* ==========================================================================
+           6. ROW 2: ASYMMETRIC CHARTS GRID (~65% LEFT / ~35% RIGHT)
+           ========================================================================== */
+        .charts-grid {
+            display: grid;
+            grid-template-columns: 1.85fr 1fr;
+            gap: 20px;
+        }
+
+        .panel-card {
+            background-color: var(--surface-bg);
+            border: 1px solid var(--surface-border);
+            border-radius: 24px;
+            box-shadow: var(--shadow-raised);
+            padding: 20px 22px;
+            display: flex;
+            flex-direction: column;
+            transition: transform 0.22s ease, box-shadow 0.22s ease;
+        }
+
+        .panel-card:hover {
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-raised-hover);
+        }
+
+        .panel-header {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 14px;
+            flex-wrap: wrap;
+        }
+
+        .panel-title {
+            font-size: 15.5px;
+            font-weight: 800;
+            color: var(--text-heading);
+        }
+
+        .panel-subtitle {
+            font-size: 12px;
+            color: var(--text-muted);
+            margin-top: 3px;
+        }
+
+        /* Inset Segmented Control (Timeframe Switcher) */
+        .segmented-control {
+            display: inline-flex;
+            align-items: center;
+            padding: 4px;
+            border-radius: 13px;
+            background-color: var(--inset-bg);
+            box-shadow: var(--shadow-inset);
+            gap: 3px;
+        }
+
+        .seg-btn {
+            border: 1px solid transparent;
+            background: transparent;
+            color: var(--text-muted);
+            font-size: 11.5px;
+            font-weight: 700;
+            padding: 5px 11px;
+            border-radius: 9px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .seg-btn:hover:not(.is-active) {
+            color: var(--text-heading);
+        }
+
+        .seg-btn.is-active {
+            background-color: var(--surface-bg);
+            border-color: var(--surface-border);
+            box-shadow: var(--shadow-raised-sm);
+            color: var(--teal-dark);
+        }
+
+        /* Chart Legend Row */
+        .chart-mini-legend {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            margin-bottom: 8px;
+            font-size: 11.5px;
+            font-weight: 600;
+            color: var(--text-muted);
+        }
+
+        .legend-dot {
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            margin-right: 6px;
+        }
+
+        /* Interactive SVG Area Chart Wrapper */
+        .area-chart-wrap {
+            position: relative;
+            width: 100%;
+            flex: 1;
+            min-height: 225px;
+        }
+
+        .area-chart-svg {
+            width: 100%;
+            height: 100%;
+            display: block;
+            overflow: visible;
+        }
+
+        /* Floating Neumorphic Chart Tooltip */
+        .chart-tooltip {
+            position: absolute;
+            top: 12px;
+            left: 50%;
+            transform: translate(-50%, -100%);
+            background-color: var(--surface-bg);
+            border: 1px solid var(--surface-border);
+            box-shadow: var(--shadow-raised-sm);
+            border-radius: 13px;
+            padding: 8px 12px;
+            pointer-events: none;
+            white-space: nowrap;
+            z-index: 15;
+            transition: left 0.16s ease, top 0.16s ease, opacity 0.16s ease;
+        }
+
+        .tooltip-date {
+            font-size: 10.5px;
+            font-weight: 700;
+            color: var(--text-muted);
+            margin-bottom: 3px;
+        }
+
+        .tooltip-metrics {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 12px;
+            font-weight: 800;
+            color: var(--text-heading);
+        }
+
+        /* Donut Chart Section */
+        .donut-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: space-between;
+            flex: 1;
+            gap: 14px;
+        }
+
+        .donut-svg-wrap {
+            position: relative;
+            width: 168px;
+            height: 168px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 4px auto;
+        }
+
+        .donut-segment {
+            transition: stroke-width 0.2s ease, opacity 0.2s ease;
+            cursor: pointer;
+        }
+
+        .donut-segment:hover {
+            stroke-width: 17;
+        }
+
+        .donut-center {
+            position: absolute;
+            text-align: center;
+            pointer-events: none;
+        }
+
+        .donut-center-val {
+            font-size: 24px;
+            font-weight: 800;
+            color: var(--text-heading);
+            line-height: 1.1;
+        }
+
+        .donut-center-sub {
+            font-size: 11px;
+            font-weight: 600;
+            color: var(--text-muted);
+            margin-top: 2px;
+        }
+
+        .donut-legend-list {
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .donut-legend-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 8px 12px;
+            border-radius: 12px;
+            background-color: var(--inset-bg);
+            box-shadow: var(--shadow-inset-sm);
+            font-size: 12.5px;
+            cursor: pointer;
+            transition: transform 0.15s ease;
+        }
+
+        .donut-legend-row:hover {
+            transform: translateX(2px);
+        }
+
+        .donut-legend-left {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-weight: 700;
+            color: var(--text-heading);
+        }
+
+        .donut-legend-right {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-weight: 700;
+        }
+
+        .donut-count {
+            color: var(--text-heading);
+        }
+
+        .donut-pct {
+            color: var(--text-muted);
+            min-width: 42px;
+            text-align: right;
+        }
+
+        /* ==========================================================================
+           7. ROW 3: AGV FLEET STATUS SECTION
+           ========================================================================== */
+        .agv-section-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 16px;
+            flex-wrap: wrap;
+        }
+
+        .agv-title-group {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .online-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 11px;
+            border-radius: 99px;
+            background-color: var(--inset-bg);
+            box-shadow: var(--shadow-inset-sm);
+            font-size: 11.5px;
+            font-weight: 700;
+            color: var(--text-muted);
+            transition: color 0.25s ease;
+        }
+
+        .online-badge.is-online {
+            color: var(--teal-dark);
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background-color: #93a19b;
+            transition: background-color 0.25s ease, box-shadow 0.25s ease;
+        }
+
+        .status-dot.is-online {
+            background-color: #169c78;
+            box-shadow: 0 0 8px rgba(22, 156, 120, 0.55);
+        }
+
+        .sim-toggle-btn {
+            padding: 7px 14px;
+            border-radius: 99px;
+            border: 1px solid var(--surface-border);
+            background-color: var(--surface-bg);
+            box-shadow: var(--shadow-raised-sm);
+            color: var(--teal-dark);
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            transition: all 0.2s ease;
+        }
+
+        .sim-toggle-btn:hover {
+            transform: translateY(-1px);
+            box-shadow: var(--shadow-raised);
+        }
+
+        .sim-toggle-btn.is-active {
+            background-color: var(--inset-bg);
+            box-shadow: var(--shadow-inset-sm);
+            color: var(--coral);
+        }
+
+        .agv-grid {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 16px;
+        }
+
+        .agv-card {
+            background-color: var(--inset-bg);
+            box-shadow: var(--shadow-inset);
+            border: 1px solid rgba(255, 255, 255, 0.55);
+            border-radius: 18px;
+            padding: 15px 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 11px;
+            transition: all 0.25s ease;
+        }
+
+        .agv-card.is-online {
+            background-color: var(--surface-bg);
+            box-shadow: var(--shadow-raised-sm);
+            border-color: var(--surface-border);
+        }
+
+        .agv-card-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .agv-id-wrap {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .agv-id {
+            font-size: 14.5px;
+            font-weight: 800;
+            color: var(--text-heading);
+        }
+
+        .agv-state-pill {
+            font-size: 10.5px;
+            font-weight: 700;
+            padding: 3px 9px;
+            border-radius: 99px;
+            background-color: var(--inset-bg);
+            box-shadow: var(--shadow-inset-sm);
+            color: var(--text-muted);
+        }
+
+        .agv-card.is-online .agv-state-pill {
+            color: var(--teal-dark);
+        }
+
+        .agv-meta {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 12px;
+            color: var(--text-muted);
+        }
+
+        .agv-node {
+            font-weight: 700;
+            color: var(--text-body);
+        }
+
+        .agv-battery-row {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        .agv-battery-header {
+            display: flex;
+            justify-content: space-between;
+            font-size: 11px;
+            font-weight: 700;
+            color: var(--text-muted);
+        }
+
+        .battery-fill {
+            height: 100%;
+            border-radius: 99px;
+            background: var(--teal-gradient);
+            transition: width 0.4s ease, background 0.3s ease;
+        }
+
+        .battery-fill.is-offline {
+            background: #9aa7a1;
+        }
+
+        /* ==========================================================================
+           8. QUICK DISPATCH MODAL & TOAST NOTIFICATION
+           ========================================================================== */
+        .modal-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(30, 41, 37, 0.32);
+            backdrop-filter: blur(4px);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+            z-index: 100;
+        }
+
+        .modal-backdrop.is-open {
+            display: flex;
+        }
+
+        .modal-card {
+            width: 100%;
+            max-width: 430px;
+            background-color: var(--surface-bg);
+            border: 1px solid var(--surface-border);
+            border-radius: 26px;
+            box-shadow: var(--shadow-raised-hover);
+            padding: 24px;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .modal-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .modal-title {
+            font-size: 17px;
+            font-weight: 800;
+            color: var(--text-heading);
+        }
+
+        .modal-close {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            border: 1px solid var(--surface-border);
+            background-color: var(--surface-bg);
+            box-shadow: var(--shadow-raised-sm);
+            color: var(--text-muted);
+            font-size: 16px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .form-field {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .form-field label {
+            font-size: 12px;
+            font-weight: 700;
+            color: var(--text-heading);
+        }
+
+        .neumorphic-select, .neumorphic-text {
+            width: 100%;
+            height: 42px;
+            padding: 0 14px;
+            border-radius: 13px;
+            border: 1px solid rgba(255, 255, 255, 0.65);
+            background-color: var(--inset-bg);
+            box-shadow: var(--shadow-inset);
+            color: var(--text-heading);
+            font-size: 13px;
+            font-weight: 600;
+        }
+
+        .neumorphic-select:focus, .neumorphic-text:focus {
+            outline: none;
+            border-color: rgba(19, 111, 99, 0.45);
+        }
+
+        .modal-actions {
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+            margin-top: 6px;
+        }
+
+        .btn-secondary {
+            height: 40px;
+            padding: 0 16px;
+            border-radius: 99px;
+            border: 1px solid var(--surface-border);
+            background-color: var(--surface-bg);
+            box-shadow: var(--shadow-raised-sm);
+            color: var(--text-body);
+            font-size: 13px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        /* Toast Notification */
+        .toast {
+            position: fixed;
+            bottom: 22px;
+            right: 24px;
+            background-color: var(--surface-bg);
+            border: 1px solid var(--surface-border);
+            box-shadow: var(--shadow-raised);
+            border-radius: 16px;
+            padding: 12px 18px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 13px;
+            font-weight: 700;
+            color: var(--text-heading);
+            z-index: 120;
+            opacity: 0;
+            transform: translateY(14px);
+            pointer-events: none;
+            transition: opacity 0.25s ease, transform 0.25s ease;
+        }
+
+        .toast.is-visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .toast-dot {
+            width: 9px;
+            height: 9px;
+            border-radius: 50%;
+            background-color: var(--teal-dark);
+        }
+
+        /* ==========================================================================
+           9. RESPONSIVE BREAKPOINTS
+           ========================================================================== */
+        @media (max-width: 1320px) {
+            .kpi-grid {
+                grid-template-columns: repeat(3, minmax(0, 1fr));
+            }
+        }
+
+        @media (max-width: 1080px) {
+            .charts-grid {
+                grid-template-columns: 1fr;
+            }
+            .agv-grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+        }
+
+        @media (max-width: 860px) {
+            .sidebar {
+                position: fixed;
+                left: 0;
+                top: 0;
+                margin: 12px;
+                height: calc(100vh - 24px);
+                transform: translateX(-115%);
+            }
+            .sidebar.is-open {
+                transform: translateX(0);
+            }
+            .mobile-menu-btn {
+                display: flex;
+            }
+            .main-workspace {
+                padding: 18px 16px 24px;
+            }
+        }
+
+        @media (max-width: 560px) {
+            .kpi-grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+            .agv-grid {
+                grid-template-columns: 1fr;
+            }
+            .search-box {
+                width: 100%;
+            }
+        }
+
+        /* ==========================================================================
+           GLASS LAYER — laid over the soft UI above
+           ========================================================================== */
+        :root {
+            --surface-bg: rgba(244, 249, 245, 0.46);
+            --inset-bg: rgba(206, 220, 210, 0.34);
+            --surface-border: rgba(255, 255, 255, 0.72);
+            --shadow-raised: 0 18px 40px -20px rgba(52, 80, 66, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+            --shadow-raised-sm: 0 8px 18px -10px rgba(52, 80, 66, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+            --shadow-raised-hover: 0 26px 50px -22px rgba(52, 80, 66, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+            --shadow-inset: inset 2px 2px 7px rgba(90, 112, 98, 0.24), inset -2px -2px 6px rgba(255, 255, 255, 0.60);
+            --shadow-inset-sm: inset 1.5px 1.5px 5px rgba(90, 112, 98, 0.22), inset -1.5px -1.5px 5px rgba(255, 255, 255, 0.60);
+            --glass-blur: blur(22px) saturate(160%);
+            --pop-bg: rgba(240, 246, 242, 0.93);
+            --series-done: #008300;
+            --series-fail: #e34948;
+            /* names the language picker and sky switch expect */
+            --accent: var(--teal-dark); --input-focus: var(--teal-mid); --control-border: rgba(19, 111, 99, 0.2);
+            --text-primary: var(--text-heading);
+        }
+        [data-theme="night"] {
+            --canvas-bg: #050b18;
+            --surface-bg: rgba(14, 30, 58, 0.52);
+            --inset-bg: rgba(3, 9, 22, 0.46);
+            --surface-border: rgba(56, 189, 248, 0.20);
+            --shadow-raised: 0 22px 46px -22px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(186, 230, 253, 0.08);
+            --shadow-raised-sm: 0 10px 22px -12px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(186, 230, 253, 0.08);
+            --shadow-raised-hover: 0 30px 56px -24px rgba(0, 0, 0, 0.92), 0 0 34px -14px rgba(6, 182, 212, 0.35), inset 0 1px 0 rgba(186, 230, 253, 0.14);
+            --shadow-inset: inset 2px 2px 8px rgba(0, 0, 0, 0.45), inset -1px -1px 4px rgba(125, 211, 252, 0.07);
+            --shadow-inset-sm: inset 1.5px 1.5px 5px rgba(0, 0, 0, 0.42), inset -1px -1px 3px rgba(125, 211, 252, 0.07);
+            --pop-bg: rgba(14, 30, 58, 0.95);
+            --series-done: #199e70;
+            --series-fail: #e66767;
+            --teal-dark: #22d3ee;
+            --teal-mid: #38bdf8;
+            --teal-gradient: linear-gradient(90deg, #2563eb 0%, #06b6d4 100%);
+            --teal-shadow: 0 8px 18px -6px rgba(6, 182, 212, 0.45);
+            --control-border: rgba(56, 189, 248, 0.26);
+            --text-heading: #f8fafc; --text-body: #cbd5e1; --text-muted: #94a3b8; --text-subtle: #7486a0;
+        }
+
+        /* still colour behind the glass, so the blur has something to show */
+        html { background-color: var(--canvas-bg); }
+        body { background: transparent; }
+        .backdrop { position: fixed; inset: 0; z-index: -1; pointer-events: none; background:
+            radial-gradient(34vmax 30vmax at 8% 6%, rgba(27, 130, 116, 0.62), transparent 70%),
+            radial-gradient(30vmax 28vmax at 92% 10%, rgba(231, 170, 120, 0.55), transparent 70%),
+            radial-gradient(38vmax 34vmax at 62% 58%, rgba(96, 188, 196, 0.45), transparent 72%),
+            radial-gradient(32vmax 30vmax at 14% 92%, rgba(139, 126, 204, 0.40), transparent 70%),
+            radial-gradient(30vmax 26vmax at 96% 94%, rgba(70, 160, 112, 0.48), transparent 70%),
+            var(--canvas-bg); }
+        [data-theme="night"] .backdrop { background:
+            radial-gradient(circle at 18% 20%, rgba(6, 182, 212, 0.16) 0%, transparent 48%),
+            radial-gradient(circle at 84% 82%, rgba(37, 99, 235, 0.18) 0%, transparent 48%),
+            var(--canvas-bg); }
+
+        .sidebar, .kpi-card, .panel-card, .topbar, .modal-card, .toast, .dash-empty {
+            -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+        }
+        @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+            :root { --surface-bg: var(--pop-bg); }
+        }
+        .topbar { position: relative; z-index: 25; padding: 12px 16px 12px 20px; border-radius: 24px; background: var(--surface-bg); border: 1px solid var(--surface-border); box-shadow: var(--shadow-raised); }
+        .modal-card, .toast { background-color: var(--pop-bg); }
+        .nav-item:hover:not(.is-active) { background: var(--inset-bg); }
+
+        /* menu groups that open */
+        .sidebar-top { min-height: 0; }
+        .sidebar-top > * { flex-shrink: 0; }
+        .nav-group > .nav-item { flex-shrink: 0; }
+        .nav-item .chev { margin-left: auto; width: 13px; height: 13px; transition: transform 0.3s ease; }
+        .nav-item[aria-expanded="true"] .chev { transform: rotate(180deg); }
+        .nav-sub { display: grid; grid-template-rows: 0fr; visibility: hidden; margin-top: -5px; transition: grid-template-rows 0.3s ease, visibility 0s 0.3s; }
+        .nav-sub > div { overflow: hidden; }
+        .nav-sub.is-open { grid-template-rows: 1fr; visibility: visible; margin-top: 0; transition: grid-template-rows 0.3s ease; }
+        .nav-sub .nav-item { padding: 8px 14px 8px 43px; font-size: 12.5px; }
+
+        .profile-pill { position: relative; }
+        .profile-menu { position: absolute; right: 8px; bottom: calc(100% + 8px); padding: 6px; border-radius: 13px; background: var(--pop-bg); border: 1px solid var(--surface-border); box-shadow: var(--shadow-raised); }
+        .profile-menu[hidden] { display: none; }
+        .profile-menu button { padding: 9px 22px; border: 0; border-radius: 9px; background: transparent; color: var(--text-heading); font-size: 12.5px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+        .profile-menu button:hover { background: var(--inset-bg); }
+        .avatar-badge { background: var(--inset-bg); }
+
+        .dash-empty { display: none; min-height: 320px; flex: 1; align-items: center; justify-content: center; text-align: center; padding: 30px; border-radius: 24px; background: var(--surface-bg); border: 1px solid var(--surface-border); box-shadow: var(--shadow-raised); color: var(--text-muted); font-size: 13px; }
+        .main-workspace.is-other > section { display: none; }
+        .main-workspace.is-other .dash-empty { display: flex; }
+
+        .area-chart-svg { position: absolute; inset: 0; }
+        .area-chart-svg [stroke="#157a6e"] { stroke: var(--series-done); }
+        .area-chart-svg [stroke="#cf5663"] { stroke: var(--series-fail); }
+        .area-chart-svg path[stroke="#cf5663"] { stroke-dasharray: 7 4; }
+        .area-chart-svg circle { fill: var(--pop-bg); }
+        .area-chart-svg stop { stop-color: var(--series-done); }
+        .area-chart-svg text { fill: var(--text-muted); }
+        .chart-mini-legend .legend-dot[style*="157a6e"], .donut-legend-row .legend-dot[style*="157a6e"] { background: var(--series-done) !important; }
+        .chart-mini-legend .legend-dot[style*="cf5663"] { background: var(--series-fail) !important; }
+        .chart-tooltip { background: var(--pop-bg); }
+        .tooltip-metrics span { color: var(--text-heading) !important; }
+        #donut-done-seg { stroke: var(--series-done); }
+        .donut-svg-wrap circle:first-child { stroke: var(--inset-bg); }
+
+        [data-theme="night"] .kpi-icon { filter: brightness(0.82) saturate(1.2); box-shadow: none; }
+        [data-theme="night"] .kpi-pill.is-green { color: #55cf9d; }
+        [data-theme="night"] .kpi-pill.is-amber, [data-theme="night"] .kpi-pill.is-gold { color: #e3ab4e; }
+        [data-theme="night"] .kpi-pill.is-violet { color: #a9a0ee; }
+        
+        .neumorphic-select option { background: var(--pop-bg); color: var(--text-heading); }
+
+        /* language picker and day/night switch, same as the login page */
+/* ---- Language picker .u448 (styles stay inside this class) ---- */
+        .u448 {
+            --ux-surface: #0f2140;
+            --ux-surface-2: rgba(255,255,255,.08);
+            --ux-ink: var(--text-primary);
+            --ux-ink-3: var(--text-muted);
+            --ux-line: var(--control-border);
+            --ux-line-2: var(--control-border);
+            --ux-accent: var(--accent);
+            --ux-shadow: rgba(0,0,0,.45);
+            --ux-shadow-strong: rgba(0,0,0,.72);
+            --ux-ease: cubic-bezier(.2,.8,.2,1);
+            --ux-spring: cubic-bezier(.34,1.45,.64,1);
+            --bw: 130px;
+            position: relative;
+            z-index: 20; /* the list must sit above the form */
+            -webkit-tap-highlight-color: transparent;
+        }
+        [data-theme="day"] .u448 { --ux-surface: #ffffff; --ux-surface-2: #eff6ff; --ux-shadow: rgba(40,30,80,.14); --ux-shadow-strong: rgba(40,30,80,.3); }
+        .u448 button { font-family: var(--font-main); cursor: pointer; }
+        .u448-b { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px 0 10px; border: 0; border-radius: 22px; background: var(--ux-surface); color: var(--ux-ink); font-size: 14px; font-weight: 700; white-space: nowrap; box-shadow: inset 0 0 0 1px var(--ux-line-2), 0 6px 16px -10px var(--ux-shadow-strong); transition: box-shadow .2s, transform .4s var(--ux-spring); }
+        .u448-b:hover { box-shadow: inset 0 0 0 1px var(--ux-ink-3), 0 8px 18px -10px var(--ux-shadow-strong); }
+        .u448-b:active { transform: scale(.96); }
+        .u448 .u448-b:focus-visible { outline: 2px solid var(--ux-accent); outline-offset: 3px; }
+        .u448-g { width: 22px; height: 22px; flex: none; color: var(--ux-accent); }
+        .u448-g svg { width: 22px; height: 22px; overflow: visible; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
+        .u448-g .mer { transform: translateX(0); }
+        .u448-g.is-spin .mer { animation: u448-roll .9s cubic-bezier(.3,.7,.2,1); }
+        .u448-g.is-spin svg { animation: u448-tilt .9s var(--ux-spring); }
+        @keyframes u448-roll { from { transform: translateX(-16px); } }
+        @keyframes u448-tilt { 30% { transform: rotate(-24deg) scale(1.12); } }
+        .u448-lb { display: grid; grid-template-columns: minmax(0,1fr); overflow-x: clip; transition: width .45s var(--ux-spring); }
+        .u448-lb span { grid-area: 1 / 1; justify-self: start; width: max-content; white-space: nowrap; transition: opacity .2s, transform .4s var(--ux-spring), filter .2s; }
+        .u448-lb span.is-out { opacity: 0; transform: translateY(-10px); filter: blur(2px); }
+        .u448-lb span.is-in { animation: u448-in .45s var(--ux-spring); }
+        @keyframes u448-in { from { opacity: 0; transform: translateY(10px); filter: blur(2px); } }
+        .u448-cv { width: 12px; height: 12px; flex: none; fill: none; stroke: var(--ux-ink-3); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; transition: transform .4s var(--ux-spring); }
+        .u448-b[aria-expanded="true"] .u448-cv { transform: rotate(180deg); }
+        .u448-p { position: absolute; right: 0; top: 50px; width: 190px; margin: 0; padding: 6px; list-style: none; border-radius: 16px; background: var(--ux-surface); box-shadow: inset 0 0 0 1px var(--ux-line), 0 22px 44px -18px var(--ux-shadow-strong), 0 4px 12px -6px var(--ux-shadow); transform-origin: calc(100% - var(--bw) / 2) -30px; transform: scale(.3) translateY(-8px); opacity: 0; visibility: hidden; outline: none; transition: transform .25s var(--ux-ease), opacity .18s, visibility 0s .25s; }
+        .u448.is-open .u448-p { transform: none; opacity: 1; visibility: visible; transition: transform .55s var(--ux-spring), opacity .15s, visibility 0s; }
+        .u448-o { display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 10px; border-radius: 10px; font-size: 14px; color: var(--ux-ink); cursor: pointer; opacity: 0; transform: translateY(-6px); transition: background .15s, opacity .15s, transform .35s var(--ux-spring); }
+        .u448.is-open .u448-o { opacity: 1; transform: none; transition-delay: 0s, calc(60ms + var(--i) * 30ms), calc(60ms + var(--i) * 30ms); }
+        .u448-o:hover, .u448-o.is-act { background: var(--ux-surface-2); }
+        .u448-o span { flex: 1; }
+        .u448-o em { font-style: normal; font-size: 11px; font-weight: 700; letter-spacing: .04em; color: var(--ux-ink-3); }
+        .u448-o svg { width: 16px; height: 16px; fill: none; stroke: var(--ux-accent); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; opacity: 0; transform: scale(.4); transition: opacity .2s, transform .35s var(--ux-spring); }
+        .u448-o[aria-selected="true"] { font-weight: 700; }
+        .u448-o[aria-selected="true"] svg { opacity: 1; transform: none; }
+        .u448-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+        @media (prefers-reduced-motion: reduce) {
+            .u448, .u448 *, .u448 *::before, .u448 *::after {
+                animation-duration: .001ms !important;
+                animation-iteration-count: 1 !important;
+                transition-duration: .001ms !important;
+                transition-delay: 0s !important;
+            }
+        }
+
+        /* ---- Day-night sky switch .u021, drawn at 224x94 and scaled to 94x40 ---- */
+        .u021 { position: relative; width: 94px; height: 40px; flex: none; }
+        .u021-sw { position: absolute; left: 0; top: 0; width: 224px; height: 94px; transform: scale(.42); transform-origin: left top; border: 0; padding: 0; border-radius: 999px; overflow: hidden; isolation: isolate; cursor: pointer; -webkit-tap-highlight-color: transparent;
+            background: linear-gradient(180deg,#5DB7FF,#9ED8FF); box-shadow: inset 0 4px 10px rgba(0,30,80,.28), inset 0 -2px 4px rgba(255,255,255,.4), 0 18px 34px -18px rgba(40,110,200,.7); transition: box-shadow .8s cubic-bezier(.2,.8,.2,1); }
+        .u021-sw::before { content: ""; position: absolute; inset: 0; z-index: 0; background: linear-gradient(180deg,#141A3A,#232C5C); opacity: 0; transition: opacity .8s cubic-bezier(.2,.8,.2,1); }
+        /* outline sizes are pre-scale: about 2px / 3px on screen */
+        .u021-sw:focus-visible { outline: 5px solid var(--input-focus); outline-offset: 7px; }
+        .u021.is-night .u021-sw::before { opacity: 1; }
+        .u021.is-night .u021-sw { box-shadow: inset 0 4px 10px rgba(0,0,0,.5), inset 0 -2px 4px rgba(255,255,255,.08), 0 18px 34px -18px rgba(20,24,70,.9); }
+        .u021-halo { position: absolute; z-index: 1; left: 47px; top: 47px; width: 0; height: 0; transition: transform .9s cubic-bezier(.34,1.45,.64,1); }
+        .u021-halo i { position: absolute; border-radius: 50%; background: rgba(255,255,255,.12); }
+        .u021-halo i:nth-child(1) { width: 130px; height: 130px; margin: -65px; }
+        .u021-halo i:nth-child(2) { width: 176px; height: 176px; margin: -88px; }
+        .u021-halo i:nth-child(3) { width: 222px; height: 222px; margin: -111px; }
+        .u021.is-night .u021-halo { transform: translateX(130px); }
+        .u021-knob { position: absolute; z-index: 3; left: 8px; top: 8px; width: 78px; height: 78px; border-radius: 50%; overflow: hidden;
+            background: radial-gradient(circle at 35% 30%,#FFF1A8,#FFD23F 45%,#F8A91E); box-shadow: 0 6px 14px -4px rgba(140,80,0,.5), inset -4px -6px 10px rgba(200,110,0,.35), inset 4px 4px 8px rgba(255,255,255,.5);
+            transition: transform .9s cubic-bezier(.34,1.45,.64,1); }
+        .u021-moon { position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle at 35% 30%,#F4F6FB,#C9CFDD 60%,#A9B0C2); opacity: 0; transform: translateX(100%); transition: transform .8s cubic-bezier(.2,.8,.2,1), opacity .4s cubic-bezier(.2,.8,.2,1); }
+        .u021-moon i { position: absolute; border-radius: 50%; background: #A3AABC; box-shadow: inset 1px 2px 2px rgba(0,0,0,.18); }
+        .u021-moon i:nth-child(1) { left: 20px; top: 16px; width: 20px; height: 20px; }
+        .u021-moon i:nth-child(2) { left: 46px; top: 40px; width: 14px; height: 14px; }
+        .u021-moon i:nth-child(3) { left: 24px; top: 48px; width: 9px; height: 9px; }
+        .u021.is-night .u021-knob { transform: translateX(130px) rotate(200deg); }
+        .u021.is-night .u021-moon { opacity: 1; transform: none; }
+        .u021-clouds { position: absolute; z-index: 2; inset: 0; transition: transform .8s cubic-bezier(.2,.8,.2,1), opacity .6s cubic-bezier(.2,.8,.2,1); }
+        .u021-clouds i { position: absolute; border-radius: 999px; background: #fff; }
+        .u021-clouds i:nth-child(1) { right: -10px; bottom: -18px; width: 120px; height: 56px; box-shadow: -46px 8px 0 -6px #fff, -80px 18px 0 -10px #fff; }
+        .u021-clouds i:nth-child(2) { right: 20px; bottom: -30px; width: 96px; height: 52px; background: #E3F1FF; box-shadow: -44px 6px 0 -8px #E3F1FF; z-index: -1; }
+        .u021.is-night .u021-clouds { transform: translateY(80px); opacity: 0; }
+        .u021-stars { position: absolute; z-index: 1; inset: 0; opacity: 0; transform: translateY(-30px); transition: transform .8s cubic-bezier(.2,.8,.2,1), opacity .6s cubic-bezier(.2,.8,.2,1); }
+        .u021-stars i { position: absolute; width: 4px; height: 4px; border-radius: 50%; background: #fff; box-shadow: 0 0 6px #fff; animation: u021-tw 2.4s ease-in-out infinite; }
+        .u021.is-night .u021-stars { opacity: 1; transform: none; }
+        @keyframes u021-tw { 50% { opacity: .3; transform: scale(.6); } }
+        @media (prefers-reduced-motion: reduce) {
+            .u021 *, .u021 *::before {
+                animation-duration: .001ms !important;
+                animation-iteration-count: 1 !important;
+                transition-duration: .001ms !important;
+            }
+        }
+
+        @media (max-width: 860px) {
+            .sidebar { background-color: var(--pop-bg); visibility: hidden; transition: transform 0.3s ease, visibility 0s 0.3s; }
+            .sidebar.is-open { visibility: visible; transition: transform 0.3s ease; }
+        }
+        @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
+        [data-theme="night"] .cta-btn, [data-theme="night"] .cta-btn:hover { box-shadow: 0 10px 22px -10px rgba(0, 0, 0, 0.8); }
+        [data-theme="night"] .brand-badge { box-shadow: var(--teal-shadow); }
+        [data-theme="night"] .kpi-icon.is-cyan { background: rgba(34, 184, 205, 0.18); color: #6fd6e6; }
+        [data-theme="night"] .kpi-icon.is-emerald { background: rgba(47, 179, 154, 0.20); color: #63d9bd; }
+        [data-theme="night"] .kpi-icon.is-rose { background: rgba(230, 103, 103, 0.18); color: #f29aa3; }
+        [data-theme="night"] .kpi-icon.is-amber, [data-theme="night"] .kpi-icon.is-gold { background: rgba(227, 171, 78, 0.18); color: #efc273; }
+        [data-theme="night"] .kpi-icon.is-violet { background: rgba(140, 128, 230, 0.22); color: #bdb5f5; }
+        [data-theme="night"] .kpi-icon { filter: none; }
+        .brand-logo { width: 42px; height: 42px; flex-shrink: 0; padding: 4px; border-radius: 13px; background: #fff; object-fit: contain; box-shadow: var(--shadow-raised-sm); }
+        /* ---- floating cards ---- */
+        :root { --float: 0 2px 4px rgba(40, 66, 54, 0.10), 0 14px 24px -12px rgba(40, 66, 54, 0.30), 0 34px 48px -30px rgba(40, 66, 54, 0.45);
+                --float-up: 0 6px 10px rgba(40, 66, 54, 0.10), 0 28px 36px -16px rgba(40, 66, 54, 0.36), 0 54px 64px -34px rgba(40, 66, 54, 0.55);
+                --shine: rgba(255, 255, 255, 0.55); }
+        [data-theme="night"] { --float: 0 2px 5px rgba(0, 0, 0, 0.45), 0 16px 28px -12px rgba(0, 0, 0, 0.70), 0 36px 52px -30px rgba(0, 0, 0, 0.90);
+                --float-up: 0 8px 14px rgba(0, 0, 0, 0.40), 0 30px 40px -16px rgba(0, 0, 0, 0.80), 0 26px 60px -22px rgba(6, 182, 212, 0.50);
+                --shine: rgba(125, 211, 252, 0.16); }
+        .kpi-card, .panel-card, .agv-card, .agv-card.is-online {
+            position: relative;
+            box-shadow: var(--float), inset 0 1px 0 var(--surface-border);
+            transition: transform 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.25), box-shadow 0.35s ease, border-color 0.35s ease;
+        }
+        .kpi-card::after, .panel-card::after, .agv-card::after {
+            content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity 0.3s ease;
+            background: radial-gradient(240px circle at var(--mx, 50%) var(--my, 0%), var(--shine), transparent 65%);
+        }
+        .kpi-card:hover::after, .panel-card:hover::after, .agv-card:hover::after { opacity: 1; }
+        .panel-card:hover { transform: translateY(-5px); box-shadow: var(--float-up), inset 0 1px 0 var(--surface-border); }
+        .kpi-card:hover, .agv-card:hover, .agv-card.is-online:hover {
+            transform: perspective(700px) translateY(-9px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) scale(1.02);
+            box-shadow: var(--float-up), inset 0 1px 0 var(--surface-border);
+            border-color: var(--teal-mid); z-index: 2;
+        }
+        .agv-card::after { background-image: radial-gradient(180px circle at var(--mx, 50%) var(--my, 0%), var(--shine), transparent 65%); }
+        /* ---- donut ---- */
+        :root { --s-done: var(--series-done); --s-failed: var(--series-fail); --s-cancelled: #c99400; --s-running: #2a78d6; --s-queued: #b0408f; }
+        [data-theme="night"] { --s-cancelled: #b59a00; --s-running: #3987e5; --s-queued: #d55181; }
+        .donut-container { gap: 16px; justify-content: center; }
+        .ring { position: relative; width: 210px; max-width: 100%; aspect-ratio: 1; flex-shrink: 0; }
+        .ring svg { display: block; width: 100%; height: 100%; overflow: visible; }
+        .ring-bed { fill: none; stroke: var(--inset-bg); stroke-width: 28; }
+        .ring-inner { fill: var(--inset-bg); stroke: var(--surface-border); stroke-width: 1; }
+        .arc { fill: none; stroke: var(--c); stroke-width: 20; stroke-linecap: round; cursor: pointer; transition: stroke-width 0.25s ease, opacity 0.25s ease, filter 0.25s ease; filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.22)); }
+        .arc.is-on { stroke-width: 26; filter: drop-shadow(0 0 9px var(--c)); }
+        .has-focus .arc:not(.is-on) { opacity: 0.35; }
+        .ring .donut-center { inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+        .ring .donut-center-val { font-size: 27px; }
+        .ring .donut-center-sub { font-size: 12px; }
+        .ring-legend { list-style: none; width: 100%; display: flex; flex-direction: column; gap: 3px; }
+        .ring-legend li { display: grid; grid-template-columns: 12px 1fr auto 50px; align-items: center; gap: 9px; padding: 6px 10px; border: 1px solid transparent; border-radius: 11px; font-size: 12.5px; font-weight: 700; color: var(--text-heading); cursor: pointer; transition: background-color 0.2s ease, border-color 0.2s ease; }
+        .ring-legend li i { width: 10px; height: 10px; border-radius: 4px; background: var(--c); }
+        .ring-legend li em { font-style: normal; text-align: right; color: var(--text-muted); }
+        .ring-legend li.is-on { background: var(--inset-bg); border-color: var(--c); }
+        .ring-legend li.is-zero { color: var(--text-muted); }
+        .ring-legend li.is-zero i { opacity: 0.45; }
+
+        /* ---- night: cards stand clearly off the background ---- */
+        [data-theme="night"] {
+            --surface-bg: rgba(30, 56, 100, 0.66);
+            --inset-bg: rgba(3, 10, 26, 0.58);
+            --surface-border: rgba(132, 190, 255, 0.36);
+            --control-border: rgba(132, 190, 255, 0.42);
+            --text-heading: #ffffff; --text-body: #e6edf8; --text-muted: #bccbe2; --text-subtle: #a2b5d3;
+        }
+        [data-theme="night"] .kpi-card, [data-theme="night"] .panel-card, [data-theme="night"] .sidebar, [data-theme="night"] .topbar {
+            background-image: linear-gradient(165deg, rgba(150, 200, 255, 0.12), rgba(150, 200, 255, 0) 45%);
+        }
+        [data-theme="night"] .agv-card { background-color: rgba(8, 20, 44, 0.66); border-color: rgba(132, 190, 255, 0.24); }
+        [data-theme="night"] .agv-card.is-online { background-color: rgba(44, 76, 128, 0.62); border-color: rgba(132, 190, 255, 0.42); }
+        [data-theme="night"] .nav-item.is-active { background: linear-gradient(90deg, rgba(37, 99, 235, 0.55), rgba(6, 182, 212, 0.30)); color: #ffffff; }
+        [data-theme="night"] .area-chart-svg line[stroke^="rgba"] { stroke: rgba(160, 200, 255, 0.22); }
+        [data-theme="night"] .progress-track { background-color: rgba(2, 8, 22, 0.75); }
+        /* ---- compact ---- */
+        .main-workspace { padding: 14px 20px 16px; gap: 14px; }
+        .sidebar { margin: 14px 0 14px 14px; height: calc(100vh - 28px); top: 14px; }
+        .topbar { padding: 8px 14px 8px 18px; }
+        .page-title { font-size: 19px; }
+        .page-subtitle { margin-top: 1px; }
+        .kpi-grid { gap: 12px; }
+        .kpi-card { padding: 11px 14px; gap: 9px; }
+        .charts-grid { gap: 14px; grid-template-columns: 1.6fr 1fr; }
+        .panel-card { padding: 13px 18px; }
+        .panel-header { margin-bottom: 7px; }
+        .panel-subtitle { margin-top: 1px; }
+        .chart-mini-legend { margin-bottom: 2px; }
+        .area-chart-wrap { min-height: 185px; }
+        .chart-tooltip, #hover-guide { opacity: 0; transition: opacity 0.16s ease, left 0.16s ease, top 0.16s ease; }
+        .area-chart-wrap:hover .chart-tooltip { opacity: 1; }
+        .area-chart-wrap:hover #hover-guide { opacity: 0.55; }
+        .donut-container { flex-direction: row; flex-wrap: wrap; align-content: center; align-items: center; justify-content: center; gap: 8px 16px; }
+        .ring { width: 150px; }
+        .ring .donut-center-val { font-size: 21px; }
+        .ring .donut-center-sub { font-size: 10.5px; }
+        .ring-legend { flex: 1 1 172px; width: auto; min-width: 0; gap: 1px; }
+        .ring-legend li { grid-template-columns: 10px 1fr auto 42px; gap: 7px; padding: 3px 7px; font-size: 12px; }
+        .agv-section-header { margin-bottom: 10px; }
+        .agv-card { padding: 10px 14px; gap: 6px; }
+        @media (max-width: 1080px) { .charts-grid { grid-template-columns: 1fr; } }
+        @media (max-width: 860px) { .sidebar { margin: 12px; top: 0; height: calc(100vh - 24px); } .main-workspace { padding: 14px 12px 20px; } }
+        @media (min-width: 1081px) {
+            .main-workspace { min-height: 100vh; padding-bottom: 14px; }
+            .charts-grid { flex: 1 0 auto; }
+        }
+        @media (min-width: 1081px) and (min-height: 860px) {
+            .donut-container { flex-direction: column; flex-wrap: nowrap; justify-content: center; gap: 20px; }
+            .ring { width: 220px; }
+            .ring .donut-center-val { font-size: 29px; }
+            .ring .donut-center-sub { font-size: 12px; }
+            .ring-legend { flex: none; width: 100%; gap: 3px; }
+            .ring-legend li { padding: 5px 10px; font-size: 12.5px; }
+        }
+        .page-subtitle { display: none; }
+        .page-title { font-size: 21px; }
+    </style>
+<link rel="stylesheet" href="/app/glass_night.css">
+<link rel="stylesheet" href="/app/glass_lang.css">
+<script>window.TMLINK = { 'Tạo tác vụ': '/app/taskcreate.html', 'Danh sách tác vụ': '/app/tasklist.html', 'Thực hiện tác vụ': '/app/monitor.html', 'Mô phỏng Fleet': '/app/simfleet.html' };</script>
+</head>
+<body>
+    <div class="backdrop" aria-hidden="true"></div>
+    <div class="app-shell">
+        <!-- ==================================================================
+             LEFT FLOATING NEUMORPHIC SIDEBAR
+             ================================================================== -->
+        <aside class="sidebar" id="sidebar">
+            <div class="sidebar-top">
+                <!-- Top Brand Header with TOT Interlocking Circular Icon -->
+                <div class="brand-header">
+                    <img class="brand-logo" src="/assets/icon.png" alt="">
+                    <span class="brand-title">TOT ACS</span>
+                </div>
+
+                <!-- Navigation Section 1: ĐIỀU HÀNH -->
+                <div class="nav-group">
+                    <div class="nav-group-label">ĐIỀU HÀNH</div>
+                    <button type="button" class="nav-item is-active" data-nav="Trang chủ">
+                        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M3 9.5L12 3l9 6.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1V9.5z" />
+                        </svg>
+                        <span>Trang chủ</span>
+                    </button>
+                    <button type="button" class="nav-item" data-nav="Bản đồ" aria-expanded="false">
+                        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6" />
+                            <line x1="8" y1="2" x2="8" y2="18" />
+                            <line x1="16" y1="6" x2="16" y2="22" />
+                        </svg>
+                        <span>Bản đồ</span>
+                        <svg class="chev" viewBox="0 0 24 24" fill="none" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                    </button>
+                    <div class="nav-sub"><div><button type="button" class="nav-item" data-nav="Tạo bản đồ" data-parent="Bản đồ"><span>Tạo bản đồ</span></button><button type="button" class="nav-item" data-nav="Bản đồ theo dõi" data-parent="Bản đồ"><span>Bản đồ theo dõi</span></button></div></div>
+                    <button type="button" class="nav-item" data-nav="Quản lý tác vụ" aria-expanded="false">
+                        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <line x1="8" y1="6" x2="21" y2="6" />
+                            <line x1="8" y1="12" x2="21" y2="12" />
+                            <line x1="8" y1="18" x2="21" y2="18" />
+                            <circle cx="4" cy="6" r="1" fill="currentColor" />
+                            <circle cx="4" cy="12" r="1" fill="currentColor" />
+                            <circle cx="4" cy="18" r="1" fill="currentColor" />
+                        </svg>
+                        <span>Quản lý tác vụ</span>
+                        <svg class="chev" viewBox="0 0 24 24" fill="none" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                    </button>
+                    <div class="nav-sub"><div><button type="button" class="nav-item" data-nav="Tạo tác vụ" data-parent="Quản lý tác vụ"><span>Tạo tác vụ</span></button><button type="button" class="nav-item" data-nav="Danh sách tác vụ" data-parent="Quản lý tác vụ"><span>Danh sách tác vụ</span></button><button type="button" class="nav-item" data-nav="Thực hiện tác vụ" data-parent="Quản lý tác vụ"><span>Thực hiện tác vụ</span></button><button type="button" class="nav-item" data-nav="Mô phỏng Fleet" data-parent="Quản lý tác vụ"><span>Mô phỏng Fleet</span></button></div></div>
+                    <button type="button" class="nav-item" data-nav="Quản lý AGV">
+                        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="4" y="4" width="16" height="16" rx="2" />
+                            <rect x="9" y="9" width="6" height="6" />
+                            <line x1="9" y1="1" x2="9" y2="4" /><line x1="15" y1="1" x2="15" y2="4" />
+                            <line x1="9" y1="20" x2="9" y2="23" /><line x1="15" y1="20" x2="15" y2="23" />
+                            <line x1="20" y1="9" x2="23" y2="9" /><line x1="20" y1="14" x2="23" y2="14" />
+                            <line x1="1" y1="9" x2="4" y2="9" /><line x1="1" y1="14" x2="4" y2="14" />
+                        </svg>
+                        <span>Quản lý AGV</span>
+                    </button>
+                    <button type="button" class="nav-item" data-nav="Thang máy & Cửa">
+                        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="3" y="3" width="18" height="18" rx="2" />
+                            <line x1="12" y1="3" x2="12" y2="21" />
+                            <polyline points="8 10 6 12 8 14" />
+                            <polyline points="16 10 18 12 16 14" />
+                        </svg>
+                        <span>Thang máy &amp; Cửa</span>
+                    </button>
+                </div>
+
+                <!-- Navigation Section 2: HỆ THỐNG -->
+                <div class="nav-group">
+                    <div class="nav-group-label">HỆ THỐNG</div>
+                    <button type="button" class="nav-item" data-nav="Nhật ký" aria-expanded="false">
+                        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                            <polyline points="14 2 14 8 20 8" />
+                            <line x1="16" y1="13" x2="8" y2="13" />
+                            <line x1="16" y1="17" x2="8" y2="17" />
+                        </svg>
+                        <span>Nhật ký</span>
+                        <svg class="chev" viewBox="0 0 24 24" fill="none" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                    </button>
+                    <div class="nav-sub"><div><button type="button" class="nav-item" data-nav="Lịch sử hoạt động" data-parent="Nhật ký"><span>Lịch sử hoạt động</span></button><button type="button" class="nav-item" data-nav="Logs" data-parent="Nhật ký"><span>Logs</span></button></div></div>
+                    <button type="button" class="nav-item" data-nav="Cài đặt" aria-expanded="false">
+                        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="12" cy="12" r="3" />
+                            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.09a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+                        </svg>
+                        <span>Cài đặt</span>
+                        <svg class="chev" viewBox="0 0 24 24" fill="none" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                    </button>
+                    <div class="nav-sub"><div><button type="button" class="nav-item" data-nav="Tích hợp hệ thống" data-parent="Cài đặt"><span>Tích hợp hệ thống</span></button><button type="button" class="nav-item" data-nav="Kết nối Broker" data-parent="Cài đặt"><span>Kết nối Broker</span></button></div></div>
+                    <button type="button" class="nav-item" data-nav="Thống kê">
+                        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <line x1="18" y1="20" x2="18" y2="10" />
+                            <line x1="12" y1="20" x2="12" y2="4" />
+                            <line x1="6" y1="20" x2="6" y2="14" />
+                        </svg>
+                        <span>Thống kê</span>
+                    </button>
+                    <button type="button" class="nav-item" data-nav="Trợ giúp">
+                        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="12" cy="12" r="10" />
+                            <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
+                            <line x1="12" y1="17" x2="12.01" y2="17" />
+                        </svg>
+                        <span>Trợ giúp</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Bottom Sidebar Widgets -->
+            <div class="sidebar-bottom">
+                <!-- Inset Operator Profile Pill -->
+                <div class="profile-pill">
+                    <div class="avatar-badge">AD</div>
+                    <div class="profile-info">
+                        <div class="profile-name">Quản trị viên</div>
+                        <div class="profile-email">operator@tot360.com.vn</div>
+                    </div>
+                    <button type="button" class="profile-more" title="Tùy chọn tài khoản" id="profile-more" aria-haspopup="true">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+                            <circle cx="12" cy="5" r="2" />
+                            <circle cx="12" cy="12" r="2" />
+                            <circle cx="12" cy="19" r="2" />
+                        </svg>
+                    </button>
+                    <div class="profile-menu" id="profile-menu" hidden><button type="button" id="logout">Đăng xuất</button></div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- ==================================================================
+             MAIN CONTENT AREA
+             ================================================================== -->
+        <main class="main-workspace">
+            <!-- Top Header Bar -->
+            <header class="topbar">
+                <div class="topbar-left">
+                    <button type="button" class="mobile-menu-btn" id="mobile-menu-btn" aria-label="Mở menu">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+                            <line x1="3" y1="6" x2="21" y2="6" />
+                            <line x1="3" y1="12" x2="21" y2="12" />
+                            <line x1="3" y1="18" x2="21" y2="18" />
+                        </svg>
+                    </button>
+                    <div>
+                        <h1 class="page-title" id="main-page-title">Tổng quan hệ thống</h1>
+                        <p class="page-subtitle" id="main-page-subtitle">Hệ thống điều khiển AGV (ACS) · Nhiệm vụ — Tháng này</p>
+                    </div>
+                </div>
+
+                <div class="topbar-actions">
+                    <!-- Lucian UX/UI Prompt #448 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#448 -->
+                <div id="lang-picker" class="u448">
+                    <button type="button" class="u448-b" aria-haspopup="listbox" aria-expanded="false" aria-controls="u448-list">
+                        <span class="u448-g" aria-hidden="true"><svg viewBox="0 0 22 22"><defs><clipPath id="u448-clip"><circle cx="11" cy="11" r="8.6"/></clipPath></defs><circle cx="11" cy="11" r="8.6"/><g clip-path="url(#u448-clip)"><g class="mer"><path d="M-13 2.4c-4.2 2.6-4.2 14.6 0 17.2M-13 2.4c4.2 2.6 4.2 14.6 0 17.2M-5 2.4c-4.2 2.6-4.2 14.6 0 17.2M-5 2.4c4.2 2.6 4.2 14.6 0 17.2M3 2.4c-4.2 2.6-4.2 14.6 0 17.2M3 2.4c4.2 2.6 4.2 14.6 0 17.2M11 2.4c-4.2 2.6-4.2 14.6 0 17.2M11 2.4c4.2 2.6 4.2 14.6 0 17.2M19 2.4c-4.2 2.6-4.2 14.6 0 17.2M19 2.4c4.2 2.6 4.2 14.6 0 17.2M27 2.4c-4.2 2.6-4.2 14.6 0 17.2M27 2.4c4.2 2.6 4.2 14.6 0 17.2"/></g><path d="M2.6 8.2h16.8M2.6 13.8h16.8"/></g></svg></span>
+                        <span class="u448-lb"><span lang="vi">Tiếng Việt</span></span>
+                        <svg class="u448-cv" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.6 6 7.6l3-3"/></svg>
+                    </button>
+                    <ul id="u448-list" class="u448-p" role="listbox" aria-label="Ngôn ngữ" tabindex="-1">
+                        <li id="u448-vi" class="u448-o" role="option" lang="vi" data-code="vi" aria-selected="true" style="--i:0"><span>Tiếng Việt</span><em>VI</em><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-6.5"/></svg></li>
+                        <li id="u448-en" class="u448-o" role="option" lang="en" data-code="en" aria-selected="false" style="--i:1"><span>English</span><em>EN</em><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-6.5"/></svg></li>
+                    </ul>
+                    <p class="u448-live" role="status"></p>
+                </div>
+                <!-- Lucian UX/UI Prompt #021 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#021 -->
+                <div id="sky-switch" class="u021 is-night">
+                    <button type="button" id="theme-toggle" class="u021-sw" role="switch" aria-checked="true" aria-label="Chế độ ban đêm">
+                        <span class="u021-halo" aria-hidden="true"><i></i><i></i><i></i></span>
+                        <span class="u021-stars" aria-hidden="true">
+                            <i style="left:30px;top:20px"></i><i style="left:58px;top:56px;animation-delay:-.6s;width:3px;height:3px"></i><i style="left:86px;top:26px;animation-delay:-1.2s"></i><i style="left:44px;top:72px;animation-delay:-1.8s;width:3px;height:3px"></i><i style="left:110px;top:60px;animation-delay:-.9s;width:2px;height:2px"></i><i style="left:20px;top:46px;animation-delay:-1.5s;width:2px;height:2px"></i>
+                        </span>
+                        <span class="u021-clouds" aria-hidden="true"><i></i><i></i></span>
+                        <span class="u021-knob" aria-hidden="true"><span class="u021-moon"><i></i><i></i><i></i></span></span>
+                    </button>
+                </div>
+                    <!-- Circular Raised Notification Bell -->
+                    <button type="button" class="bell-btn" id="bell-btn" aria-label="Thông báo">
+                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+                            <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+                        </svg>
+                        <span class="bell-dot"></span>
+                    </button>
+
+                </div>
+            </header>
+
+            <div class="dash-empty"><p>Trang này sẽ được thiết kế theo cùng kiểu sau khi bạn duyệt trang chủ.</p></div>
+
+            <!-- ==============================================================
+                 ROW 1: 6 KPI METRIC CARDS
+                 ============================================================== -->
+            <section class="kpi-grid" aria-label="Chỉ số tổng quan">
+                <!-- 1. TỔNG NHIỆM VỤ -->
+                <article class="kpi-card">
+                    <div class="kpi-header">
+                        <div class="kpi-icon is-cyan">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                <polygon points="12 2 2 7 12 12 22 7 12 2" />
+                                <polyline points="2 17 12 22 22 17" />
+                                <polyline points="2 12 12 17 22 12" />
+                            </svg>
+                        </div>
+                        <h2 class="kpi-title">TỔNG NHIỆM VỤ</h2>
+                    </div>
+                    <div class="kpi-footer">
+                        <span class="kpi-value" id="kpi-total">269</span>
+                        <span class="kpi-pill is-teal">Tháng này</span>
+                    </div>
+                </article>
+
+                <!-- 2. HOÀN THÀNH -->
+                <article class="kpi-card">
+                    <div class="kpi-header">
+                        <div class="kpi-icon is-emerald">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                                <polyline points="20 6 9 17 4 12" />
+                            </svg>
+                        </div>
+                        <h2 class="kpi-title">HOÀN THÀNH</h2>
+                    </div>
+                    <div class="kpi-footer">
+                        <span class="kpi-value" id="kpi-done">243</span>
+                        <span class="kpi-pill is-green" id="kpi-done-pill">↑ 90% tổng</span>
+                    </div>
+                </article>
+
+                <!-- 3. THẤT BẠI -->
+                <article class="kpi-card">
+                    <div class="kpi-header">
+                        <div class="kpi-icon is-rose">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                                <circle cx="12" cy="12" r="9" />
+                                <line x1="12" y1="8" x2="12" y2="12" />
+                                <line x1="12" y1="16" x2="12.01" y2="16" />
+                            </svg>
+                        </div>
+                        <h2 class="kpi-title">THẤT BẠI</h2>
+                    </div>
+                    <div class="kpi-footer">
+                        <span class="kpi-value" id="kpi-failed">0</span>
+                        <span class="kpi-pill is-neutral">0% lỗi</span>
+                    </div>
+                </article>
+
+                <!-- 4. ĐÃ HỦY -->
+                <article class="kpi-card">
+                    <div class="kpi-header">
+                        <div class="kpi-icon is-amber">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                                <circle cx="12" cy="12" r="9" />
+                                <line x1="15" y1="9" x2="9" y2="15" />
+                                <line x1="9" y1="9" x2="15" y2="15" />
+                            </svg>
+                        </div>
+                        <h2 class="kpi-title">ĐÃ HỦY</h2>
+                    </div>
+                    <div class="kpi-footer">
+                        <span class="kpi-value" id="kpi-cancelled">26</span>
+                        <span class="kpi-pill is-amber" id="kpi-cancel-pill">9.7% tổng</span>
+                    </div>
+                </article>
+
+                <!-- 5. ĐANG CHẠY -->
+                <article class="kpi-card">
+                    <div class="kpi-header">
+                        <div class="kpi-icon is-gold">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                                <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+                            </svg>
+                        </div>
+                        <h2 class="kpi-title">ĐANG CHẠY</h2>
+                    </div>
+                    <div class="kpi-footer">
+                        <span class="kpi-value" id="kpi-running">0</span>
+                        <span class="kpi-pill is-gold" id="kpi-running-pill">Sẵn sàng</span>
+                    </div>
+                </article>
+
+                <!-- 6. TG TRUNG BÌNH -->
+                <article class="kpi-card">
+                    <div class="kpi-header">
+                        <div class="kpi-icon is-violet">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                                <circle cx="12" cy="12" r="9" />
+                                <polyline points="12 7 12 12 15 14" />
+                            </svg>
+                        </div>
+                        <h2 class="kpi-title">TG TRUNG BÌNH</h2>
+                    </div>
+                    <div class="kpi-footer">
+                        <span class="kpi-value" id="kpi-avg">24s</span>
+                        <span class="kpi-pill is-violet">mỗi lệnh</span>
+                    </div>
+                </article>
+            </section>
+
+            <!-- ==============================================================
+                 ROW 2: ASYMMETRIC CHARTS (AREA LINE CHART + DONUT CHART)
+                 ============================================================== -->
+            <section class="charts-grid">
+                <!-- Left Card: Nhiệm vụ theo ngày -->
+                <article class="panel-card">
+                    <div class="panel-header">
+                        <div>
+                            <h2 class="panel-title">Nhiệm vụ theo ngày</h2>
+                            <p class="panel-subtitle">Thống kê lệnh hoàn thành &amp; thất bại/hủy</p>
+                        </div>
+
+                        <!-- Inset Timeframe Switcher -->
+                        <div class="segmented-control" role="tablist" aria-label="Khung thời gian">
+                            <button type="button" class="seg-btn is-active" data-range="month">Tháng này</button>
+                            <button type="button" class="seg-btn" data-range="week">7 ngày</button>
+                            <button type="button" class="seg-btn" data-range="year">Năm này</button>
+                        </div>
+                    </div>
+
+                    <div class="chart-mini-legend">
+                        <span><i class="legend-dot" style="background: #157a6e;"></i>Hoàn thành</span>
+                        <span><i class="legend-dot" style="background: #cf5663;"></i>Thất bại/Hủy</span>
+                    </div>
+
+                    <div class="area-chart-wrap" id="area-chart-wrap">
+                        <!-- Floating Neumorphic Tooltip -->
+                        <div class="chart-tooltip" id="chart-tooltip">
+                            <div class="tooltip-date" id="tooltip-date">12/01</div>
+                            <div class="tooltip-metrics" id="tooltip-metrics">
+                                <span style="color: #136f63;">● Hoàn thành: 241</span>
+                                <span style="color: #cf5663;">| Hủy: 22</span>
+                            </div>
+                        </div>
+
+                        <svg class="area-chart-svg" id="area-chart-svg" viewBox="0 0 680 235" preserveAspectRatio="none">
+                            <defs>
+                                <linearGradient id="emeraldAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                                    <stop offset="0%" stop-color="#157a6e" stop-opacity="0.32" />
+                                    <stop offset="85%" stop-color="#157a6e" stop-opacity="0.04" />
+                                    <stop offset="100%" stop-color="#157a6e" stop-opacity="0" />
+                                </linearGradient>
+                            </defs>
+
+                            <!-- Gridlines & Axis Labels Layer -->
+                            <g id="chart-grid-layer"></g>
+                            <!-- Vertical Hover Guide Line -->
+                            <line id="hover-guide" x1="120" y1="24" x2="120" y2="196" stroke="#136f63" stroke-width="1.3" stroke-dasharray="4 4" opacity="0.45" />
+                            <!-- Area & Spline Curves Layer -->
+                            <g id="chart-paths-layer"></g>
+                            <!-- Interactive Nodes Layer -->
+                            <g id="chart-nodes-layer"></g>
+                        </svg>
+                    </div>
+                </article>
+
+                <!-- Right Card: Phân bổ trạng thái (Donut Chart) -->
+                <article class="panel-card">
+                    <div class="panel-header">
+                        <div>
+                            <h2 class="panel-title">Phân bổ trạng thái</h2>
+                            <p class="panel-subtitle">Tỷ lệ nhiệm vụ trong kỳ</p>
+                        </div>
+                    </div>
+
+                    <div class="donut-container">
+                        <div class="ring">
+                            <svg id="ring" viewBox="0 0 200 200" role="img" aria-label="Phân bổ trạng thái"></svg>
+                            <div class="donut-center">
+                                <div class="donut-center-val" id="ring-val"></div>
+                                <div class="donut-center-sub" id="ring-sub"></div>
+                            </div>
+                        </div>
+                        <ul class="ring-legend" id="ring-legend"></ul>
+                    </div>
+                </article>
+            </section>
+
+            <!-- ==============================================================
+                 ROW 3: BOTTOM SECTION — TRẠNG THÁI AGV
+                 ============================================================== -->
+            <section class="panel-card">
+                <div class="agv-section-header">
+                    <div class="agv-title-group">
+                        <h2 class="panel-title">Trạng thái AGV</h2>
+                        <span class="online-badge" id="online-badge">
+                            <span class="status-dot" id="online-dot"></span>
+                            <span id="online-count-text">0/4 online</span>
+                        </span>
+                    </div>
+                </div>
+
+                <div class="agv-grid" id="agv-grid">
+                    <!-- Rendered dynamically via JS -->
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- ======================================================================
+         TOAST NOTIFICATION
+         ====================================================================== -->
+    <div class="toast" id="toast" role="status" aria-live="polite">
+        <span class="toast-dot"></span>
+        <span id="toast-message">Thông báo hệ thống</span>
+    </div>
+
+    <!-- ======================================================================
+         JAVASCRIPT: INTERACTIVE CHARTS, LIVE SIMULATION & TASK DISPATCH
+         ====================================================================== -->
+    <script>
+        /* --------------------------------------------------------------------
+           1. APPLICATION STATE
+           -------------------------------------------------------------------- */
+        const API = 'http://' + (location.hostname || 'localhost') + ':8000';
+        const state = { total: 0, done: 0, failed: 0, cancelled: 0, queued: 0, running: 0, avgSec: null, isOnline: false, online: 0, timeframe: 'month', searchQuery: '', fleet: [] };
+        const blank = () => [{ label: '', done: 0, fail: 0 }, { label: '', done: 0, fail: 0 }];
+        const CHART_DATASETS = { month: blank(), week: blank(), year: blank() };
+        const isEn = () => (new URLSearchParams(location.search).get('lang') || (() => { try { return localStorage.getItem('glassLang'); } catch (e) { return null; } })()) === 'en';
+        const isoDay = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        function fmtDur(sec) {
+            if (!sec) return '—';
+            sec = Math.round(sec);
+            if (sec < 60) return `${sec}s`;
+            const m = Math.floor(sec / 60), s2 = sec % 60;
+            if (m < 60) return isEn() ? `${m}m${String(s2).padStart(2, '0')}s` : `${m}p${String(s2).padStart(2, '0')}s`;
+            return isEn() ? `${Math.floor(m / 60)}h${String(m % 60).padStart(2, '0')}m` : `${Math.floor(m / 60)}g${String(m % 60).padStart(2, '0')}p`;
+        }
+        const getJson = async (path) => { const r = await fetch(API + path); if (!r.ok) throw new Error(r.status); return r.json(); };
+        const rangeUrl = (range) => {
+            if (range === 'year') return '/api/statistics/tasks?period=year';
+            if (range === 'week') { const to = new Date(), from = new Date(); from.setDate(to.getDate() - 6); return `/api/statistics/tasks?period=custom&date_from=${isoDay(from)}&date_to=${isoDay(to)}`; }
+            return '/api/statistics/tasks?period=month';
+        };
+        // the two charts of the same page: KPIs and ring always show this month (or the year while the month is still empty)
+        async function loadKpis() {
+            let d = await getJson(rangeUrl('month'));
+            if (!(d.summary && d.summary.total)) { const y = await getJson(rangeUrl('year')); if (y.summary && y.summary.total) d = y; }
+            const s = d.summary || {};
+            Object.assign(state, { total: s.total || 0, done: s.completed || 0, failed: s.failed || 0, cancelled: s.cancelled || 0, running: s.running || 0, queued: s.queued || 0, avgSec: s.avg_duration_s });
+            syncMetricsUI();
+        }
+        async function loadChart(range) {
+            const d = await getJson(rangeUrl(range));
+            let pts = (d.by_day || []).map((x) => ({ label: x.day.slice(5).replace('-', '/'), done: x.completed || 0, fail: x.failed || 0 }));
+            while (pts.length < 2) pts.unshift({ label: '', done: 0, fail: 0 });   // the line needs two points to be drawn
+            CHART_DATASETS[range] = pts;
+            if (state.timeframe === range) renderAreaChart(range);
+        }
+        async function loadFleet() {
+            const d = await getJson('/api/execute/agv-list');
+            const list = (d.agvs || []).slice().sort((a, b) => (a.connection === 'ONLINE' ? 0 : 1) - (b.connection === 'ONLINE' ? 0 : 1) || String(a.agv_id).localeCompare(String(b.agv_id), undefined, { numeric: true }));
+            state.fleet = list.map((a) => ({ id: a.agv_id, online: a.connection === 'ONLINE', node: a.current_node ? `Node ${a.current_node}` : '—', battery: Math.max(0, Math.min(100, Math.round(a.battery == null ? 0 : a.battery))),
+                task: a.driving ? 'Đang chạy' : (a.is_busy ? 'Đang chờ' : 'Sẵn sàng') }));
+            state.online = state.fleet.filter((a) => a.online).length;
+            renderFleetCards();
+        }
+        async function refreshHome() {
+            const run = (fn) => fn().catch(() => {});
+            await Promise.all([run(loadKpis), run(() => loadChart(state.timeframe)), run(loadFleet)]);
+        }
+
+        /* --------------------------------------------------------------------
+           2. TOAST HELPER
+           -------------------------------------------------------------------- */
+        let toastTimer = null;
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-message').textContent = msg;
+            toast.classList.add('is-visible');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.classList.remove('is-visible');
+            }, 2800);
+        }
+
+        /* --------------------------------------------------------------------
+           3. SIDEBAR NAVIGATION & MOBILE DRAWER
+           -------------------------------------------------------------------- */
+        const sidebar = document.getElementById('sidebar');
+        const navItems = document.querySelectorAll('.nav-item');
+
+        navItems.forEach((btn) => {
+            btn.addEventListener('click', () => {
+                if (btn.hasAttribute('aria-expanded')) {
+                    const open = btn.getAttribute('aria-expanded') !== 'true';
+                    btn.setAttribute('aria-expanded', String(open));
+                    btn.nextElementSibling.classList.toggle('is-open', open);
+                    return;
+                }
+                navItems.forEach((item) => item.classList.remove('is-active'));
+                btn.classList.add('is-active');
+
+                const name = btn.dataset.nav;
+                if (name === 'Tạo bản đồ') { location.href = '/app/map.html'; return; }
+                if (name === 'Thang máy & Cửa') { location.href = '/app/elevator.html'; return; }
+                if (name === 'Lịch sử hoạt động' || name === 'Logs') { location.href = '/app/journal.html?tab=' + (name === 'Logs' ? 'logs' : 'history'); return; }
+                if (({ 'Tích hợp hệ thống': 'integration', 'Kết nối Broker': 'broker' })[name]) { location.href = '/app/settings.html?tab=' + ({ 'Tích hợp hệ thống': 'integration', 'Kết nối Broker': 'broker' })[name]; return; }
+                if (TMLINK[name]) { if (TMLINK[name] === '/app/monitor.html') window.open('/app/monitor.html', '_blank'); else location.href = TMLINK[name]; return; }
+                if (name === 'Trợ giúp') { location.href = '/app/help.html'; return; }
+                if (name === 'Thống kê') { location.href = '/app/statistics.html'; return; }
+                if (name === 'Quản lý AGV') { location.href = '/app/agv.html'; return; }
+                if (name === 'Bản đồ theo dõi') { window.open('/app/monitor.html', '_blank'); return; }
+                const home = name === 'Trang chủ';
+                document.querySelector('.main-workspace').classList.toggle('is-other', !home);
+                document.getElementById('main-page-title').textContent = home ? 'Tổng quan hệ thống' : name;
+                document.getElementById('main-page-subtitle').textContent = home
+                    ? 'Hệ thống điều khiển AGV (ACS) · Nhiệm vụ — Tháng này'
+                    : `Hệ thống điều khiển AGV (ACS) · ${btn.dataset.parent || name}`;
+                sidebar.classList.remove('is-open');
+                if (home) renderAreaChart(state.timeframe);
+            });
+        });
+
+        const profileMenu = document.getElementById('profile-menu');
+        document.getElementById('profile-more').addEventListener('click', () => { profileMenu.hidden = !profileMenu.hidden; });
+        document.addEventListener('pointerdown', (e) => {
+            if (!e.target.closest('.profile-pill')) profileMenu.hidden = true;
+            if (!e.target.closest('#sidebar, #mobile-menu-btn')) sidebar.classList.remove('is-open');
+        });
+        document.getElementById('logout').addEventListener('click', () => { profileMenu.hidden = true; location.href = '/'; });
+
+        document.getElementById('mobile-menu-btn').addEventListener('click', () => {
+            sidebar.classList.toggle('is-open');
+        });
+
+        document.getElementById('bell-btn').addEventListener('click', () => {
+            showToast('Hệ thống ổn định · Không có cảnh báo lỗi AGV');
+        });
+
+        /* --------------------------------------------------------------------
+           4. RENDER KPIs, SIDEBAR COMPLETION & DONUT CHART
+           -------------------------------------------------------------------- */
+        function syncMetricsUI() {
+            const completionPct = state.total > 0 ? Math.round((state.done / state.total) * 100) : 0;
+            const completionExact = state.total > 0 ? ((state.done / state.total) * 100).toFixed(1) : '0.0';
+            const cancelExact = state.total > 0 ? ((state.cancelled / state.total) * 100).toFixed(1) : '0.0';
+
+            // KPI Cards
+            document.getElementById('kpi-total').textContent = state.total;
+            document.getElementById('kpi-done').textContent = state.done;
+            document.getElementById('kpi-done-pill').textContent = `↑ ${completionPct}% tổng`;
+            document.getElementById('kpi-failed').textContent = state.failed;
+            document.getElementById('kpi-cancelled').textContent = state.cancelled;
+            document.getElementById('kpi-cancel-pill').textContent = `${cancelExact}% tổng`;
+            document.getElementById('kpi-running').textContent = state.running;
+            document.getElementById('kpi-running-pill').textContent = state.running > 0 ? 'Đang thực thi' : 'Sẵn sàng';
+            document.getElementById('kpi-avg').textContent = fmtDur(state.avgSec);
+
+            renderRing();
+        }
+
+        const RING = [['done', 'Hoàn thành'], ['failed', 'Thất bại'], ['cancelled', 'Đã hủy'], ['running', 'Đang chạy'], ['queued', 'Đang chờ']];
+        let ringFocus = null;
+
+        function ringShare(n) { return state.total > 0 ? n / state.total * 100 : 0; }
+
+        function renderRing() {
+            const R = 76, WIDTH = 20, GAP = 5, C = 2 * Math.PI * R;
+            const counts = RING.map(([key]) => state[key] || 0);
+            const used = counts.filter((n) => n > 0).length;
+            // every non-empty status gets at least a dot; the large ones give up the room
+            const min = WIDTH + GAP;
+            let lengths = counts.map((n) => n > 0 ? Math.max(min, n / Math.max(1, state.total) * C) : 0);
+            const spare = lengths.reduce((a, l) => a + (l > min ? l - min : 0), 0);
+            const excess = lengths.reduce((a, l) => a + l, 0) - C;
+            if (excess > 0 && spare > 0) lengths = lengths.map((l) => l > min ? l - excess * (l - min) / spare : l);
+            let at = 0;
+            const arcs = RING.map(([key], i) => {
+                if (!counts[i]) return '';
+                const length = used > 1 ? Math.max(0.01, lengths[i] - WIDTH - GAP) : C;
+                const offset = used > 1 ? at + (WIDTH + GAP) / 2 : 0;
+                at += lengths[i];
+                return `<circle class="arc" data-key="${key}" cx="100" cy="100" r="${R}" style="--c:var(--s-${key})" stroke-dasharray="${length} ${C}" stroke-dashoffset="${-offset}"/>`;
+            }).join('');
+            document.getElementById('ring').innerHTML = `<circle class="ring-bed" cx="100" cy="100" r="${R}"/><circle class="ring-inner" cx="100" cy="100" r="56"/><g transform="rotate(-90 100 100)">${arcs}</g>`;
+            document.getElementById('ring-legend').innerHTML = RING.map(([key, name], i) =>
+                `<li data-key="${key}" tabindex="0" class="${counts[i] ? '' : 'is-zero'}" style="--c:var(--s-${key})"><i></i><span>${name}</span><b>${counts[i]}</b><em>${ringShare(counts[i]).toFixed(1)}%</em></li>`).join('');
+            focusRing(ringFocus);
+        }
+
+        function focusRing(key) {
+            ringFocus = key;
+            const shown = key || 'done';
+            const name = RING.find((r) => r[0] === shown)[1];
+            document.getElementById('ring-val').textContent = `${Math.round(ringShare(state[shown] || 0) * 10) / 10}%`;
+            document.getElementById('ring-sub').textContent = name;
+            document.querySelector('.donut-container').classList.toggle('has-focus', !!key);
+            document.querySelectorAll('.arc, #ring-legend li').forEach((el) => el.classList.toggle('is-on', el.dataset.key === key));
+        }
+
+        const ringBox = () => document.querySelector('.donut-container');
+        for (const type of ['pointerover', 'focusin']) {
+            document.addEventListener(type, (e) => {
+                const hit = e.target.closest && e.target.closest('.donut-container [data-key]');
+                const key = hit ? hit.dataset.key : null;
+                if (ringBox().contains(e.target) && key !== ringFocus) focusRing(key);
+            });
+        }
+        ringBox().addEventListener('pointerleave', () => focusRing(null));
+        ringBox().addEventListener('focusout', () => focusRing(null));
+
+        /* --------------------------------------------------------------------
+           5. INTERACTIVE SVG SMOOTH SPLINE AREA CHART
+           -------------------------------------------------------------------- */
+        const svgNS = 'http://www.w3.org/2000/svg';
+        let activeNodeIndex = 0;
+
+        function buildSmoothPath(points) {
+            if (points.length === 0) return '';
+            if (points.length === 1) return `M ${points[0].x} ${points[0].y}`;
+
+            let d = `M ${points[0].x.toFixed(1)} ${points[0].y.toFixed(1)}`;
+            for (let i = 0; i < points.length - 1; i++) {
+                const p0 = points[i === 0 ? i : i - 1];
+                const p1 = points[i];
+                const p2 = points[i + 1];
+                const p3 = points[i + 2 < points.length ? i + 2 : i + 1];
+
+                const cp1x = p1.x + (p2.x - p0.x) / 6;
+                const cp1y = Math.min(Math.max(p1.y, p2.y), p1.y + (p2.y - p0.y) / 6);
+                const cp2x = p2.x - (p3.x - p1.x) / 6;
+                const cp2y = Math.min(Math.max(p1.y, p2.y), p2.y - (p3.y - p1.y) / 6);
+
+                d += ` C ${cp1x.toFixed(1)} ${cp1y.toFixed(1)}, ${cp2x.toFixed(1)} ${cp2y.toFixed(1)}, ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`;
+            }
+            return d;
+        }
+
+        const plotHeightFor = (h) => h - 18 - 28;
+
+        function renderAreaChart(rangeKey) {
+            const data = CHART_DATASETS[rangeKey] || CHART_DATASETS.month;
+            const gridLayer = document.getElementById('chart-grid-layer');
+            const pathsLayer = document.getElementById('chart-paths-layer');
+            const nodesLayer = document.getElementById('chart-nodes-layer');
+
+            gridLayer.innerHTML = '';
+            pathsLayer.innerHTML = '';
+            nodesLayer.innerHTML = '';
+
+            const padLeft = 46;
+            const padRight = 26;
+            const padTop = 18;
+            const padBottom = 28;
+            const wrap = document.getElementById('area-chart-wrap');
+            const width = wrap.clientWidth || 680;
+            const height = wrap.clientHeight || 235;
+            document.getElementById('area-chart-svg').setAttribute('viewBox', `0 0 ${width} ${height}`);
+            document.getElementById('hover-guide').setAttribute('y1', padTop);
+            document.getElementById('hover-guide').setAttribute('y2', padTop + plotHeightFor(height));
+            const plotW = width - padLeft - padRight;
+            const plotH = height - padTop - padBottom;
+
+            const rawMax = Math.max(...data.map((d) => Math.max(d.done, d.fail)), 10);
+            const maxVal = Math.ceil(rawMax / 40) * 40;
+
+            // Horizontal Gridlines + Y-axis labels
+            const steps = 4;
+            for (let i = 0; i <= steps; i++) {
+                const val = Math.round((maxVal / steps) * i);
+                const y = padTop + plotH - (i / steps) * plotH;
+
+                const line = document.createElementNS(svgNS, 'line');
+                line.setAttribute('x1', padLeft);
+                line.setAttribute('y1', y);
+                line.setAttribute('x2', width - padRight);
+                line.setAttribute('y2', y);
+                line.setAttribute('stroke', 'rgba(132, 148, 138, 0.25)');
+                line.setAttribute('stroke-width', '1');
+                gridLayer.appendChild(line);
+
+                const txt = document.createElementNS(svgNS, 'text');
+                txt.setAttribute('x', padLeft - 10);
+                txt.setAttribute('y', y + 4);
+                txt.setAttribute('text-anchor', 'end');
+                txt.setAttribute('fill', '#7d8d86');
+                txt.setAttribute('font-size', '11');
+                txt.setAttribute('font-weight', '600');
+                txt.textContent = val;
+                gridLayer.appendChild(txt);
+            }
+
+            // Compute coordinates
+            const donePts = data.map((d, idx) => {
+                const x = padLeft + (idx / Math.max(1, data.length - 1)) * plotW;
+                const y = padTop + plotH - (d.done / maxVal) * plotH;
+                return { x, y, ...d };
+            });
+
+            const failPts = data.map((d, idx) => {
+                const x = padLeft + (idx / Math.max(1, data.length - 1)) * plotW;
+                const y = padTop + plotH - (d.fail / maxVal) * plotH;
+                return { x, y, ...d };
+            });
+
+            // X-axis date labels
+            donePts.forEach((pt) => {
+                const lbl = document.createElementNS(svgNS, 'text');
+                lbl.setAttribute('x', pt.x);
+                lbl.setAttribute('y', height - 8);
+                lbl.setAttribute('text-anchor', 'middle');
+                lbl.setAttribute('fill', '#63736c');
+                lbl.setAttribute('font-size', '11.5');
+                lbl.setAttribute('font-weight', '700');
+                lbl.textContent = pt.label;
+                gridLayer.appendChild(lbl);
+            });
+
+            // Emerald Area + Spline Curve
+            const splineD = buildSmoothPath(donePts);
+            const areaD = `${splineD} L ${donePts[donePts.length - 1].x.toFixed(1)} ${padTop + plotH} L ${donePts[0].x.toFixed(1)} ${padTop + plotH} Z`;
+
+            const areaPath = document.createElementNS(svgNS, 'path');
+            areaPath.setAttribute('d', areaD);
+            areaPath.setAttribute('fill', 'url(#emeraldAreaGrad)');
+            pathsLayer.appendChild(areaPath);
+
+            const linePath = document.createElementNS(svgNS, 'path');
+            linePath.setAttribute('d', splineD);
+            linePath.setAttribute('fill', 'none');
+            linePath.setAttribute('stroke', '#157a6e');
+            linePath.setAttribute('stroke-width', '3');
+            linePath.setAttribute('stroke-linecap', 'round');
+            pathsLayer.appendChild(linePath);
+
+            // Coral-Red Fail/Cancel Spline Curve
+            const failD = buildSmoothPath(failPts);
+            const failPath = document.createElementNS(svgNS, 'path');
+            failPath.setAttribute('d', failD);
+            failPath.setAttribute('fill', 'none');
+            failPath.setAttribute('stroke', '#cf5663');
+            failPath.setAttribute('stroke-width', '2.4');
+            failPath.setAttribute('stroke-linecap', 'round');
+            pathsLayer.appendChild(failPath);
+
+            // Interactive Hover Nodes
+            donePts.forEach((pt, idx) => {
+                const fPt = failPts[idx];
+
+                // Fail node dot
+                const failDot = document.createElementNS(svgNS, 'circle');
+                failDot.setAttribute('cx', fPt.x);
+                failDot.setAttribute('cy', fPt.y);
+                failDot.setAttribute('r', '4');
+                failDot.setAttribute('fill', '#ecf0ec');
+                failDot.setAttribute('stroke', '#cf5663');
+                failDot.setAttribute('stroke-width', '2.2');
+                nodesLayer.appendChild(failDot);
+
+                // Done node dot
+                const doneDot = document.createElementNS(svgNS, 'circle');
+                doneDot.setAttribute('cx', pt.x);
+                doneDot.setAttribute('cy', pt.y);
+                doneDot.setAttribute('r', idx === activeNodeIndex ? '6.5' : '4.8');
+                doneDot.setAttribute('fill', '#ecf0ec');
+                doneDot.setAttribute('stroke', '#157a6e');
+                doneDot.setAttribute('stroke-width', '2.8');
+                doneDot.style.transition = 'r 0.15s ease';
+                nodesLayer.appendChild(doneDot);
+
+                // Invisible wide hover hit column
+                const hitCol = document.createElementNS(svgNS, 'rect');
+                const colWidth = plotW / data.length;
+                hitCol.setAttribute('x', pt.x - colWidth / 2);
+                hitCol.setAttribute('y', padTop - 10);
+                hitCol.setAttribute('width', colWidth);
+                hitCol.setAttribute('height', plotH + 20);
+                hitCol.setAttribute('fill', 'transparent');
+                hitCol.style.cursor = 'pointer';
+
+                hitCol.addEventListener('mouseenter', () => {
+                    activeNodeIndex = idx;
+                    updateTooltipPosition(pt, width, height);
+                    nodesLayer.querySelectorAll('circle').forEach((c) => {
+                        if (c.getAttribute('stroke') === '#157a6e') {
+                            c.setAttribute('r', Number(c.getAttribute('cx')) === pt.x ? '6.5' : '4.8');
+                        }
+                    });
+                });
+
+                nodesLayer.appendChild(hitCol);
+            });
+
+            activeNodeIndex = 0;
+            updateTooltipPosition(donePts[0], width, height);
+        }
+
+        function updateTooltipPosition(pt, svgW, svgH) {
+            const tooltip = document.getElementById('chart-tooltip');
+            const guide = document.getElementById('hover-guide');
+
+            document.getElementById('tooltip-date').textContent = pt.label;
+            document.getElementById('tooltip-metrics').innerHTML =
+                `<span style="color: #136f63;">● Hoàn thành: ${pt.done}</span>` +
+                `<span style="color: #cf5663;">| Hủy: ${pt.fail}</span>`;
+
+            guide.setAttribute('x1', pt.x);
+            guide.setAttribute('x2', pt.x);
+
+            const half = tooltip.offsetWidth / 2;
+            const above = pt.y - tooltip.offsetHeight - 14;
+            tooltip.style.transform = 'translateX(-50%)';
+            tooltip.style.left = `${Math.min(svgW - half, Math.max(half, pt.x + (pt.x < svgW / 2 ? half - 10 : 10 - half)))}px`;
+            tooltip.style.top = `${above > -30 ? above : pt.y + 14}px`;
+        }
+
+        // Timeframe Switcher Events
+        document.querySelectorAll('.seg-btn').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.seg-btn').forEach((b) => b.classList.remove('is-active'));
+                btn.classList.add('is-active');
+                state.timeframe = btn.dataset.range;
+                renderAreaChart(state.timeframe);
+                loadChart(state.timeframe).catch(() => {});
+            });
+        });
+
+        /* --------------------------------------------------------------------
+           6. AGV FLEET RENDERING & LIVE ONLINE SIMULATION TOGGLE
+           -------------------------------------------------------------------- */
+        function renderFleetCards() {
+            const grid = document.getElementById('agv-grid');
+            const badge = document.getElementById('online-badge');
+            const dot = document.getElementById('online-dot');
+            const query = state.searchQuery.trim().toLowerCase();
+            const filtered = state.fleet.filter((agv) =>
+                agv.id.toLowerCase().includes(query) || agv.node.toLowerCase().includes(query) || (agv.online ? agv.task : 'ngoại tuyến').toLowerCase().includes(query));
+            const any = state.online > 0;
+            badge.classList.toggle('is-online', any);
+            dot.classList.toggle('is-online', any);
+            document.getElementById('online-count-text').textContent = `${state.online}/${state.fleet.length} online`;
+            grid.innerHTML = filtered.length ? filtered.map((agv) => {
+                const label = agv.online ? agv.task : 'Ngoại tuyến';
+                return `
+                    <div class="agv-card ${agv.online ? 'is-online' : ''}">
+                        <div class="agv-card-top">
+                            <div class="agv-id-wrap">
+                                <span class="status-dot ${agv.online ? 'is-online' : ''}"></span>
+                                <span class="agv-id">${agv.id}</span>
+                            </div>
+                            <span class="agv-state-pill">${label}</span>
+                        </div>
+                        <div class="agv-meta">
+                            <span>Vị trí hiện tại</span>
+                            <span class="agv-node">${agv.node}</span>
+                        </div>
+                        <div class="agv-battery-row">
+                            <div class="agv-battery-header">
+                                <span>Dung lượng pin</span>
+                                <span>${agv.battery}%</span>
+                            </div>
+                            <div class="progress-track">
+                                <div class="battery-fill ${agv.online ? '' : 'is-offline'}" style="width: ${agv.battery}%;"></div>
+                            </div>
+                        </div>
+                    </div>`;
+            }).join('') : '<div class="muted" style="padding:14px;font-size:13px">Không tải được danh sách AGV</div>';
+        }
+
+        // light and tilt follow the pointer over a card
+        const still = matchMedia('(prefers-reduced-motion: reduce)');
+        document.addEventListener('pointermove', (e) => {
+            if (e.pointerType === 'touch' || still.matches) return;
+            for (let card = e.target.closest('.kpi-card, .agv-card, .panel-card'); card; card = card.parentElement.closest('.panel-card')) {
+                const box = card.getBoundingClientRect();
+                const x = (e.clientX - box.left) / box.width;
+                const y = (e.clientY - box.top) / box.height;
+                card.style.setProperty('--mx', `${(x * 100).toFixed(1)}%`);
+                card.style.setProperty('--my', `${(y * 100).toFixed(1)}%`);
+                card.style.setProperty('--rx', `${((0.5 - y) * 7).toFixed(2)}deg`);
+                card.style.setProperty('--ry', `${((x - 0.5) * 7).toFixed(2)}deg`);
+            }
+        });
+
+        /* --------------------------------------------------------------------
+           8. INITIALIZE DASHBOARD ON LOAD
+           -------------------------------------------------------------------- */
+        window.onload = function () {
+            syncMetricsUI();
+            renderAreaChart(state.timeframe);
+            renderFleetCards();
+            refreshHome();
+            setInterval(refreshHome, 10000);
+        };
+    </script>
+
+    <script>
+    (function () {
+        const $ = (id) => document.getElementById(id);
+        const read = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+        const write = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+        const params = new URLSearchParams(location.search);
+        let currentLang = (params.get('lang') || read('glassLang')) === 'en' ? 'en' : 'vi';
+        let currentTheme = (params.get('theme') || read('glassTheme')) === 'night' ? 'night' : 'day';
+        const I18N = { vi: { language: 'Ngôn ngữ', night: 'Chế độ ban đêm' }, en: { language: 'Language', night: 'Night mode' } };
+
+        const EN = {
+            'ĐIỀU HÀNH': 'OPERATIONS', 'HỆ THỐNG': 'SYSTEM', 'Trang chủ': 'Home', 'Bản đồ': 'Map', 'Quản lý tác vụ': 'Task Manager', 'Quản lý AGV': 'AGV Manager', 'Thang máy & Cửa': 'Elevators & Gates',
+            'Nhật ký': 'Log', 'Cài đặt': 'Settings', 'Thống kê': 'Statistics', 'Trợ giúp': 'Help', 'Tạo bản đồ': 'Create Map', 'Bản đồ theo dõi': 'Monitoring Map', 'Tạo tác vụ': 'Create Task',
+            'Danh sách tác vụ': 'Task List', 'Thực hiện tác vụ': 'Execute Task', 'Mô phỏng Fleet': 'Fleet Simulation', 'Lịch sử hoạt động': 'Activity History', 'Tích hợp hệ thống': 'Integration',
+            'Ngôn ngữ': 'Language', 'Kết nối Broker': 'Broker Connection', 'Tỷ lệ hoàn thành': 'Completion rate', 'Quản trị viên': 'Administrator', 'Đăng xuất': 'Logout',
+            'Tổng quan hệ thống': 'System Overview', 'Trang này sẽ được thiết kế theo cùng kiểu sau khi bạn duyệt trang chủ.': 'This page will follow the same style once the home page is approved.',
+            'Tìm kiếm lệnh, mã AGV...': 'Search orders, AGV ID...', 'Thông báo': 'Notifications', 'TỔNG NHIỆM VỤ': 'TOTAL TASKS', 'HOÀN THÀNH': 'COMPLETED', 'THẤT BẠI': 'FAILED', 'ĐÃ HỦY': 'CANCELLED',
+            'ĐANG CHẠY': 'RUNNING', 'TG TRUNG BÌNH': 'AVG. DURATION', 'Tháng này': 'This month', '0% lỗi': '0% errors', 'Sẵn sàng': 'Ready', 'Đang thực thi': 'Executing', 'mỗi lệnh': 'per command',
+            'Nhiệm vụ theo ngày': 'Tasks by Day', 'Thống kê lệnh hoàn thành & thất bại/hủy': 'Completed and failed/cancelled orders', '7 ngày': '7 days', 'Hôm nay': 'Today', 'Năm này': 'This year',
+            'Hoàn thành': 'Completed', 'Thất bại': 'Failed', 'Đang chạy': 'Running', 'Đang chờ': 'Queued', 'Thất bại/Hủy': 'Failed/Cancelled', 'Phân bổ trạng thái': 'Status Distribution', 'Tỷ lệ nhiệm vụ trong kỳ': 'Share of tasks in the period', 'nhiệm vụ': 'tasks', 'Đã hủy': 'Cancelled',
+            'Trạng thái AGV': 'AGV Status', 'Bật mô phỏng Online': 'Simulate online', 'Tắt mô phỏng Online': 'Stop simulation', 'Ngoại tuyến': 'Offline', 'Đang chạy lệnh': 'Running order',
+            'Vị trí hiện tại': 'Current position', 'Dung lượng pin': 'Battery', 'Tạo tác vụ điều phối AGV': 'Dispatch an AGV task', 'Chọn xe AGV': 'AGV', 'Tuyến di chuyển (Điểm đầu → Điểm đích)': 'Route (from → to)',
+            'Ghi chú lệnh (tùy chọn)': 'Note (optional)', 'Ví dụ: Ưu tiên cao - Pallet #14': 'E.g. High priority - Pallet #14', 'Hủy': 'Cancel', 'Phát lệnh ngay': 'Dispatch now', 'Đóng': 'Close', 'Mở menu': 'Open menu'
+        };
+        const PATTERNS = [
+            [/^↑ (.+) tổng$/, '↑ $1 of total'], [/^(.+) tổng$/, '$1 of total'], [/^(\d+) \/ (\d+) nhiệm vụ tháng này$/, '$1 / $2 tasks this month'],
+            [/^Hệ thống điều khiển AGV \(ACS\) · Nhiệm vụ — Tháng này$/, 'AGV Control System (ACS) · Tasks — This month'],
+            [/^● Hoàn thành: (\d+)$/, '● Completed: $1'], [/^\| Hủy: (\d+)$/, '| Cancelled: $1']
+        ];
+        function translate(text) {
+            const key = text.trim().replace(/\s+/g, ' ');
+            if (!key) return text;
+            if (EN[key]) return text.replace(text.trim(), EN[key]);
+            for (const [from, to] of PATTERNS) if (from.test(key)) return key.replace(from, to);
+            const crumb = key.match(/^Hệ thống điều khiển AGV \(ACS\) · (.+)$/);
+            if (crumb) return 'AGV Control System (ACS) · ' + (EN[crumb[1]] || crumb[1]);
+            return text;
+        }
+        const ATTRS = ['placeholder', 'aria-label', 'title'];
+        function localise() {
+            const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+            for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+                if (n.parentElement.closest('script, .u448, .u267')) continue;
+                if (n.__out !== n.nodeValue) n.__vi = n.nodeValue;          // the page wrote new Vietnamese text
+                const out = currentLang === 'en' ? translate(n.__vi) : n.__vi;
+                n.__out = out;
+                if (n.nodeValue !== out) n.nodeValue = out;
+            }
+            document.querySelectorAll('[placeholder], [aria-label], [title]').forEach((el) => {
+                if (el.closest('.u448, .u021, .u267')) return;
+                el.__attr = el.__attr || {};
+                ATTRS.forEach((a) => {
+                    if (!el.hasAttribute(a)) return;
+                    if (!(a in el.__attr)) el.__attr[a] = el.getAttribute(a);
+                    const out = currentLang === 'en' ? translate(el.__attr[a]) : el.__attr[a];
+                    if (el.getAttribute(a) !== out) el.setAttribute(a, out);
+                });
+            });
+        }
+        const themeToggleBtn = $('theme-toggle');
+        function updateLanguage(lang) {
+            currentLang = lang;
+            document.documentElement.lang = lang;
+            showLanguage(lang, false);
+            themeToggleBtn.setAttribute('aria-label', I18N[lang].night);
+            localise();
+        }
+
+        /* ---- Language picker (.u448) ---- */
+            const picker = $('lang-picker');
+            const pickBtn = picker.querySelector('.u448-b');
+            const list = picker.querySelector('.u448-p');
+            const label = picker.querySelector('.u448-lb');
+            const globe = picker.querySelector('.u448-g');
+            const options = [...picker.querySelectorAll('.u448-o')];
+            let active = 0;
+
+            function fitLabel() {
+                const span = label.querySelector('span:not(.is-out)');
+                if (span) label.style.width = span.offsetWidth + 'px';
+                picker.style.setProperty('--bw', pickBtn.offsetWidth + 'px');
+            }
+
+            // Shows the chosen language on the button and in the list; no-op when unchanged
+            function showLanguage(lang, animate) {
+                const option = options.find((o) => o.dataset.code === lang);
+                options.forEach((o) => o.setAttribute('aria-selected', String(o === option)));
+                list.setAttribute('aria-label', I18N[lang].language);
+                label.querySelectorAll('.is-out').forEach((s) => { if (animate) s.remove(); });
+                const old = label.querySelector('span:not(.is-out)');
+                if (old.lang !== lang) {
+                    const name = option.querySelector('span').textContent;
+                    if (animate) {
+                        const next = document.createElement('span');
+                        next.textContent = name;
+                        next.lang = lang;
+                        next.className = 'is-in';
+                        old.classList.add('is-out');
+                        label.appendChild(next);
+                        setTimeout(() => old.remove(), 420);
+                    } else {
+                        old.textContent = name;
+                        old.lang = lang;
+                    }
+                }
+                fitLabel();
+            }
+
+            function setActive(k) {
+                active = (k + options.length) % options.length;
+                options.forEach((o, n) => o.classList.toggle('is-act', n === active));
+                list.setAttribute('aria-activedescendant', options[active].id);
+            }
+
+            function openList() {
+                picker.classList.add('is-open');
+                pickBtn.setAttribute('aria-expanded', 'true');
+                setActive(options.findIndex((o) => o.dataset.code === currentLang));
+                list.focus({ preventScroll: true });
+            }
+
+            function closeList(returnFocus) {
+                picker.classList.remove('is-open');
+                pickBtn.setAttribute('aria-expanded', 'false');
+                options.forEach((o) => o.classList.remove('is-act'));
+                if (returnFocus) pickBtn.focus({ preventScroll: true });
+            }
+
+            function pickLanguage(k) {
+                const lang = options[k].dataset.code;
+                closeList(true);
+                if (lang === currentLang) return;
+                showLanguage(lang, true);
+                updateLanguage(lang);
+                write('glassLang', lang);
+                globe.classList.remove('is-spin');
+                void globe.offsetWidth;
+                globe.classList.add('is-spin');
+                picker.querySelector('.u448-live').textContent =
+                    I18N[lang].language + ': ' + options[k].querySelector('span').textContent;
+            }
+
+            pickBtn.addEventListener('click', () => {
+                if (picker.classList.contains('is-open')) closeList(); else openList();
+            });
+            pickBtn.addEventListener('keydown', (e) => {
+                if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); openList(); }
+            });
+            options.forEach((o, k) => {
+                o.addEventListener('click', () => pickLanguage(k));
+                o.addEventListener('pointerenter', () => { if (picker.classList.contains('is-open')) setActive(k); });
+            });
+            list.addEventListener('keydown', (e) => {
+                if (e.key === 'ArrowDown') { e.preventDefault(); setActive(active + 1); }
+                else if (e.key === 'ArrowUp') { e.preventDefault(); setActive(active - 1); }
+                else if (e.key === 'Home') { e.preventDefault(); setActive(0); }
+                else if (e.key === 'End') { e.preventDefault(); setActive(options.length - 1); }
+                else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pickLanguage(active); }
+                else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeList(true); }
+                else if (e.key === 'Tab') closeList();
+            });
+            document.addEventListener('pointerdown', (e) => {
+                if (picker.classList.contains('is-open') && !picker.contains(e.target)) closeList();
+            }, true);
+
+        function applyTheme(theme) {
+            currentTheme = theme;
+            document.documentElement.setAttribute('data-theme', theme);
+            themeToggleBtn.setAttribute('aria-checked', String(theme === 'night'));
+            $('sky-switch').classList.toggle('is-night', theme === 'night');
+        }
+        themeToggleBtn.addEventListener('click', () => { applyTheme(currentTheme === 'night' ? 'day' : 'night'); write('glassTheme', currentTheme); });
+
+        applyTheme(currentTheme);
+        updateLanguage(currentLang);
+        new MutationObserver(localise).observe(document.body, { childList: true, subtree: true, characterData: true });
+
+        let resizeFrame = 0;
+        new ResizeObserver(() => {
+            cancelAnimationFrame(resizeFrame);
+            resizeFrame = requestAnimationFrame(() => { if ($('area-chart-wrap').clientWidth) renderAreaChart(state.timeframe); });
+        }).observe($('area-chart-wrap'));
+    })();
+    </script>
+<script src="/app/glass_i18n.js"></script>
+<script src="/app/glass_lang.js"></script>
+</body>
+</html>

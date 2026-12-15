@@ -55,6 +55,7 @@ tailwind.config = {
   #prop-panel{transform:translateX(100%);transition:transform .28s cubic-bezier(.4,0,.2,1)}
   #prop-panel.open{transform:translateX(0)}
 </style>
+<script src="glass_delete.js"></script>
 </head>
 <body class="bg-background text-on-surface font-body-md overflow-hidden">
 
@@ -501,7 +502,7 @@ function loadTemplate(t){
 }
 
 async function deleteTemplate(templateId){
-  if(!confirm(_t('confirm_del'))) return;
+  if(!await glassDelete(_t('confirm_del'))) return;
   try{
     const r = await fetch(`${API}/api/workflow-templates/${templateId}`,{method:'DELETE'});
     if(r.ok){ toast(_t('deleted'),'success'); loadTemplateList(); }
@@ -554,8 +555,9 @@ function addStep(type){
   toast(`${_t('step_added')}${LABELS[type]}`,'info');
 }
 
-function removeStep(id){
+async function removeStep(id){
   event&&event.stopPropagation();
+  if(!await glassDelete(['Xóa bước này?','Delete this step?'])) return;
   steps=steps.filter(s=>s.id!==id);
   if(selectedId===id){selectedId=null;showConfig(null);}
   renderSteps();
@@ -571,8 +573,8 @@ function moveStep(id,dir){
   renderSteps();
 }
 
-function clearAll(){
-  if(steps.length&&!confirm(_t('confirm_clear'))) return;
+async function clearAll(){
+  if(steps.length&&!await glassDelete(_t('confirm_clear'))) return;
   steps=[];selectedId=null;window._currentTemplateId=null;
   document.getElementById('task-name').value='';
   showConfig(null);renderSteps();

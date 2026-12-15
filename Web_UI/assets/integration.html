@@ -82,6 +82,7 @@
   @keyframes spin{to{transform:rotate(360deg)}}
   .spin{animation:spin .7s linear infinite;display:inline-block}
 </style>
+<script src="glass_delete.js"></script>
 </head>
 <body style="height:100vh;display:flex;flex-direction:column;overflow:hidden">
 
@@ -641,7 +642,7 @@ function showModalErr(msg){
 
 // ── Delete ────────────────────────────────────────────────────────────────────
 async function deleteConn(connId, name){
-  if(!confirm(_t('confirm_del').replace('{name}', name))) return;
+  if(!await glassDelete(_t('confirm_del').replace('{name}', name))) return;
   await fetch(`${API}/api/integrations/${connId}`, {method:'DELETE'});
   loadList();
 }

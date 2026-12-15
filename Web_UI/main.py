@@ -3,9 +3,9 @@ from dash import Dash, html, dcc, Input, Output, State, no_update
 import dash_bootstrap_components as dbc
 
 from i18n import DEFAULT_LANG, normalize_lang
-from login import login_layout
+from login import login_layout, register_login_routes
 from home import (home_layout, make_sidebar, make_topbar,
-                  settings_language_layout, settings_broker_layout)
+                  settings_broker_layout)
 from create_map import layout as create_map_layout
 from map_view import layout as map_view_layout
 from agv_manager import layout as agv_manager_layout
@@ -18,6 +18,7 @@ from statistics_page import layout as statistics_layout
 from simulation_page import layout as simulation_layout
 from elevator_page import layout as elevator_layout
 from sim_control import register_routes as register_sim_control_routes
+from glass_app import register_routes as register_glass_app_routes, legacy_target
 
 
 def _integration_iframe_layout(lang="vi"):
@@ -43,6 +44,8 @@ app = Dash(
 server = app.server
 app.title = "TOT ACS"
 register_sim_control_routes(server)
+register_login_routes(server)
+register_glass_app_routes(server)
 
 
 app.layout = html.Div(
@@ -116,8 +119,6 @@ def _route_content(pathname, lang: str):
         return elevator_layout(lang)
     if pathname in ["/integration", "/home/integration"]:
         return _integration_iframe_layout(lang)
-    if pathname in ["/settings-language", "/home/settings-language"]:
-        return settings_language_layout(lang)
     if pathname in ["/settings-broker", "/home/settings-broker"]:
         return settings_broker_layout(lang)
 
@@ -140,6 +141,12 @@ def display_page(pathname, lang):
     if pathname in ["/", "/login"]:
         return login_layout
 
+    # Giao diện chính nằm ở các trang tĩnh /app/*.html: đường dẫn cũ (vd. /home do Dash
+    # điều hướng) được chuyển thẳng sang trang mới.
+    target = legacy_target(pathname)
+    if target:
+        return dcc.Location(id="legacy-redirect", href=target, refresh=True)
+
     content = _route_content(pathname, lang)
 
     return html.Div(
@@ -157,45 +164,9 @@ def display_page(pathname, lang):
     )
 
 
-@app.callback(
-    Output("lang-store", "data", allow_duplicate=True),
-    Output("lang-toast", "is_open"),
-    Output("lang-toast", "header"),
-    Output("lang-toast-msg", "children"),
-    Input("settings-lang-vi", "n_clicks"),
-    Input("settings-lang-en", "n_clicks"),
-    State("lang-store", "data"),
-    prevent_initial_call=True,
-)
-def set_language_from_settings(n_vi, n_en, current):
-    trig = dash.callback_context.triggered_id
-
-    if trig == "settings-lang-vi":
-        if not n_vi or n_vi < 1:
-            raise dash.exceptions.PreventUpdate
-        new_lang = "vi"
-    elif trig == "settings-lang-en":
-        if not n_en or n_en < 1:
-            raise dash.exceptions.PreventUpdate
-        new_lang = "en"
-    else:
-        raise dash.exceptions.PreventUpdate
-
-    new_lang = normalize_lang(new_lang)
-    current  = normalize_lang(current)
-
-    if new_lang == current:
-        raise dash.exceptions.PreventUpdate
-
-    if new_lang == "vi":
-        header = "Đổi ngôn ngữ"
-        msg = "Đã đổi sang Tiếng Việt. Vui lòng tải lại trang (F5 / Ctrl+R) để đảm bảo toàn bộ giao diện cập nhật đúng."
-    else:
-        header = "Language changed"
-        msg = "Switched to English. Please reload (F5 / Ctrl+R) to apply the new language across the UI."
-
-    return new_lang, True, header, msg
-
-
 if __name__ == "__main__":
+    # Windows có thể mất >10s tra tên ngược cho 0.0.0.0 lúc mở cổng (web như bị treo);
+    # tên này chỉ dùng làm SERVER_NAME nên lấy thẳng tên máy.
+    import socket
+    socket.getfqdn = lambda name="": socket.gethostname()
     app.run(host="0.0.0.0", port=8050, debug=True, dev_tools_ui=False)

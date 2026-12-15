@@ -1,0 +1,3430 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<script>
+const q = new URLSearchParams(location.search);
+const kept = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+if (!q.has('lang')) { q.set('lang', kept('glassLang') === 'en' ? 'en' : 'vi'); try { history.replaceState(null, '', '?' + q); } catch (e) {} }
+document.documentElement.dataset.theme = (q.get('theme') || kept('glassTheme')) === 'day' ? 'day' : 'night';
+</script>
+<title>TOT ACS — Quản lý AGV</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+<style>
+        /* ==========================================================================
+           1. SOFT NEUMORPHISM (SOFT UI) DESIGN TOKENS & SHADOW SYSTEM
+           ========================================================================== */
+        :root {
+            --font-main: Arial, 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
+
+            /* Canvas & Surfaces */
+            --canvas-bg: #dfe6df;
+            --surface-bg: #ecf0ec;
+            --inset-bg: #e4eae4;
+            --surface-border: rgba(255, 255, 255, 0.78);
+
+            /* Multi-layered Neumorphic Shadows */
+            --shadow-raised:
+                -8px -8px 18px rgba(255, 255, 255, 0.88),
+                10px 12px 24px rgba(154, 170, 158, 0.48);
+
+            --shadow-raised-sm:
+                -5px -5px 12px rgba(255, 255, 255, 0.88),
+                6px 7px 14px rgba(154, 170, 158, 0.44);
+
+            --shadow-raised-hover:
+                -10px -10px 22px rgba(255, 255, 255, 0.94),
+                13px 15px 28px rgba(154, 170, 158, 0.54);
+
+            --shadow-inset:
+                inset 4px 4px 8px rgba(154, 170, 158, 0.45),
+                inset -4px -4px 8px rgba(255, 255, 255, 0.90);
+
+            --shadow-inset-sm:
+                inset 2.5px 2.5px 6px rgba(154, 170, 158, 0.42),
+                inset -2.5px -2.5px 6px rgba(255, 255, 255, 0.90);
+
+            /* Primary Teal-Emerald Accent */
+            --teal-dark: #136f63;
+            --teal-mid: #177b6e;
+            --teal-light: #1b8274;
+            --teal-gradient: linear-gradient(135deg, #1b8274 0%, #136f63 100%);
+            --teal-shadow: 0 6px 16px rgba(19, 111, 99, 0.28);
+
+            /* Typography */
+            --text-heading: #1e2925;
+            --text-body: #34433d;
+            --text-muted: #63736c;
+            --text-subtle: #7d8d86;
+
+            /* Status Accents */
+            --coral: #c96a4b;
+            --rose: #cf5663;
+            --amber: #c78828;
+            --violet: #6d63b8;
+            --cyan: #167c8a;
+            --slate: #75847e;
+        }
+
+        /* ==========================================================================
+           2. RESET & BASE LAYOUT
+           ========================================================================== */
+        *, *::before, *::after {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: var(--font-main);
+        }
+
+        html, body {
+            min-height: 100vh;
+            width: 100%;
+            background-color: var(--canvas-bg);
+            color: var(--text-heading);
+            overflow-x: hidden;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        .app-shell {
+            display: flex;
+            min-height: 100vh;
+            width: 100%;
+            align-items: stretch;
+        }
+
+        /* ==========================================================================
+           3. LEFT FLOATING NEUMORPHIC SIDEBAR
+           ========================================================================== */
+        .sidebar {
+            width: 255px;
+            flex-shrink: 0;
+            margin: 18px 0 18px 18px;
+            padding: 22px 16px 18px;
+            border-radius: 28px;
+            background-color: var(--surface-bg);
+            border: 1px solid var(--surface-border);
+            box-shadow: var(--shadow-raised);
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            position: sticky;
+            top: 18px;
+            height: calc(100vh - 36px);
+            z-index: 30;
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        .sidebar-top {
+            display: flex;
+            flex-direction: column;
+            gap: 18px;
+            overflow-y: auto;
+            padding-right: 2px;
+        }
+
+        /* Custom subtle scrollbar inside sidebar */
+        .sidebar-top::-webkit-scrollbar {
+            width: 4px;
+        }
+        .sidebar-top::-webkit-scrollbar-thumb {
+            background: rgba(154, 170, 158, 0.4);
+            border-radius: 99px;
+        }
+
+        /* Brand Header */
+        .brand-header {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 4px 6px 8px;
+        }
+
+        .brand-badge {
+            width: 42px;
+            height: 42px;
+            border-radius: 50%;
+            background: var(--teal-gradient);
+            box-shadow: var(--teal-shadow), -3px -3px 8px rgba(255, 255, 255, 0.85);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            color: #ffffff;
+        }
+
+        .brand-title {
+            font-size: 19px;
+            font-weight: 800;
+            letter-spacing: 0.02em;
+            color: var(--text-heading);
+        }
+
+        /* Navigation Groups */
+        .nav-group {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        .nav-group-label {
+            font-size: 10.5px;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            color: var(--text-subtle);
+            padding: 0 12px 4px;
+            text-transform: uppercase;
+        }
+
+        .nav-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            width: 100%;
+            padding: 10px 14px;
+            border-radius: 14px;
+            border: 1px solid transparent;
+            background: transparent;
+            color: var(--text-muted);
+            font-size: 13.5px;
+            font-weight: 600;
+            text-align: left;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .nav-item svg {
+            width: 17px;
+            height: 17px;
+            flex-shrink: 0;
+            stroke: currentColor;
+            transition: transform 0.2s ease;
+        }
+
+        .nav-item:hover:not(.is-active) {
+            color: var(--text-heading);
+            background: rgba(255, 255, 255, 0.42);
+        }
+
+        .nav-item.is-active {
+            background-color: var(--inset-bg);
+            box-shadow: var(--shadow-inset-sm);
+            color: var(--teal-dark);
+            font-weight: 700;
+        }
+
+        .nav-item.is-active svg {
+            color: var(--teal-dark);
+        }
+
+        /* Bottom Sidebar Widgets */
+        .sidebar-bottom {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            padding-top: 12px;
+        }
+
+        .completion-widget {
+            background-color: var(--inset-bg);
+            box-shadow: var(--shadow-inset);
+            border-radius: 18px;
+            padding: 13px 14px;
+            border: 1px solid rgba(255, 255, 255, 0.55);
+        }
+
+        .completion-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 4px;
+        }
+
+        .completion-label {
+            font-size: 12px;
+            font-weight: 700;
+            color: var(--text-heading);
+        }
+
+        .completion-pct {
+            font-size: 12px;
+            font-weight: 800;
+            color: var(--teal-dark);
+        }
+
+        .completion-sub {
+            font-size: 11px;
+            color: var(--text-muted);
+            margin-bottom: 9px;
+        }
+
+        .progress-track {
+            width: 100%;
+            height: 8px;
+            border-radius: 99px;
+            background-color: var(--inset-bg);
+            box-shadow: var(--shadow-inset-sm);
+            overflow: hidden;
+            padding: 1px;
+        }
+
+        .progress-fill {
+            height: 100%;
+            border-radius: 99px;
+            background: var(--teal-gradient);
+            transition: width 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        /* Operator Profile Pill */
+        .profile-pill {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 12px;
+            border-radius: 18px;
+            background-color: var(--inset-bg);
+            box-shadow: var(--shadow-inset);
+            border: 1px solid rgba(255, 255, 255, 0.55);
+        }
+
+        .avatar-badge {
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #d7e3dc 0%, #c6d6cd 100%);
+            box-shadow: var(--shadow-raised-sm);
+            color: var(--teal-dark);
+            font-size: 12px;
+            font-weight: 800;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .profile-info {
+            min-width: 0;
+            flex: 1;
+        }
+
+        .profile-name {
+            font-size: 12.5px;
+            font-weight: 700;
+            color: var(--text-heading);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .profile-email {
+            font-size: 10.5px;
+            color: var(--text-muted);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .profile-more {
+            border: none;
+            background: transparent;
+            color: var(--text-muted);
+            cursor: pointer;
+            padding: 4px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .profile-more:hover {
+            color: var(--text-heading);
+        }
+
+        /* ==========================================================================
+           4. MAIN CONTENT WORKSPACE
+           ========================================================================== */
+        .main-workspace {
+            flex: 1;
+            min-width: 0;
+            padding: 22px 26px 28px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        /* Top Header Bar */
+        .topbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            flex-wrap: wrap;
+        }
+
+        .topbar-left {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .mobile-menu-btn {
+            display: none;
+            width: 40px;
+            height: 40px;
+            border-radius: 14px;
+            border: 1px solid var(--surface-border);
+            background: var(--surface-bg);
+            box-shadow: var(--shadow-raised-sm);
+            color: var(--text-heading);
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+        }
+
+        .page-title {
+            font-size: 22px;
+            font-weight: 800;
+            color: var(--text-heading);
+            letter-spacing: -0.01em;
+            line-height: 1.25;
+        }
+
+        .page-subtitle {
+            font-size: 12.5px;
+            color: var(--text-muted);
+            margin-top: 3px;
+        }
+
+        .topbar-actions {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        /* Inset Search Input */
+        .search-box {
+            position: relative;
+            width: 245px;
+        }
+
+        .search-box svg {
+            position: absolute;
+            left: 14px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 15px;
+            height: 15px;
+            color: var(--text-muted);
+            pointer-events: none;
+        }
+
+        .search-input {
+            width: 100%;
+            height: 40px;
+            padding: 0 14px 0 38px;
+            border-radius: 99px;
+            border: 1px solid rgba(255, 255, 255, 0.6);
+            background-color: var(--inset-bg);
+            box-shadow: var(--shadow-inset);
+            color: var(--text-heading);
+            font-size: 12.5px;
+            transition: box-shadow 0.2s ease, border-color 0.2s ease;
+        }
+
+        .search-input::placeholder {
+            color: var(--text-subtle);
+        }
+
+        .search-input:focus {
+            outline: none;
+            border-color: rgba(19, 111, 99, 0.35);
+        }
+
+        /* Circular Notification Bell Button */
+        .bell-btn {
+            position: relative;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            border: 1px solid var(--surface-border);
+            background-color: var(--surface-bg);
+            box-shadow: var(--shadow-raised-sm);
+            color: var(--text-heading);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .bell-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-raised);
+        }
+
+        .bell-dot {
+            position: absolute;
+            top: 9px;
+            right: 10px;
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background-color: var(--rose);
+            border: 1.5px solid var(--surface-bg);
+        }
+
+        /* Primary Emerald Pill CTA Button */
+        .cta-btn {
+            height: 40px;
+            padding: 0 18px;
+            border-radius: 99px;
+            border: none;
+            background: var(--teal-gradient);
+            box-shadow: var(--teal-shadow), -3px -3px 8px rgba(255, 255, 255, 0.7);
+            color: #ffffff;
+            font-size: 13px;
+            font-weight: 700;
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            cursor: pointer;
+            transition: transform 0.2s ease, filter 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .cta-btn:hover {
+            transform: translateY(-2px);
+            filter: brightness(1.06);
+            box-shadow: 0 9px 20px rgba(19, 111, 99, 0.36), -3px -3px 8px rgba(255, 255, 255, 0.75);
+        }
+
+        .cta-btn:active {
+            transform: translateY(0);
+        }
+
+        /* ==========================================================================
+           5. ROW 1: 6 NEUMORPHIC KPI METRIC CARDS
+           ========================================================================== */
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(6, minmax(0, 1fr));
+            gap: 16px;
+        }
+
+        .kpi-card {
+            background-color: var(--surface-bg);
+            border: 1px solid var(--surface-border);
+            border-radius: 22px;
+            box-shadow: var(--shadow-raised);
+            padding: 16px 16px 15px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: 14px;
+            transition: transform 0.22s ease, box-shadow 0.22s ease;
+        }
+
+        .kpi-card:hover {
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-raised-hover);
+        }
+
+        .kpi-header {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+        }
+
+        .kpi-icon {
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            box-shadow: inset 1.5px 1.5px 3px rgba(255, 255, 255, 0.85), 2px 2px 5px rgba(154, 170, 158, 0.25);
+        }
+
+        .kpi-icon.is-cyan    { background: #d5ecee; color: #137685; }
+        .kpi-icon.is-emerald { background: #d4ece2; color: #136f63; }
+        .kpi-icon.is-rose    { background: #f2dce0; color: #c44d5b; }
+        .kpi-icon.is-amber   { background: #f2e7d2; color: #b67a1e; }
+        .kpi-icon.is-gold    { background: #f5e9cc; color: #b88214; }
+        .kpi-icon.is-violet  { background: #e3e0f3; color: #6358b0; }
+
+        .kpi-title {
+            font-size: 10.5px;
+            font-weight: 700;
+            letter-spacing: 0.04em;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            line-height: 1.25;
+        }
+
+        .kpi-footer {
+            display: flex;
+            align-items: baseline;
+            justify-content: space-between;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+
+        .kpi-value {
+            font-size: 24px;
+            font-weight: 800;
+            color: var(--text-heading);
+            letter-spacing: -0.02em;
+            line-height: 1;
+        }
+
+        .kpi-pill {
+            font-size: 10.5px;
+            font-weight: 700;
+            padding: 3px 8px;
+            border-radius: 99px;
+            background-color: var(--inset-bg);
+            box-shadow: var(--shadow-inset-sm);
+            white-space: nowrap;
+        }
+
+        .kpi-pill.is-teal    { color: var(--teal-dark); }
+        .kpi-pill.is-green   { color: #157a54; }
+        .kpi-pill.is-neutral { color: var(--text-muted); }
+        .kpi-pill.is-amber   { color: #a86c14; }
+        .kpi-pill.is-gold    { color: #9c6d0c; }
+        .kpi-pill.is-violet  { color: #5b50a6; }
+
+        /* ==========================================================================
+           6. ROW 2: ASYMMETRIC CHARTS GRID (~65% LEFT / ~35% RIGHT)
+           ========================================================================== */
+        .charts-grid {
+            display: grid;
+            grid-template-columns: 1.85fr 1fr;
+            gap: 20px;
+        }
+
+        .panel-card {
+            background-color: var(--surface-bg);
+            border: 1px solid var(--surface-border);
+            border-radius: 24px;
+            box-shadow: var(--shadow-raised);
+            padding: 20px 22px;
+            display: flex;
+            flex-direction: column;
+            transition: transform 0.22s ease, box-shadow 0.22s ease;
+        }
+
+        .panel-card:hover {
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-raised-hover);
+        }
+
+        .panel-header {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 14px;
+            flex-wrap: wrap;
+        }
+
+        .panel-title {
+            font-size: 15.5px;
+            font-weight: 800;
+            color: var(--text-heading);
+        }
+
+        .panel-subtitle {
+            font-size: 12px;
+            color: var(--text-muted);
+            margin-top: 3px;
+        }
+
+        /* Inset Segmented Control (Timeframe Switcher) */
+        .segmented-control {
+            display: inline-flex;
+            align-items: center;
+            padding: 4px;
+            border-radius: 13px;
+            background-color: var(--inset-bg);
+            box-shadow: var(--shadow-inset);
+            gap: 3px;
+        }
+
+        .seg-btn {
+            border: 1px solid transparent;
+            background: transparent;
+            color: var(--text-muted);
+            font-size: 11.5px;
+            font-weight: 700;
+            padding: 5px 11px;
+            border-radius: 9px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .seg-btn:hover:not(.is-active) {
+            color: var(--text-heading);
+        }
+
+        .seg-btn.is-active {
+            background-color: var(--surface-bg);
+            border-color: var(--surface-border);
+            box-shadow: var(--shadow-raised-sm);
+            color: var(--teal-dark);
+        }
+
+        /* Chart Legend Row */
+        .chart-mini-legend {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            margin-bottom: 8px;
+            font-size: 11.5px;
+            font-weight: 600;
+            color: var(--text-muted);
+        }
+
+        .legend-dot {
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            margin-right: 6px;
+        }
+
+        /* Interactive SVG Area Chart Wrapper */
+        .area-chart-wrap {
+            position: relative;
+            width: 100%;
+            flex: 1;
+            min-height: 225px;
+        }
+
+        .area-chart-svg {
+            width: 100%;
+            height: 100%;
+            display: block;
+            overflow: visible;
+        }
+
+        /* Floating Neumorphic Chart Tooltip */
+        .chart-tooltip {
+            position: absolute;
+            top: 12px;
+            left: 50%;
+            transform: translate(-50%, -100%);
+            background-color: var(--surface-bg);
+            border: 1px solid var(--surface-border);
+            box-shadow: var(--shadow-raised-sm);
+            border-radius: 13px;
+            padding: 8px 12px;
+            pointer-events: none;
+            white-space: nowrap;
+            z-index: 15;
+            transition: left 0.16s ease, top 0.16s ease, opacity 0.16s ease;
+        }
+
+        .tooltip-date {
+            font-size: 10.5px;
+            font-weight: 700;
+            color: var(--text-muted);
+            margin-bottom: 3px;
+        }
+
+        .tooltip-metrics {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 12px;
+            font-weight: 800;
+            color: var(--text-heading);
+        }
+
+        /* Donut Chart Section */
+        .donut-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: space-between;
+            flex: 1;
+            gap: 14px;
+        }
+
+        .donut-svg-wrap {
+            position: relative;
+            width: 168px;
+            height: 168px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 4px auto;
+        }
+
+        .donut-segment {
+            transition: stroke-width 0.2s ease, opacity 0.2s ease;
+            cursor: pointer;
+        }
+
+        .donut-segment:hover {
+            stroke-width: 17;
+        }
+
+        .donut-center {
+            position: absolute;
+            text-align: center;
+            pointer-events: none;
+        }
+
+        .donut-center-val {
+            font-size: 24px;
+            font-weight: 800;
+            color: var(--text-heading);
+            line-height: 1.1;
+        }
+
+        .donut-center-sub {
+            font-size: 11px;
+            font-weight: 600;
+            color: var(--text-muted);
+            margin-top: 2px;
+        }
+
+        .donut-legend-list {
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .donut-legend-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 8px 12px;
+            border-radius: 12px;
+            background-color: var(--inset-bg);
+            box-shadow: var(--shadow-inset-sm);
+            font-size: 12.5px;
+            cursor: pointer;
+            transition: transform 0.15s ease;
+        }
+
+        .donut-legend-row:hover {
+            transform: translateX(2px);
+        }
+
+        .donut-legend-left {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-weight: 700;
+            color: var(--text-heading);
+        }
+
+        .donut-legend-right {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-weight: 700;
+        }
+
+        .donut-count {
+            color: var(--text-heading);
+        }
+
+        .donut-pct {
+            color: var(--text-muted);
+            min-width: 42px;
+            text-align: right;
+        }
+
+        /* ==========================================================================
+           7. ROW 3: AGV FLEET STATUS SECTION
+           ========================================================================== */
+        .agv-section-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 16px;
+            flex-wrap: wrap;
+        }
+
+        .agv-title-group {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .online-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 11px;
+            border-radius: 99px;
+            background-color: var(--inset-bg);
+            box-shadow: var(--shadow-inset-sm);
+            font-size: 11.5px;
+            font-weight: 700;
+            color: var(--text-muted);
+            transition: color 0.25s ease;
+        }
+
+        .online-badge.is-online {
+            color: var(--teal-dark);
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background-color: #93a19b;
+            transition: background-color 0.25s ease, box-shadow 0.25s ease;
+        }
+
+        .status-dot.is-online {
+            background-color: #169c78;
+            box-shadow: 0 0 8px rgba(22, 156, 120, 0.55);
+        }
+
+        .sim-toggle-btn {
+            padding: 7px 14px;
+            border-radius: 99px;
+            border: 1px solid var(--surface-border);
+            background-color: var(--surface-bg);
+            box-shadow: var(--shadow-raised-sm);
+            color: var(--teal-dark);
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            transition: all 0.2s ease;
+        }
+
+        .sim-toggle-btn:hover {
+            transform: translateY(-1px);
+            box-shadow: var(--shadow-raised);
+        }
+
+        .sim-toggle-btn.is-active {
+            background-color: var(--inset-bg);
+            box-shadow: var(--shadow-inset-sm);
+            color: var(--coral);
+        }
+
+        .agv-grid {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 16px;
+        }
+
+        .agv-card {
+            background-color: var(--inset-bg);
+            box-shadow: var(--shadow-inset);
+            border: 1px solid rgba(255, 255, 255, 0.55);
+            border-radius: 18px;
+            padding: 15px 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 11px;
+            transition: all 0.25s ease;
+        }
+
+        .agv-card.is-online {
+            background-color: var(--surface-bg);
+            box-shadow: var(--shadow-raised-sm);
+            border-color: var(--surface-border);
+        }
+
+        .agv-card-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .agv-id-wrap {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .agv-id {
+            font-size: 14.5px;
+            font-weight: 800;
+            color: var(--text-heading);
+        }
+
+        .agv-state-pill {
+            font-size: 10.5px;
+            font-weight: 700;
+            padding: 3px 9px;
+            border-radius: 99px;
+            background-color: var(--inset-bg);
+            box-shadow: var(--shadow-inset-sm);
+            color: var(--text-muted);
+        }
+
+        .agv-card.is-online .agv-state-pill {
+            color: var(--teal-dark);
+        }
+
+        .agv-meta {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 12px;
+            color: var(--text-muted);
+        }
+
+        .agv-node {
+            font-weight: 700;
+            color: var(--text-body);
+        }
+
+        .agv-battery-row {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        .agv-battery-header {
+            display: flex;
+            justify-content: space-between;
+            font-size: 11px;
+            font-weight: 700;
+            color: var(--text-muted);
+        }
+
+        .battery-fill {
+            height: 100%;
+            border-radius: 99px;
+            background: var(--teal-gradient);
+            transition: width 0.4s ease, background 0.3s ease;
+        }
+
+        .battery-fill.is-offline {
+            background: #9aa7a1;
+        }
+
+        /* ==========================================================================
+           8. QUICK DISPATCH MODAL & TOAST NOTIFICATION
+           ========================================================================== */
+        .modal-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(30, 41, 37, 0.32);
+            backdrop-filter: blur(4px);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+            z-index: 100;
+        }
+
+        .modal-backdrop.is-open {
+            display: flex;
+        }
+
+        .modal-card {
+            width: 100%;
+            max-width: 430px;
+            background-color: var(--surface-bg);
+            border: 1px solid var(--surface-border);
+            border-radius: 26px;
+            box-shadow: var(--shadow-raised-hover);
+            padding: 24px;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .modal-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .modal-title {
+            font-size: 17px;
+            font-weight: 800;
+            color: var(--text-heading);
+        }
+
+        .modal-close {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            border: 1px solid var(--surface-border);
+            background-color: var(--surface-bg);
+            box-shadow: var(--shadow-raised-sm);
+            color: var(--text-muted);
+            font-size: 16px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .form-field {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .form-field label {
+            font-size: 12px;
+            font-weight: 700;
+            color: var(--text-heading);
+        }
+
+        .neumorphic-select, .neumorphic-text {
+            width: 100%;
+            height: 42px;
+            padding: 0 14px;
+            border-radius: 13px;
+            border: 1px solid rgba(255, 255, 255, 0.65);
+            background-color: var(--inset-bg);
+            box-shadow: var(--shadow-inset);
+            color: var(--text-heading);
+            font-size: 13px;
+            font-weight: 600;
+        }
+
+        .neumorphic-select:focus, .neumorphic-text:focus {
+            outline: none;
+            border-color: rgba(19, 111, 99, 0.45);
+        }
+
+        .modal-actions {
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+            margin-top: 6px;
+        }
+
+        .btn-secondary {
+            height: 40px;
+            padding: 0 16px;
+            border-radius: 99px;
+            border: 1px solid var(--surface-border);
+            background-color: var(--surface-bg);
+            box-shadow: var(--shadow-raised-sm);
+            color: var(--text-body);
+            font-size: 13px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        /* Toast Notification */
+        .toast {
+            position: fixed;
+            bottom: 22px;
+            right: 24px;
+            background-color: var(--surface-bg);
+            border: 1px solid var(--surface-border);
+            box-shadow: var(--shadow-raised);
+            border-radius: 16px;
+            padding: 12px 18px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 13px;
+            font-weight: 700;
+            color: var(--text-heading);
+            z-index: 120;
+            opacity: 0;
+            transform: translateY(14px);
+            pointer-events: none;
+            transition: opacity 0.25s ease, transform 0.25s ease;
+        }
+
+        .toast.is-visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .toast-dot {
+            width: 9px;
+            height: 9px;
+            border-radius: 50%;
+            background-color: var(--teal-dark);
+        }
+
+        /* ==========================================================================
+           9. RESPONSIVE BREAKPOINTS
+           ========================================================================== */
+        @media (max-width: 1320px) {
+            .kpi-grid {
+                grid-template-columns: repeat(3, minmax(0, 1fr));
+            }
+        }
+
+        @media (max-width: 1080px) {
+            .charts-grid {
+                grid-template-columns: 1fr;
+            }
+            .agv-grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+        }
+
+        @media (max-width: 860px) {
+            .sidebar {
+                position: fixed;
+                left: 0;
+                top: 0;
+                margin: 12px;
+                height: calc(100vh - 24px);
+                transform: translateX(-115%);
+            }
+            .sidebar.is-open {
+                transform: translateX(0);
+            }
+            .mobile-menu-btn {
+                display: flex;
+            }
+            .main-workspace {
+                padding: 18px 16px 24px;
+            }
+        }
+
+        @media (max-width: 560px) {
+            .kpi-grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+            .agv-grid {
+                grid-template-columns: 1fr;
+            }
+            .search-box {
+                width: 100%;
+            }
+        }
+
+        /* ==========================================================================
+           GLASS LAYER — laid over the soft UI above
+           ========================================================================== */
+        :root {
+            --surface-bg: rgba(244, 249, 245, 0.46);
+            --inset-bg: rgba(206, 220, 210, 0.34);
+            --surface-border: rgba(255, 255, 255, 0.72);
+            --shadow-raised: 0 18px 40px -20px rgba(52, 80, 66, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+            --shadow-raised-sm: 0 8px 18px -10px rgba(52, 80, 66, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+            --shadow-raised-hover: 0 26px 50px -22px rgba(52, 80, 66, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+            --shadow-inset: inset 2px 2px 7px rgba(90, 112, 98, 0.24), inset -2px -2px 6px rgba(255, 255, 255, 0.60);
+            --shadow-inset-sm: inset 1.5px 1.5px 5px rgba(90, 112, 98, 0.22), inset -1.5px -1.5px 5px rgba(255, 255, 255, 0.60);
+            --glass-blur: blur(22px) saturate(160%);
+            --pop-bg: rgba(240, 246, 242, 0.93);
+            --series-done: #008300;
+            --series-fail: #e34948;
+            /* names the language picker and sky switch expect */
+            --accent: var(--teal-dark); --input-focus: var(--teal-mid); --control-border: rgba(19, 111, 99, 0.2);
+            --text-primary: var(--text-heading);
+        }
+        [data-theme="night"] {
+            --canvas-bg: #050b18;
+            --surface-bg: rgba(14, 30, 58, 0.52);
+            --inset-bg: rgba(3, 9, 22, 0.46);
+            --surface-border: rgba(56, 189, 248, 0.20);
+            --shadow-raised: 0 22px 46px -22px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(186, 230, 253, 0.08);
+            --shadow-raised-sm: 0 10px 22px -12px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(186, 230, 253, 0.08);
+            --shadow-raised-hover: 0 30px 56px -24px rgba(0, 0, 0, 0.92), 0 0 34px -14px rgba(6, 182, 212, 0.35), inset 0 1px 0 rgba(186, 230, 253, 0.14);
+            --shadow-inset: inset 2px 2px 8px rgba(0, 0, 0, 0.45), inset -1px -1px 4px rgba(125, 211, 252, 0.07);
+            --shadow-inset-sm: inset 1.5px 1.5px 5px rgba(0, 0, 0, 0.42), inset -1px -1px 3px rgba(125, 211, 252, 0.07);
+            --pop-bg: rgba(14, 30, 58, 0.95);
+            --series-done: #199e70;
+            --series-fail: #e66767;
+            --teal-dark: #22d3ee;
+            --teal-mid: #38bdf8;
+            --teal-gradient: linear-gradient(90deg, #2563eb 0%, #06b6d4 100%);
+            --teal-shadow: 0 8px 18px -6px rgba(6, 182, 212, 0.45);
+            --control-border: rgba(56, 189, 248, 0.26);
+            --text-heading: #f8fafc; --text-body: #cbd5e1; --text-muted: #94a3b8; --text-subtle: #7486a0;
+        }
+
+        /* still colour behind the glass, so the blur has something to show */
+        html { background-color: var(--canvas-bg); }
+        body { background: transparent; }
+        .backdrop { position: fixed; inset: 0; z-index: -1; pointer-events: none; background:
+            radial-gradient(34vmax 30vmax at 8% 6%, rgba(27, 130, 116, 0.62), transparent 70%),
+            radial-gradient(30vmax 28vmax at 92% 10%, rgba(231, 170, 120, 0.55), transparent 70%),
+            radial-gradient(38vmax 34vmax at 62% 58%, rgba(96, 188, 196, 0.45), transparent 72%),
+            radial-gradient(32vmax 30vmax at 14% 92%, rgba(139, 126, 204, 0.40), transparent 70%),
+            radial-gradient(30vmax 26vmax at 96% 94%, rgba(70, 160, 112, 0.48), transparent 70%),
+            var(--canvas-bg); }
+        [data-theme="night"] .backdrop { background:
+            radial-gradient(circle at 18% 20%, rgba(6, 182, 212, 0.16) 0%, transparent 48%),
+            radial-gradient(circle at 84% 82%, rgba(37, 99, 235, 0.18) 0%, transparent 48%),
+            var(--canvas-bg); }
+
+        .sidebar, .kpi-card, .panel-card, .topbar, .modal-card, .toast, .dash-empty {
+            -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+        }
+        @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+            :root { --surface-bg: var(--pop-bg); }
+        }
+        .topbar { position: relative; z-index: 25; padding: 12px 16px 12px 20px; border-radius: 24px; background: var(--surface-bg); border: 1px solid var(--surface-border); box-shadow: var(--shadow-raised); }
+        .modal-card, .toast { background-color: var(--pop-bg); }
+        .nav-item:hover:not(.is-active) { background: var(--inset-bg); }
+
+        /* menu groups that open */
+        .sidebar-top { min-height: 0; }
+        .sidebar-top > * { flex-shrink: 0; }
+        .nav-group > .nav-item { flex-shrink: 0; }
+        .nav-item .chev { margin-left: auto; width: 13px; height: 13px; transition: transform 0.3s ease; }
+        .nav-item[aria-expanded="true"] .chev { transform: rotate(180deg); }
+        .nav-sub { display: grid; grid-template-rows: 0fr; visibility: hidden; margin-top: -5px; transition: grid-template-rows 0.3s ease, visibility 0s 0.3s; }
+        .nav-sub > div { overflow: hidden; }
+        .nav-sub.is-open { grid-template-rows: 1fr; visibility: visible; margin-top: 0; transition: grid-template-rows 0.3s ease; }
+        .nav-sub .nav-item { padding: 8px 14px 8px 43px; font-size: 12.5px; }
+
+        .profile-pill { position: relative; }
+        .profile-menu { position: absolute; right: 8px; bottom: calc(100% + 8px); padding: 6px; border-radius: 13px; background: var(--pop-bg); border: 1px solid var(--surface-border); box-shadow: var(--shadow-raised); }
+        .profile-menu[hidden] { display: none; }
+        .profile-menu button { padding: 9px 22px; border: 0; border-radius: 9px; background: transparent; color: var(--text-heading); font-size: 12.5px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+        .profile-menu button:hover { background: var(--inset-bg); }
+        .avatar-badge { background: var(--inset-bg); }
+
+        .dash-empty { display: none; min-height: 320px; flex: 1; align-items: center; justify-content: center; text-align: center; padding: 30px; border-radius: 24px; background: var(--surface-bg); border: 1px solid var(--surface-border); box-shadow: var(--shadow-raised); color: var(--text-muted); font-size: 13px; }
+        .main-workspace.is-other > section { display: none; }
+        .main-workspace.is-other .dash-empty { display: flex; }
+
+        .area-chart-svg { position: absolute; inset: 0; }
+        .area-chart-svg [stroke="#157a6e"] { stroke: var(--series-done); }
+        .area-chart-svg [stroke="#cf5663"] { stroke: var(--series-fail); }
+        .area-chart-svg path[stroke="#cf5663"] { stroke-dasharray: 7 4; }
+        .area-chart-svg circle { fill: var(--pop-bg); }
+        .area-chart-svg stop { stop-color: var(--series-done); }
+        .area-chart-svg text { fill: var(--text-muted); }
+        .chart-mini-legend .legend-dot[style*="157a6e"], .donut-legend-row .legend-dot[style*="157a6e"] { background: var(--series-done) !important; }
+        .chart-mini-legend .legend-dot[style*="cf5663"] { background: var(--series-fail) !important; }
+        .chart-tooltip { background: var(--pop-bg); }
+        .tooltip-metrics span { color: var(--text-heading) !important; }
+        #donut-done-seg { stroke: var(--series-done); }
+        .donut-svg-wrap circle:first-child { stroke: var(--inset-bg); }
+
+        [data-theme="night"] .kpi-icon { filter: brightness(0.82) saturate(1.2); box-shadow: none; }
+        [data-theme="night"] .kpi-pill.is-green { color: #55cf9d; }
+        [data-theme="night"] .kpi-pill.is-amber, [data-theme="night"] .kpi-pill.is-gold { color: #e3ab4e; }
+        [data-theme="night"] .kpi-pill.is-violet { color: #a9a0ee; }
+        
+        .neumorphic-select option { background: var(--pop-bg); color: var(--text-heading); }
+
+        /* language picker and day/night switch, same as the login page */
+/* ---- Language picker .u448 (styles stay inside this class) ---- */
+        .u448 {
+            --ux-surface: #0f2140;
+            --ux-surface-2: rgba(255,255,255,.08);
+            --ux-ink: var(--text-primary);
+            --ux-ink-3: var(--text-muted);
+            --ux-line: var(--control-border);
+            --ux-line-2: var(--control-border);
+            --ux-accent: var(--accent);
+            --ux-shadow: rgba(0,0,0,.45);
+            --ux-shadow-strong: rgba(0,0,0,.72);
+            --ux-ease: cubic-bezier(.2,.8,.2,1);
+            --ux-spring: cubic-bezier(.34,1.45,.64,1);
+            --bw: 130px;
+            position: relative;
+            z-index: 20; /* the list must sit above the form */
+            -webkit-tap-highlight-color: transparent;
+        }
+        [data-theme="day"] .u448 { --ux-surface: #ffffff; --ux-surface-2: #eff6ff; --ux-shadow: rgba(40,30,80,.14); --ux-shadow-strong: rgba(40,30,80,.3); }
+        .u448 button { font-family: var(--font-main); cursor: pointer; }
+        .u448-b { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px 0 10px; border: 0; border-radius: 22px; background: var(--ux-surface); color: var(--ux-ink); font-size: 14px; font-weight: 700; white-space: nowrap; box-shadow: inset 0 0 0 1px var(--ux-line-2), 0 6px 16px -10px var(--ux-shadow-strong); transition: box-shadow .2s, transform .4s var(--ux-spring); }
+        .u448-b:hover { box-shadow: inset 0 0 0 1px var(--ux-ink-3), 0 8px 18px -10px var(--ux-shadow-strong); }
+        .u448-b:active { transform: scale(.96); }
+        .u448 .u448-b:focus-visible { outline: 2px solid var(--ux-accent); outline-offset: 3px; }
+        .u448-g { width: 22px; height: 22px; flex: none; color: var(--ux-accent); }
+        .u448-g svg { width: 22px; height: 22px; overflow: visible; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
+        .u448-g .mer { transform: translateX(0); }
+        .u448-g.is-spin .mer { animation: u448-roll .9s cubic-bezier(.3,.7,.2,1); }
+        .u448-g.is-spin svg { animation: u448-tilt .9s var(--ux-spring); }
+        @keyframes u448-roll { from { transform: translateX(-16px); } }
+        @keyframes u448-tilt { 30% { transform: rotate(-24deg) scale(1.12); } }
+        .u448-lb { display: grid; grid-template-columns: minmax(0,1fr); overflow-x: clip; transition: width .45s var(--ux-spring); }
+        .u448-lb span { grid-area: 1 / 1; justify-self: start; width: max-content; white-space: nowrap; transition: opacity .2s, transform .4s var(--ux-spring), filter .2s; }
+        .u448-lb span.is-out { opacity: 0; transform: translateY(-10px); filter: blur(2px); }
+        .u448-lb span.is-in { animation: u448-in .45s var(--ux-spring); }
+        @keyframes u448-in { from { opacity: 0; transform: translateY(10px); filter: blur(2px); } }
+        .u448-cv { width: 12px; height: 12px; flex: none; fill: none; stroke: var(--ux-ink-3); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; transition: transform .4s var(--ux-spring); }
+        .u448-b[aria-expanded="true"] .u448-cv { transform: rotate(180deg); }
+        .u448-p { position: absolute; right: 0; top: 50px; width: 190px; margin: 0; padding: 6px; list-style: none; border-radius: 16px; background: var(--ux-surface); box-shadow: inset 0 0 0 1px var(--ux-line), 0 22px 44px -18px var(--ux-shadow-strong), 0 4px 12px -6px var(--ux-shadow); transform-origin: calc(100% - var(--bw) / 2) -30px; transform: scale(.3) translateY(-8px); opacity: 0; visibility: hidden; outline: none; transition: transform .25s var(--ux-ease), opacity .18s, visibility 0s .25s; }
+        .u448.is-open .u448-p { transform: none; opacity: 1; visibility: visible; transition: transform .55s var(--ux-spring), opacity .15s, visibility 0s; }
+        .u448-o { display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 10px; border-radius: 10px; font-size: 14px; color: var(--ux-ink); cursor: pointer; opacity: 0; transform: translateY(-6px); transition: background .15s, opacity .15s, transform .35s var(--ux-spring); }
+        .u448.is-open .u448-o { opacity: 1; transform: none; transition-delay: 0s, calc(60ms + var(--i) * 30ms), calc(60ms + var(--i) * 30ms); }
+        .u448-o:hover, .u448-o.is-act { background: var(--ux-surface-2); }
+        .u448-o span { flex: 1; }
+        .u448-o em { font-style: normal; font-size: 11px; font-weight: 700; letter-spacing: .04em; color: var(--ux-ink-3); }
+        .u448-o svg { width: 16px; height: 16px; fill: none; stroke: var(--ux-accent); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; opacity: 0; transform: scale(.4); transition: opacity .2s, transform .35s var(--ux-spring); }
+        .u448-o[aria-selected="true"] { font-weight: 700; }
+        .u448-o[aria-selected="true"] svg { opacity: 1; transform: none; }
+        .u448-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+        @media (prefers-reduced-motion: reduce) {
+            .u448, .u448 *, .u448 *::before, .u448 *::after {
+                animation-duration: .001ms !important;
+                animation-iteration-count: 1 !important;
+                transition-duration: .001ms !important;
+                transition-delay: 0s !important;
+            }
+        }
+
+        /* ---- Day-night sky switch .u021, drawn at 224x94 and scaled to 94x40 ---- */
+        .u021 { position: relative; width: 94px; height: 40px; flex: none; }
+        .u021-sw { position: absolute; left: 0; top: 0; width: 224px; height: 94px; transform: scale(.42); transform-origin: left top; border: 0; padding: 0; border-radius: 999px; overflow: hidden; isolation: isolate; cursor: pointer; -webkit-tap-highlight-color: transparent;
+            background: linear-gradient(180deg,#5DB7FF,#9ED8FF); box-shadow: inset 0 4px 10px rgba(0,30,80,.28), inset 0 -2px 4px rgba(255,255,255,.4), 0 18px 34px -18px rgba(40,110,200,.7); transition: box-shadow .8s cubic-bezier(.2,.8,.2,1); }
+        .u021-sw::before { content: ""; position: absolute; inset: 0; z-index: 0; background: linear-gradient(180deg,#141A3A,#232C5C); opacity: 0; transition: opacity .8s cubic-bezier(.2,.8,.2,1); }
+        /* outline sizes are pre-scale: about 2px / 3px on screen */
+        .u021-sw:focus-visible { outline: 5px solid var(--input-focus); outline-offset: 7px; }
+        .u021.is-night .u021-sw::before { opacity: 1; }
+        .u021.is-night .u021-sw { box-shadow: inset 0 4px 10px rgba(0,0,0,.5), inset 0 -2px 4px rgba(255,255,255,.08), 0 18px 34px -18px rgba(20,24,70,.9); }
+        .u021-halo { position: absolute; z-index: 1; left: 47px; top: 47px; width: 0; height: 0; transition: transform .9s cubic-bezier(.34,1.45,.64,1); }
+        .u021-halo i { position: absolute; border-radius: 50%; background: rgba(255,255,255,.12); }
+        .u021-halo i:nth-child(1) { width: 130px; height: 130px; margin: -65px; }
+        .u021-halo i:nth-child(2) { width: 176px; height: 176px; margin: -88px; }
+        .u021-halo i:nth-child(3) { width: 222px; height: 222px; margin: -111px; }
+        .u021.is-night .u021-halo { transform: translateX(130px); }
+        .u021-knob { position: absolute; z-index: 3; left: 8px; top: 8px; width: 78px; height: 78px; border-radius: 50%; overflow: hidden;
+            background: radial-gradient(circle at 35% 30%,#FFF1A8,#FFD23F 45%,#F8A91E); box-shadow: 0 6px 14px -4px rgba(140,80,0,.5), inset -4px -6px 10px rgba(200,110,0,.35), inset 4px 4px 8px rgba(255,255,255,.5);
+            transition: transform .9s cubic-bezier(.34,1.45,.64,1); }
+        .u021-moon { position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle at 35% 30%,#F4F6FB,#C9CFDD 60%,#A9B0C2); opacity: 0; transform: translateX(100%); transition: transform .8s cubic-bezier(.2,.8,.2,1), opacity .4s cubic-bezier(.2,.8,.2,1); }
+        .u021-moon i { position: absolute; border-radius: 50%; background: #A3AABC; box-shadow: inset 1px 2px 2px rgba(0,0,0,.18); }
+        .u021-moon i:nth-child(1) { left: 20px; top: 16px; width: 20px; height: 20px; }
+        .u021-moon i:nth-child(2) { left: 46px; top: 40px; width: 14px; height: 14px; }
+        .u021-moon i:nth-child(3) { left: 24px; top: 48px; width: 9px; height: 9px; }
+        .u021.is-night .u021-knob { transform: translateX(130px) rotate(200deg); }
+        .u021.is-night .u021-moon { opacity: 1; transform: none; }
+        .u021-clouds { position: absolute; z-index: 2; inset: 0; transition: transform .8s cubic-bezier(.2,.8,.2,1), opacity .6s cubic-bezier(.2,.8,.2,1); }
+        .u021-clouds i { position: absolute; border-radius: 999px; background: #fff; }
+        .u021-clouds i:nth-child(1) { right: -10px; bottom: -18px; width: 120px; height: 56px; box-shadow: -46px 8px 0 -6px #fff, -80px 18px 0 -10px #fff; }
+        .u021-clouds i:nth-child(2) { right: 20px; bottom: -30px; width: 96px; height: 52px; background: #E3F1FF; box-shadow: -44px 6px 0 -8px #E3F1FF; z-index: -1; }
+        .u021.is-night .u021-clouds { transform: translateY(80px); opacity: 0; }
+        .u021-stars { position: absolute; z-index: 1; inset: 0; opacity: 0; transform: translateY(-30px); transition: transform .8s cubic-bezier(.2,.8,.2,1), opacity .6s cubic-bezier(.2,.8,.2,1); }
+        .u021-stars i { position: absolute; width: 4px; height: 4px; border-radius: 50%; background: #fff; box-shadow: 0 0 6px #fff; animation: u021-tw 2.4s ease-in-out infinite; }
+        .u021.is-night .u021-stars { opacity: 1; transform: none; }
+        @keyframes u021-tw { 50% { opacity: .3; transform: scale(.6); } }
+        @media (prefers-reduced-motion: reduce) {
+            .u021 *, .u021 *::before {
+                animation-duration: .001ms !important;
+                animation-iteration-count: 1 !important;
+                transition-duration: .001ms !important;
+            }
+        }
+
+        @media (max-width: 860px) {
+            .sidebar { background-color: var(--pop-bg); visibility: hidden; transition: transform 0.3s ease, visibility 0s 0.3s; }
+            .sidebar.is-open { visibility: visible; transition: transform 0.3s ease; }
+        }
+        @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
+        [data-theme="night"] .cta-btn, [data-theme="night"] .cta-btn:hover { box-shadow: 0 10px 22px -10px rgba(0, 0, 0, 0.8); }
+        [data-theme="night"] .brand-badge { box-shadow: var(--teal-shadow); }
+        [data-theme="night"] .kpi-icon.is-cyan { background: rgba(34, 184, 205, 0.18); color: #6fd6e6; }
+        [data-theme="night"] .kpi-icon.is-emerald { background: rgba(47, 179, 154, 0.20); color: #63d9bd; }
+        [data-theme="night"] .kpi-icon.is-rose { background: rgba(230, 103, 103, 0.18); color: #f29aa3; }
+        [data-theme="night"] .kpi-icon.is-amber, [data-theme="night"] .kpi-icon.is-gold { background: rgba(227, 171, 78, 0.18); color: #efc273; }
+        [data-theme="night"] .kpi-icon.is-violet { background: rgba(140, 128, 230, 0.22); color: #bdb5f5; }
+        [data-theme="night"] .kpi-icon { filter: none; }
+        .brand-logo { width: 42px; height: 42px; flex-shrink: 0; padding: 4px; border-radius: 13px; background: #fff; object-fit: contain; box-shadow: var(--shadow-raised-sm); }
+        /* ---- floating cards ---- */
+        :root { --float: 0 2px 4px rgba(40, 66, 54, 0.10), 0 14px 24px -12px rgba(40, 66, 54, 0.30), 0 34px 48px -30px rgba(40, 66, 54, 0.45);
+                --float-up: 0 6px 10px rgba(40, 66, 54, 0.10), 0 28px 36px -16px rgba(40, 66, 54, 0.36), 0 54px 64px -34px rgba(40, 66, 54, 0.55);
+                --shine: rgba(255, 255, 255, 0.55); }
+        [data-theme="night"] { --float: 0 2px 5px rgba(0, 0, 0, 0.45), 0 16px 28px -12px rgba(0, 0, 0, 0.70), 0 36px 52px -30px rgba(0, 0, 0, 0.90);
+                --float-up: 0 8px 14px rgba(0, 0, 0, 0.40), 0 30px 40px -16px rgba(0, 0, 0, 0.80), 0 26px 60px -22px rgba(6, 182, 212, 0.50);
+                --shine: rgba(125, 211, 252, 0.16); }
+        .kpi-card, .panel-card, .agv-card, .agv-card.is-online {
+            position: relative;
+            box-shadow: var(--float), inset 0 1px 0 var(--surface-border);
+            transition: transform 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.25), box-shadow 0.35s ease, border-color 0.35s ease;
+        }
+        .kpi-card::after, .panel-card::after, .agv-card::after {
+            content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity 0.3s ease;
+            background: radial-gradient(240px circle at var(--mx, 50%) var(--my, 0%), var(--shine), transparent 65%);
+        }
+        .kpi-card:hover::after, .panel-card:hover::after, .agv-card:hover::after { opacity: 1; }
+        .panel-card:hover { transform: translateY(-5px); box-shadow: var(--float-up), inset 0 1px 0 var(--surface-border); }
+        .kpi-card:hover, .agv-card:hover, .agv-card.is-online:hover {
+            transform: perspective(700px) translateY(-9px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) scale(1.02);
+            box-shadow: var(--float-up), inset 0 1px 0 var(--surface-border);
+            border-color: var(--teal-mid); z-index: 2;
+        }
+        .agv-card::after { background-image: radial-gradient(180px circle at var(--mx, 50%) var(--my, 0%), var(--shine), transparent 65%); }
+        /* ---- donut ---- */
+        :root { --s-done: var(--series-done); --s-failed: var(--series-fail); --s-cancelled: #c99400; --s-running: #2a78d6; --s-queued: #b0408f; }
+        [data-theme="night"] { --s-cancelled: #b59a00; --s-running: #3987e5; --s-queued: #d55181; }
+        .donut-container { gap: 16px; justify-content: center; }
+        .ring { position: relative; width: 210px; max-width: 100%; aspect-ratio: 1; flex-shrink: 0; }
+        .ring svg { display: block; width: 100%; height: 100%; overflow: visible; }
+        .ring-bed { fill: none; stroke: var(--inset-bg); stroke-width: 28; }
+        .ring-inner { fill: var(--inset-bg); stroke: var(--surface-border); stroke-width: 1; }
+        .arc { fill: none; stroke: var(--c); stroke-width: 20; stroke-linecap: round; cursor: pointer; transition: stroke-width 0.25s ease, opacity 0.25s ease, filter 0.25s ease; filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.22)); }
+        .arc.is-on { stroke-width: 26; filter: drop-shadow(0 0 9px var(--c)); }
+        .has-focus .arc:not(.is-on) { opacity: 0.35; }
+        .ring .donut-center { inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+        .ring .donut-center-val { font-size: 27px; }
+        .ring .donut-center-sub { font-size: 12px; }
+        .ring-legend { list-style: none; width: 100%; display: flex; flex-direction: column; gap: 3px; }
+        .ring-legend li { display: grid; grid-template-columns: 12px 1fr auto 50px; align-items: center; gap: 9px; padding: 6px 10px; border: 1px solid transparent; border-radius: 11px; font-size: 12.5px; font-weight: 700; color: var(--text-heading); cursor: pointer; transition: background-color 0.2s ease, border-color 0.2s ease; }
+        .ring-legend li i { width: 10px; height: 10px; border-radius: 4px; background: var(--c); }
+        .ring-legend li em { font-style: normal; text-align: right; color: var(--text-muted); }
+        .ring-legend li.is-on { background: var(--inset-bg); border-color: var(--c); }
+        .ring-legend li.is-zero { color: var(--text-muted); }
+        .ring-legend li.is-zero i { opacity: 0.45; }
+
+        /* ---- night: cards stand clearly off the background ---- */
+        [data-theme="night"] {
+            --surface-bg: rgba(30, 56, 100, 0.66);
+            --inset-bg: rgba(3, 10, 26, 0.58);
+            --surface-border: rgba(132, 190, 255, 0.36);
+            --control-border: rgba(132, 190, 255, 0.42);
+            --text-heading: #ffffff; --text-body: #e6edf8; --text-muted: #bccbe2; --text-subtle: #a2b5d3;
+        }
+        [data-theme="night"] .kpi-card, [data-theme="night"] .panel-card, [data-theme="night"] .sidebar, [data-theme="night"] .topbar {
+            background-image: linear-gradient(165deg, rgba(150, 200, 255, 0.12), rgba(150, 200, 255, 0) 45%);
+        }
+        [data-theme="night"] .agv-card { background-color: rgba(8, 20, 44, 0.66); border-color: rgba(132, 190, 255, 0.24); }
+        [data-theme="night"] .agv-card.is-online { background-color: rgba(44, 76, 128, 0.62); border-color: rgba(132, 190, 255, 0.42); }
+        [data-theme="night"] .nav-item.is-active { background: linear-gradient(90deg, rgba(37, 99, 235, 0.55), rgba(6, 182, 212, 0.30)); color: #ffffff; }
+        [data-theme="night"] .area-chart-svg line[stroke^="rgba"] { stroke: rgba(160, 200, 255, 0.22); }
+        [data-theme="night"] .progress-track { background-color: rgba(2, 8, 22, 0.75); }
+        /* ---- compact ---- */
+        .main-workspace { padding: 14px 20px 16px; gap: 14px; }
+        .sidebar { margin: 14px 0 14px 14px; height: calc(100vh - 28px); top: 14px; }
+        .topbar { padding: 8px 14px 8px 18px; }
+        .page-title { font-size: 19px; }
+        .page-subtitle { margin-top: 1px; }
+        .kpi-grid { gap: 12px; }
+        .kpi-card { padding: 11px 14px; gap: 9px; }
+        .charts-grid { gap: 14px; grid-template-columns: 1.6fr 1fr; }
+        .panel-card { padding: 13px 18px; }
+        .panel-header { margin-bottom: 7px; }
+        .panel-subtitle { margin-top: 1px; }
+        .chart-mini-legend { margin-bottom: 2px; }
+        .area-chart-wrap { min-height: 185px; }
+        .chart-tooltip, #hover-guide { opacity: 0; transition: opacity 0.16s ease, left 0.16s ease, top 0.16s ease; }
+        .area-chart-wrap:hover .chart-tooltip { opacity: 1; }
+        .area-chart-wrap:hover #hover-guide { opacity: 0.55; }
+        .donut-container { flex-direction: row; flex-wrap: wrap; align-content: center; align-items: center; justify-content: center; gap: 8px 16px; }
+        .ring { width: 150px; }
+        .ring .donut-center-val { font-size: 21px; }
+        .ring .donut-center-sub { font-size: 10.5px; }
+        .ring-legend { flex: 1 1 172px; width: auto; min-width: 0; gap: 1px; }
+        .ring-legend li { grid-template-columns: 10px 1fr auto 42px; gap: 7px; padding: 3px 7px; font-size: 12px; }
+        .agv-section-header { margin-bottom: 10px; }
+        .agv-card { padding: 10px 14px; gap: 6px; }
+        @media (max-width: 1080px) { .charts-grid { grid-template-columns: 1fr; } }
+        @media (max-width: 860px) { .sidebar { margin: 12px; top: 0; height: calc(100vh - 24px); } .main-workspace { padding: 14px 12px 20px; } }
+        @media (min-width: 1081px) {
+            .main-workspace { min-height: 100vh; padding-bottom: 14px; }
+            .charts-grid { flex: 1 0 auto; }
+        }
+        @media (min-width: 1081px) and (min-height: 860px) {
+            .donut-container { flex-direction: column; flex-wrap: nowrap; justify-content: center; gap: 20px; }
+            .ring { width: 220px; }
+            .ring .donut-center-val { font-size: 29px; }
+            .ring .donut-center-sub { font-size: 12px; }
+            .ring-legend { flex: none; width: 100%; gap: 3px; }
+            .ring-legend li { padding: 5px 10px; font-size: 12.5px; }
+        }
+        .page-subtitle { display: none; }
+        .page-title { font-size: 21px; }
+    </style>
+<style>
+/* ===== glass skin over the real map editor ===== */
+:root, [data-theme="night"] { --bg: transparent; --surface: var(--pop-bg); --surface2: var(--inset-bg); --surface3: var(--inset-bg); --border: var(--surface-border);
+    --text: var(--text-heading); --muted: var(--text-muted); --accent: var(--teal-mid); --warning: #f59e0b; }
+html, body { height: 100%; overflow: hidden; background: var(--canvas-bg); font-size: 13px; }
+.main-workspace.editor { height: 100vh; min-height: 0; padding: 14px; gap: 10px; }
+.editor > .topbar { flex: none; }
+#app { display: grid; flex: 1; min-height: 0; width: auto; height: auto; grid-template-columns: minmax(0, 1fr) 316px; grid-template-rows: auto minmax(0, 1fr); gap: 10px; }
+#topbar, #toolbar, #props-panel, #statusbar { background: var(--surface-bg); border: 1px solid var(--surface-border); box-shadow: var(--shadow-raised); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); }
+#topbar { grid-column: 1 / -1; grid-row: 1; flex-wrap: nowrap; overflow: visible; gap: 6px; padding: 5px 10px; border-radius: 16px; }
+#topbar-tools { flex-wrap: wrap; overflow: visible; gap: 4px; row-gap: 4px; }
+.tb-brand, .tb-brand + .tb-sep { display: none; }
+.tb-sep { background: var(--surface-border); margin: 0 2px; }
+.tb-btn { background: transparent; border: 1px solid transparent; border-radius: 10px; color: var(--text-heading); font-weight: 700; padding: 6px 9px; }
+.tb-btn:hover { background: var(--inset-bg); border-color: var(--surface-border); }
+.tb-btn.success, .tb-btn.success:hover { background: var(--teal-gradient); border-color: transparent; color: #fff; box-shadow: var(--teal-shadow); }
+.tb-btn.danger { color: var(--series-fail); }
+select, #map-select, #props-panel input, #props-panel textarea, #props-panel select, #floor-modal-box input, #floor-modal-box textarea, #save-modal-name, .ev-name, .ev-note {
+    background: var(--inset-bg) !important; color: var(--text-heading) !important; border-color: var(--surface-border) !important; }
+select option { background: var(--pop-bg) !important; color: var(--text-heading) !important; }
+#props-panel input[type="checkbox"] { accent-color: var(--teal-mid); }
+
+#canvas-wrap { grid-column: 1; grid-row: 2; border-radius: 20px; border: 1px solid var(--surface-border); box-shadow: var(--shadow-raised); background: transparent; }
+#bg-rect { fill: #f8fbfa; }
+[data-theme="night"] #bg-rect { fill: #0c1a34; }
+[data-theme="night"] #grid-dots circle { fill: rgba(160, 200, 255, 0.28); }
+[data-theme="night"] #node-layer text[fill="rgba(0,0,0,0.55)"], [data-theme="night"] #edge-layer text[fill="rgba(0,0,0,0.45)"] { fill: #cbd8ec; }
+[data-theme="night"] #node-layer text[fill="#4f46e5"] { fill: #a5b4fc; }
+
+#toolbar { grid-column: 1; grid-row: 2; align-self: start; justify-self: start; z-index: 31; margin: 62px 0 0 12px; padding: 6px; gap: 2px; border-radius: 16px; }
+#toolbar > div[style] { display: none; }
+.tool-btn { width: 36px; height: 36px; color: var(--text-heading); }
+.tool-btn:hover { background: var(--inset-bg); border-color: var(--surface-border); }
+.tool-btn.active { background: var(--inset-bg); border-color: var(--teal-mid); color: var(--teal-dark); }
+.tool-sep { background: var(--surface-border); }
+#floor-bar { top: 12px; left: 12px; }
+#floor-btn { background: var(--pop-bg); border-color: var(--surface-border); border-radius: 12px; padding: 9px 14px; }
+#floor-menu, #ctx-menu, #junction-menu { background: var(--pop-bg); border-color: var(--surface-border); }
+
+#statusbar { grid-column: 1; grid-row: 2; align-self: end; justify-self: start; z-index: 31; margin: 0 0 12px 12px; padding: 8px 14px; gap: 10px; border-radius: 12px; max-width: calc(100% - 24px); overflow: hidden; white-space: nowrap; color: var(--text-muted); font-weight: 700; }
+#statusbar > span[style] { display: none; }
+
+#props-panel { grid-column: 2; grid-row: 2; min-height: 0; border-radius: 20px; }
+#props-header, #props-footer { border-color: var(--surface-border); }
+#props-body { scrollbar-width: thin; }
+.props-btn { border-radius: 10px; font-weight: 700; }
+.props-btn.primary, #save-modal-confirm { background: var(--teal-gradient); border-color: transparent; color: #fff; }
+#legend-items span { color: var(--text-body) !important; }
+[data-theme="day"] #props-panel [style*="#93c5fd"], [data-theme="day"] .ev-id { color: #1d4ed8 !important; }
+[data-theme="day"] #props-panel [style*="#fcd34d"] { color: #92600a !important; }
+
+#toast { top: 90px; bottom: auto; background: var(--pop-bg); }
+#modal-box, #save-modal-box, #elev-modal-box, #floor-modal-box { border-radius: 20px; box-shadow: var(--shadow-raised-hover); }
+@media (max-width: 1500px) { .tb-btn { padding: 5px 6px; font-size: 11.5px; } #topbar-tools { gap: 2px; } .tb-sep { margin: 0; } #map-select { min-width: 140px; max-width: 160px; } #topbar > .tb-btn { padding: 6px 8px; } }
+@media (max-width: 1100px) { #app { grid-template-columns: minmax(0, 1fr) 270px; } #statusbar { display: none; } }
+@media (max-width: 860px) { html, body { overflow: auto; } .main-workspace.editor { height: auto; padding: 10px; } #app { grid-template-columns: 1fr; grid-template-rows: auto 62vh auto; } #props-panel { grid-column: 1; grid-row: 3; } }
+</style>
+<style id="agv-page">
+html body { background: transparent; }   /* the editor's solid body colour hid the shared backdrop */
+.main-workspace.editor > .topbar { position: relative; z-index: 120; overflow: visible; }
+.ag-main { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 14px; font-family: Arial, 'Segoe UI', sans-serif; }
+.ag-main *, #ctrl-panel *, #add-panel * { box-sizing: border-box; }
+.ag-main .material-symbols-outlined, #ctrl-panel .material-symbols-outlined, #add-panel .material-symbols-outlined { font-size: 18px; line-height: 1; vertical-align: middle; user-select: none; }
+[data-theme="night"] { --ok: #4ade80; --warn: #fbbf24; --bad: #f87171; --info: #7dd3fc; --vio: #c4b5fd; }
+[data-theme="day"] { --ok: #15803d; --warn: #92590a; --bad: #b91c1c; --info: #1d5fa8; --vio: #6d3fc4; }
+.ag-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 14px; border-radius: 16px; background: var(--surface-bg); border: 1px solid var(--surface-border); box-shadow: var(--shadow-raised); }
+.ag-bar .grow { flex: 1; min-width: 0; color: var(--text-muted); font-size: 12.5px; }
+#online-badge { font-weight: 700; font-size: 12.5px; padding: 6px 14px; border-radius: 99px; color: var(--ok); background: color-mix(in srgb, var(--ok) 14%, transparent); border: 1px solid color-mix(in srgb, var(--ok) 40%, transparent); }
+.ag-btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 9px 16px; border-radius: 11px; font: 700 13px Arial, sans-serif; cursor: pointer; color: var(--text-heading); background: var(--inset-bg); border: 1px solid var(--surface-border); transition: transform .12s, filter .12s; }
+.ag-btn:hover { filter: brightness(1.12); transform: translateY(-1px); }
+.ag-btn.primary { background: var(--teal-gradient); color: #fff; border-color: transparent; }
+.ag-btn.danger { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 40%, transparent); background: color-mix(in srgb, var(--bad) 10%, transparent); }
+.ag-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 2px 4px 16px 2px; }
+#agv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(285px, 1fr)); gap: 16px; align-content: start; }
+.ag-card { display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: 20px; background: var(--surface-bg); border: 1px solid var(--surface-border); box-shadow: var(--shadow-raised); }
+.ag-card.on { border-color: color-mix(in srgb, var(--ok) 45%, transparent); }
+.ag-head { display: flex; gap: 12px; align-items: center; }
+.ag-pic { width: 76px; height: 76px; flex-shrink: 0; border-radius: 16px; background: var(--inset-bg); display: grid; place-items: center; }
+.ag-pic img { width: 64px; height: 64px; object-fit: contain; filter: drop-shadow(0 8px 10px rgba(0,0,0,.35)); }
+.ag-card.off .ag-pic img { filter: grayscale(1); opacity: .45; }
+.ag-name { font-size: 19px; font-weight: 700; color: var(--text-heading); }
+.ag-type { font-size: 11.5px; color: var(--text-muted); margin-top: 2px; }
+.ag-status { display: inline-flex; align-items: center; gap: 6px; margin-top: 7px; padding: 3px 10px; border-radius: 99px; font-size: 11.5px; font-weight: 700; color: var(--st); background: color-mix(in srgb, var(--st) 14%, transparent); }
+.ag-status i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.ag-batt { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; color: var(--bc); }
+.ag-batt .track { flex: 1; height: 7px; border-radius: 9px; background: var(--inset-bg); overflow: hidden; }
+.ag-batt .track b { display: block; height: 100%; background: var(--bc); border-radius: 9px; }
+.ag-info { margin: 0; padding: 2px 12px; border-radius: 14px; background: var(--inset-bg); }
+.ag-info div { display: flex; align-items: center; gap: 9px; min-height: 36px; border-top: 1px solid color-mix(in srgb, var(--text-muted) 14%, transparent); }
+.ag-info div:first-child { border-top: 0; }
+.ag-info .material-symbols-outlined { font-size: 16px; color: var(--teal-mid); }
+.ag-info dt { font-size: 12px; color: var(--text-muted); white-space: nowrap; }
+.ag-info dd { margin: 0 0 0 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; font-size: 12.5px; font-weight: 700; color: var(--text-heading); font-variant-numeric: tabular-nums; }
+.ag-info dd.none { color: var(--text-muted); font-weight: 400; }
+.ag-info dd.node { padding: 2px 11px; border-radius: 8px; color: var(--info); background: color-mix(in srgb, var(--info) 15%, transparent); }
+.ag-tags { display: flex; gap: 6px; flex-wrap: wrap; }
+.ag-tag { font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 8px; color: var(--warn); background: color-mix(in srgb, var(--warn) 14%, transparent); }
+.ag-tag.run { color: var(--info); background: color-mix(in srgb, var(--info) 14%, transparent); }
+.ag-actions { display: flex; gap: 8px; margin-top: auto; }
+.ag-actions .primary { flex: 1; }
+.ag-empty { grid-column: 1 / -1; text-align: center; padding: 60px; color: var(--text-muted); }
+@keyframes spin { to { transform: rotate(360deg); } }
+.spin-now { animation: spin .6s linear infinite; }
+
+/* ── drawers ── */
+#panel-backdrop, #add-backdrop { position: fixed; inset: 0; z-index: 400; background: rgba(2, 8, 20, .45); backdrop-filter: blur(3px); display: none; }
+#panel-backdrop.open, #add-backdrop.open { display: block; }
+#ctrl-panel, #add-panel { position: fixed; top: 12px; bottom: 12px; right: 12px; width: 420px; max-width: calc(100vw - 24px); z-index: 401; display: flex; flex-direction: column; border-radius: 22px; background: var(--pop-bg); border: 1px solid var(--surface-border); box-shadow: -20px 0 60px rgba(0,0,0,.35); backdrop-filter: blur(20px); color: var(--text-heading); font: 13px Arial, 'Segoe UI', sans-serif; transform: translateX(calc(100% + 30px)); transition: transform .28s cubic-bezier(.4,0,.2,1), visibility .28s; visibility: hidden; }
+#ctrl-panel.open, #add-panel.open { transform: none; visibility: visible; }
+.dr-head { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-bottom: 1px solid color-mix(in srgb, var(--text-muted) 20%, transparent); }
+.dr-close { margin-left: auto; width: 34px; height: 34px; border-radius: 10px; border: 1px solid var(--surface-border); background: var(--inset-bg); color: var(--text-muted); cursor: pointer; display: grid; place-items: center; }
+.dr-close:hover { color: var(--bad); }
+#panel-agv-name { font-size: 18px; font-weight: 700; }
+#panel-agv-status { font-size: 12px; color: var(--text-muted); }
+#ctrl-panel #panel-dot { width: 11px; height: 11px; border-radius: 50%; flex-shrink: 0; background: var(--text-muted); }
+#ctrl-panel #panel-dot.dot-online { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+.ptab-bar { display: flex; gap: 4px; margin: 12px 14px 0; padding: 4px; border-radius: 14px; background: var(--inset-bg); }
+.ptab { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 4px; border: 0; border-radius: 10px; background: transparent; color: var(--text-muted); font: 700 12.5px Arial, sans-serif; cursor: pointer; }
+.ptab.active { background: var(--teal-gradient); color: #fff; }
+#panel-body, #add-body { flex: 1; min-height: 0; overflow-y: auto; padding: 14px; }
+#ctrl-panel .section { padding: 14px; margin-bottom: 12px; border-radius: 16px; background: var(--surface-bg); border: 1px solid var(--surface-border); }
+#ctrl-panel .section-title { display: flex; align-items: center; gap: 7px; margin: 0 0 10px; font-size: 13.5px; font-weight: 700; color: var(--text-heading); }
+#ctrl-panel .section-title .material-symbols-outlined { color: var(--teal-mid); }
+#ctrl-panel input[type=text], #ctrl-panel select, #add-panel input[type=text], #add-panel select { width: 100%; padding: 9px 11px; border-radius: 10px; border: 1px solid var(--surface-border) !important; background: var(--inset-bg) !important; color: var(--text-heading) !important; font: 700 13px Arial, sans-serif; outline: none; }
+[data-theme="night"] :is(#ctrl-panel, #add-panel) select option { background: #17284f; }
+#ctrl-panel input:focus, #ctrl-panel select:focus, #add-panel input:focus, #add-panel select:focus { border-color: var(--teal-mid) !important; }
+#ctrl-panel input[type=checkbox], #add-panel input[type=checkbox] { appearance: none; width: 40px !important; height: 23px !important; flex-shrink: 0; border-radius: 99px; background: transparent; border: 2px solid var(--text-muted); position: relative; cursor: pointer; }
+#ctrl-panel input[type=checkbox]::after, #add-panel input[type=checkbox]::after { content: ''; position: absolute; top: 3px; left: 3px; width: 13px; height: 13px; border-radius: 50%; background: var(--text-muted); transition: .15s; }
+#ctrl-panel input[type=checkbox]:checked, #add-panel input[type=checkbox]:checked { background: var(--ok); border-color: var(--ok); }
+#ctrl-panel input[type=checkbox]:checked::after, #add-panel input[type=checkbox]:checked::after { left: 20px; background: #fff; }
+#ctrl-panel input[type=range] { accent-color: var(--teal-mid); width: 100%; }
+#ctrl-panel .action-btn { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; margin-bottom: 8px; padding: 9px; border-radius: 11px; font: 700 12.5px Arial, sans-serif; cursor: pointer; --c: var(--info); color: var(--c); background: color-mix(in srgb, var(--c) 13%, transparent); border: 1px solid color-mix(in srgb, var(--c) 42%, transparent); }
+#ctrl-panel .action-btn:hover { background: color-mix(in srgb, var(--c) 24%, transparent); }
+#ctrl-panel .action-btn:active { transform: scale(.97); }
+#ctrl-panel .action-btn.btn-danger { --c: var(--bad); }
+#ctrl-panel .action-btn.btn-warning, #ctrl-panel .action-btn[onclick="sendLineAction(32)"] { --c: var(--warn); }
+#ctrl-panel .action-btn.btn-green, #ctrl-panel .action-btn[onclick="sendLineAction(33)"] { --c: var(--ok); }
+#ctrl-panel button[onclick="overridePosition()"] { display: flex; align-items: center; gap: 5px; padding: 0 16px; border-radius: 10px; border: 0; background: var(--teal-gradient); color: #fff; font: 700 13px Arial, sans-serif; cursor: pointer; white-space: nowrap; }
+#manual-toggle-btn { width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 14px; padding: 11px; border-radius: 12px; font: 700 13px Arial, sans-serif; cursor: pointer; border: 2px solid color-mix(in srgb, var(--text-muted) 45%, transparent) !important; background: var(--inset-bg) !important; color: var(--text-muted) !important; }
+#manual-toggle-btn.on { border-color: var(--ok) !important; background: color-mix(in srgb, var(--ok) 20%, transparent) !important; color: var(--ok) !important; }
+#dpad-grid { display: grid; grid-template-columns: repeat(3, 60px); grid-template-rows: repeat(3, 60px); gap: 7px; width: fit-content; margin: 0 auto; }
+.dpad-btn { border-radius: 16px; border: 1px solid var(--surface-border); background: var(--inset-bg); color: var(--text-heading); font-size: 22px; cursor: pointer; box-shadow: 0 4px 10px rgba(0,0,0,.18); user-select: none; }
+.dpad-btn:active, .dpad-btn.pressed { background: var(--teal-gradient); color: #fff; transform: scale(.94); }
+.dpad-stop { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 50%, transparent); background: color-mix(in srgb, var(--bad) 16%, transparent); }
+#manual-status { min-height: 18px; margin-top: 6px; text-align: center; font-weight: 700; font-size: 12px; color: var(--text-muted); }
+.lidar-mode-btn { flex: 1; padding: 8px 4px; border-radius: 9px; border: 1px solid var(--surface-border); background: var(--inset-bg); color: var(--text-muted); font: 700 12px Arial, sans-serif; cursor: pointer; }
+.lidar-mode-btn.active { background: var(--teal-gradient); color: #fff; border-color: transparent; }
+.lidar-mode-btn.active.off { background: var(--bad); }
+#test-drive-status, #sound-light-status, #hook-status, #map-assign-status, #capability-status, #opmode-status, #identity-status, #pos-status, #cfg-status, #net-status, #queue-action-status { min-height: 16px; margin-top: 4px; text-align: center; font-size: 12px; font-weight: 700; color: var(--text-muted); }
+/* the page script writes fixed night colours into status lines */
+#ctrl-panel [id$="status"][style*="rgb(74, 222, 128)"] { color: var(--ok) !important; }
+#ctrl-panel [id$="status"][style*="rgb(248, 113, 113)"] { color: var(--bad) !important; }
+#ctrl-panel [id$="status"][style*="rgb(251, 191, 36)"] { color: var(--warn) !important; }
+#ctrl-panel [id$="status"][style*="rgb(173, 198, 255)"] { color: var(--info) !important; }
+#ctrl-panel [style*="rgb(140, 144, 159)"], #ctrl-panel .muted { color: var(--text-muted) !important; }
+#ctrl-panel b { color: var(--info) !important; }
+#identity-topic-preview { font-family: Consolas, monospace; color: var(--info); }
+#identity-topic-preview b:first-child { color: var(--warn) !important; }
+#identity-topic-preview b:last-of-type { color: var(--ok) !important; }
+.note { padding: 9px 11px; margin-bottom: 10px; border-radius: 11px; font-size: 12px; line-height: 1.6; background: var(--inset-bg); color: var(--text-muted); }
+.note.warn { color: var(--warn); background: color-mix(in srgb, var(--warn) 12%, transparent); border: 1px solid color-mix(in srgb, var(--warn) 35%, transparent); }
+.note.warn b { color: var(--warn) !important; }
+#agv-info-rows > div { border-bottom-color: color-mix(in srgb, var(--text-muted) 18%, transparent) !important; }
+.queue-item { padding: 10px 12px; margin-bottom: 8px; border-radius: 12px; background: var(--inset-bg); }
+.queue-badge { font-size: 11px; font-weight: 700; padding: 2px 9px; border-radius: 99px; }
+.badge-run { color: var(--warn); background: color-mix(in srgb, var(--warn) 16%, transparent); }
+.badge-q { color: var(--vio); background: color-mix(in srgb, var(--vio) 16%, transparent); }
+
+#ctrl-panel #test-drive-node { flex: 1 1 100px; width: 100px !important; min-width: 0; }
+#ctrl-panel #test-drive-node ~ .action-btn { width: auto; flex-shrink: 0; }
+#cfg-map-select + span { display: none; }
+#hook-section .action-btn { flex-direction: column; gap: 4px; }
+#panel-body, #add-body, .ag-scroll { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--text-muted) 45%, transparent) transparent; }
+/* ── add AGV ── */
+#add-panel h4 { margin: 0; font-size: 18px; }
+.fl { display: block; margin: 14px 0 6px; font-weight: 700; font-size: 13px; }
+.types { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+.types label { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px; text-align: center; border-radius: 14px; border: 2px solid transparent; background: var(--inset-bg); cursor: pointer; font-size: 12px; font-weight: 700; line-height: 1.35; }
+.types img { width: 62px; height: 52px; object-fit: contain; }
+.types input { position: absolute; opacity: 0; pointer-events: none; }
+.types label:has(input:checked) { border-color: var(--teal-mid); background: color-mix(in srgb, var(--teal-mid) 16%, transparent); }
+.types label:has(input:focus-visible) { outline: 2px solid var(--teal-mid); }
+.types.missing label { border-color: var(--bad); }
+.sw-row { display: flex; align-items: center; gap: 10px; margin-top: 14px; font-size: 12.5px; cursor: pointer; }
+.add-foot { display: flex; gap: 8px; padding: 12px 14px; border-top: 1px solid color-mix(in srgb, var(--text-muted) 20%, transparent); }
+.add-foot .primary { flex: 1; }
+</style>
+<style>#toast { position: fixed; top: 90px; left: 50%; transform: translateX(-50%); z-index: 9999; padding: 10px 18px; border-radius: 10px; background: var(--pop-bg); border: 1px solid var(--surface-border); color: var(--text-heading); font-weight: 700; } #toast[hidden] { display: none; }</style>
+<link rel="stylesheet" href="/app/glass_night.css">
+<link rel="stylesheet" href="/app/glass_lang.css">
+<script src="/assets/glass_delete.js"></script>
+<script>window.TMLINK = { 'Tạo tác vụ': '/app/taskcreate.html', 'Danh sách tác vụ': '/app/tasklist.html', 'Thực hiện tác vụ': '/app/monitor.html', 'Mô phỏng Fleet': '/app/simfleet.html' };</script>
+</head>
+<body>
+<div class="backdrop" aria-hidden="true"></div>
+<div class="app-shell">
+<aside class="sidebar" id="sidebar">
+            <div class="sidebar-top">
+                <!-- Top Brand Header with TOT Interlocking Circular Icon -->
+                <div class="brand-header">
+                    <img class="brand-logo" src="/assets/icon.png" alt="">
+                    <span class="brand-title">TOT ACS</span>
+                </div>
+
+                <!-- Navigation Section 1: ĐIỀU HÀNH -->
+                <div class="nav-group">
+                    <div class="nav-group-label">ĐIỀU HÀNH</div>
+                    <button type="button" class="nav-item" data-nav="Trang chủ">
+                        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M3 9.5L12 3l9 6.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1V9.5z" />
+                        </svg>
+                        <span>Trang chủ</span>
+                    </button>
+                    <button type="button" class="nav-item" data-nav="Bản đồ" aria-expanded="false">
+                        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6" />
+                            <line x1="8" y1="2" x2="8" y2="18" />
+                            <line x1="16" y1="6" x2="16" y2="22" />
+                        </svg>
+                        <span>Bản đồ</span>
+                        <svg class="chev" viewBox="0 0 24 24" fill="none" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                    </button>
+                    <div class="nav-sub"><div><button type="button" class="nav-item" data-nav="Tạo bản đồ" data-parent="Bản đồ"><span>Tạo bản đồ</span></button><button type="button" class="nav-item" data-nav="Bản đồ theo dõi" data-parent="Bản đồ"><span>Bản đồ theo dõi</span></button></div></div>
+                    <button type="button" class="nav-item" data-nav="Quản lý tác vụ" aria-expanded="false">
+                        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <line x1="8" y1="6" x2="21" y2="6" />
+                            <line x1="8" y1="12" x2="21" y2="12" />
+                            <line x1="8" y1="18" x2="21" y2="18" />
+                            <circle cx="4" cy="6" r="1" fill="currentColor" />
+                            <circle cx="4" cy="12" r="1" fill="currentColor" />
+                            <circle cx="4" cy="18" r="1" fill="currentColor" />
+                        </svg>
+                        <span>Quản lý tác vụ</span>
+                        <svg class="chev" viewBox="0 0 24 24" fill="none" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                    </button>
+                    <div class="nav-sub"><div><button type="button" class="nav-item" data-nav="Tạo tác vụ" data-parent="Quản lý tác vụ"><span>Tạo tác vụ</span></button><button type="button" class="nav-item" data-nav="Danh sách tác vụ" data-parent="Quản lý tác vụ"><span>Danh sách tác vụ</span></button><button type="button" class="nav-item" data-nav="Thực hiện tác vụ" data-parent="Quản lý tác vụ"><span>Thực hiện tác vụ</span></button><button type="button" class="nav-item" data-nav="Mô phỏng Fleet" data-parent="Quản lý tác vụ"><span>Mô phỏng Fleet</span></button></div></div>
+                    <button type="button" class="nav-item is-active" data-nav="Quản lý AGV">
+                        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="4" y="4" width="16" height="16" rx="2" />
+                            <rect x="9" y="9" width="6" height="6" />
+                            <line x1="9" y1="1" x2="9" y2="4" /><line x1="15" y1="1" x2="15" y2="4" />
+                            <line x1="9" y1="20" x2="9" y2="23" /><line x1="15" y1="20" x2="15" y2="23" />
+                            <line x1="20" y1="9" x2="23" y2="9" /><line x1="20" y1="14" x2="23" y2="14" />
+                            <line x1="1" y1="9" x2="4" y2="9" /><line x1="1" y1="14" x2="4" y2="14" />
+                        </svg>
+                        <span>Quản lý AGV</span>
+                    </button>
+                    <button type="button" class="nav-item" data-nav="Thang máy & Cửa">
+                        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="3" y="3" width="18" height="18" rx="2" />
+                            <line x1="12" y1="3" x2="12" y2="21" />
+                            <polyline points="8 10 6 12 8 14" />
+                            <polyline points="16 10 18 12 16 14" />
+                        </svg>
+                        <span>Thang máy &amp; Cửa</span>
+                    </button>
+                </div>
+
+                <!-- Navigation Section 2: HỆ THỐNG -->
+                <div class="nav-group">
+                    <div class="nav-group-label">HỆ THỐNG</div>
+                    <button type="button" class="nav-item" data-nav="Nhật ký" aria-expanded="false">
+                        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                            <polyline points="14 2 14 8 20 8" />
+                            <line x1="16" y1="13" x2="8" y2="13" />
+                            <line x1="16" y1="17" x2="8" y2="17" />
+                        </svg>
+                        <span>Nhật ký</span>
+                        <svg class="chev" viewBox="0 0 24 24" fill="none" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                    </button>
+                    <div class="nav-sub"><div><button type="button" class="nav-item" data-nav="Lịch sử hoạt động" data-parent="Nhật ký"><span>Lịch sử hoạt động</span></button><button type="button" class="nav-item" data-nav="Logs" data-parent="Nhật ký"><span>Logs</span></button></div></div>
+                    <button type="button" class="nav-item" data-nav="Cài đặt" aria-expanded="false">
+                        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="12" cy="12" r="3" />
+                            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.09a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+                        </svg>
+                        <span>Cài đặt</span>
+                        <svg class="chev" viewBox="0 0 24 24" fill="none" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                    </button>
+                    <div class="nav-sub"><div><button type="button" class="nav-item" data-nav="Tích hợp hệ thống" data-parent="Cài đặt"><span>Tích hợp hệ thống</span></button><button type="button" class="nav-item" data-nav="Kết nối Broker" data-parent="Cài đặt"><span>Kết nối Broker</span></button></div></div>
+                    <button type="button" class="nav-item" data-nav="Thống kê">
+                        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <line x1="18" y1="20" x2="18" y2="10" />
+                            <line x1="12" y1="20" x2="12" y2="4" />
+                            <line x1="6" y1="20" x2="6" y2="14" />
+                        </svg>
+                        <span>Thống kê</span>
+                    </button>
+                    <button type="button" class="nav-item" data-nav="Trợ giúp">
+                        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="12" cy="12" r="10" />
+                            <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
+                            <line x1="12" y1="17" x2="12.01" y2="17" />
+                        </svg>
+                        <span>Trợ giúp</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Bottom Sidebar Widgets -->
+            <div class="sidebar-bottom">
+                <!-- Inset Operator Profile Pill -->
+                <div class="profile-pill">
+                    <div class="avatar-badge">AD</div>
+                    <div class="profile-info">
+                        <div class="profile-name">Quản trị viên</div>
+                        <div class="profile-email">operator@tot360.com.vn</div>
+                    </div>
+                    <button type="button" class="profile-more" title="Tùy chọn tài khoản" id="profile-more" aria-haspopup="true">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+                            <circle cx="12" cy="5" r="2" />
+                            <circle cx="12" cy="12" r="2" />
+                            <circle cx="12" cy="19" r="2" />
+                        </svg>
+                    </button>
+                    <div class="profile-menu" id="profile-menu" hidden><button type="button" id="logout">Đăng xuất</button></div>
+                </div>
+            </div>
+        </aside>
+<main class="main-workspace editor">
+<header class="topbar"><div class="topbar-left"><button type="button" class="mobile-menu-btn" id="mobile-menu-btn" aria-label="Mở menu">≡</button><h1 class="page-title">Quản lý AGV</h1></div><div class="topbar-actions">
+<!-- Lucian UX/UI Prompt #448 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#448 -->
+                <div id="lang-picker" class="u448">
+                    <button type="button" class="u448-b" aria-haspopup="listbox" aria-expanded="false" aria-controls="u448-list">
+                        <span class="u448-g" aria-hidden="true"><svg viewBox="0 0 22 22"><defs><clipPath id="u448-clip"><circle cx="11" cy="11" r="8.6"/></clipPath></defs><circle cx="11" cy="11" r="8.6"/><g clip-path="url(#u448-clip)"><g class="mer"><path d="M-13 2.4c-4.2 2.6-4.2 14.6 0 17.2M-13 2.4c4.2 2.6 4.2 14.6 0 17.2M-5 2.4c-4.2 2.6-4.2 14.6 0 17.2M-5 2.4c4.2 2.6 4.2 14.6 0 17.2M3 2.4c-4.2 2.6-4.2 14.6 0 17.2M3 2.4c4.2 2.6 4.2 14.6 0 17.2M11 2.4c-4.2 2.6-4.2 14.6 0 17.2M11 2.4c4.2 2.6 4.2 14.6 0 17.2M19 2.4c-4.2 2.6-4.2 14.6 0 17.2M19 2.4c4.2 2.6 4.2 14.6 0 17.2M27 2.4c-4.2 2.6-4.2 14.6 0 17.2M27 2.4c4.2 2.6 4.2 14.6 0 17.2"/></g><path d="M2.6 8.2h16.8M2.6 13.8h16.8"/></g></svg></span>
+                        <span class="u448-lb"><span lang="vi">Tiếng Việt</span></span>
+                        <svg class="u448-cv" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.6 6 7.6l3-3"/></svg>
+                    </button>
+                    <ul id="u448-list" class="u448-p" role="listbox" aria-label="Ngôn ngữ" tabindex="-1">
+                        <li id="u448-vi" class="u448-o" role="option" lang="vi" data-code="vi" aria-selected="true" style="--i:0"><span>Tiếng Việt</span><em>VI</em><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-6.5"/></svg></li>
+                        <li id="u448-en" class="u448-o" role="option" lang="en" data-code="en" aria-selected="false" style="--i:1"><span>English</span><em>EN</em><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-6.5"/></svg></li>
+                    </ul>
+                    <p class="u448-live" role="status"></p>
+                </div>
+                <!-- Lucian UX/UI Prompt #021 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#021 -->
+                <div id="sky-switch" class="u021 is-night">
+                    <button type="button" id="theme-toggle" class="u021-sw" role="switch" aria-checked="true" aria-label="Chế độ ban đêm">
+                        <span class="u021-halo" aria-hidden="true"><i></i><i></i><i></i></span>
+                        <span class="u021-stars" aria-hidden="true">
+                            <i style="left:30px;top:20px"></i><i style="left:58px;top:56px;animation-delay:-.6s;width:3px;height:3px"></i><i style="left:86px;top:26px;animation-delay:-1.2s"></i><i style="left:44px;top:72px;animation-delay:-1.8s;width:3px;height:3px"></i><i style="left:110px;top:60px;animation-delay:-.9s;width:2px;height:2px"></i><i style="left:20px;top:46px;animation-delay:-1.5s;width:2px;height:2px"></i>
+                        </span>
+                        <span class="u021-clouds" aria-hidden="true"><i></i><i></i></span>
+                        <span class="u021-knob" aria-hidden="true"><span class="u021-moon"><i></i><i></i><i></i></span></span>
+                    </button>
+                </div>
+</div></header>
+<div class="ag-main">
+  <div class="ag-bar">
+    <span id="online-badge">0/0 online</span>
+    <span class="grow" data-t="sub"></span>
+    <button type="button" class="ag-btn" onclick="refreshNow()"><span class="material-symbols-outlined" id="refresh-icon">refresh</span><span data-t="refresh"></span></button>
+    <button type="button" class="ag-btn primary" id="btn-add-agv" onclick="openAdd()"><span data-t="add"></span></button>
+  </div>
+  <div class="ag-scroll"><div id="agv-grid"></div></div>
+</div>
+</main>
+</div>
+<div id="panel-backdrop" onclick="closePanel()"></div>
+
+<!-- ══ CONTROL PANEL DRAWER ══ -->
+<div id="ctrl-panel">
+  <!-- Header -->
+  <div id="panel-header" class="dr-head">
+    <div id="panel-dot" class="status-dot dot-offline"></div>
+    <div>
+      <div id="panel-agv-name" style="font-size:15px;font-weight:700">—</div>
+      <div id="panel-agv-status" style="font-size:11px">—</div>
+    </div>
+    <button id="panel-close" class="dr-close" onclick="closePanel()">
+      <span class="material-symbols-outlined" style="font-size:16px">close</span>
+    </button>
+  </div>
+
+  <!-- Tabs -->
+  <div class="ptab-bar">
+    <button class="ptab active" onclick="switchTab('manual')">
+      <span class="material-symbols-outlined" style="font-size:14px">gamepad</span>Điều khiển
+    </button>
+    <button class="ptab" onclick="switchTab('config')">
+      <span class="material-symbols-outlined" style="font-size:14px">settings</span>Cấu hình
+    </button>
+    <button class="ptab" onclick="switchTab('queue')">
+      <span class="material-symbols-outlined" style="font-size:14px">queue</span>Hàng chờ
+    </button>
+  </div>
+
+  <!-- Body -->
+  <div id="panel-body">
+
+    <!-- ══ TAB: ĐIỀU KHIỂN THỦ CÔNG ══ -->
+    <div id="tab-manual" class="tab-content">
+
+      <div class="section">
+        <div class="section-title"><span class="material-symbols-outlined">gamepad</span>Điều khiển thủ công</div>
+
+        <!-- Enable toggle -->
+        <button id="manual-toggle-btn" onclick="toggleManual()"
+          style="width:100%;margin-bottom:14px;padding:6px;font-size:11px;font-weight:600;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;transition:all .2s">
+          <span class="material-symbols-outlined" style="font-size:14px">gamepad</span>
+          <span id="manual-toggle-label">BẬT điều khiển thủ công</span>
+        </button>
+
+        <!-- D-pad -->
+        <div id="dpad-grid">
+          <div></div>
+          <button class="dpad-btn" id="btn-up"    onmousedown="startManual('up')"    onmouseup="stopManual()" ontouchstart="startManual('up')"    ontouchend="stopManual()">↑</button>
+          <div></div>
+          <button class="dpad-btn" id="btn-left"  onmousedown="startManual('left')"  onmouseup="stopManual()" ontouchstart="startManual('left')"  ontouchend="stopManual()">←</button>
+          <button class="dpad-btn dpad-stop"       onclick="sendManualAction('stop')">■</button>
+          <button class="dpad-btn" id="btn-right" onmousedown="startManual('right')" onmouseup="stopManual()" ontouchstart="startManual('right')" ontouchend="stopManual()">→</button>
+          <div></div>
+          <button class="dpad-btn" id="btn-down"  onmousedown="startManual('down')"  onmouseup="stopManual()" ontouchstart="startManual('down')"  ontouchend="stopManual()">↓</button>
+          <div></div>
+        </div>
+
+        <div class="muted" style="font-size:11.5px;line-height:1.55;margin:4px 0 8px">
+          ↑ Tiến · ↓ Lùi · ← Rẽ trái · → Rẽ phải · ■ Dừng
+        </div>
+
+        <div id="manual-status"></div>
+
+        <!-- Lidar khi lái thủ công: giữ nguyên cho tới khi đổi. Không ảnh hưởng xe chạy theo lệnh hệ thống -->
+        <div style="margin-top:12px">
+          <div class="muted" style="font-size:11.5px;line-height:1.55;margin:4px 0 8px">
+            <span class="material-symbols-outlined" style="font-size:13px">radar</span>Lidar khi lái thủ công
+          </div>
+          <div style="display:flex;gap:4px">
+            <button class="lidar-mode-btn" id="lidar-mode-auto" onclick="setLidarMode('auto')">Tự động</button>
+            <button class="lidar-mode-btn" id="lidar-mode-on"   onclick="setLidarMode('on')">BẬT</button>
+            <button class="lidar-mode-btn" id="lidar-mode-off"  onclick="setLidarMode('off')">TẮT</button>
+          </div>
+          <div id="lidar-mode-hint" style="font-size:9px;margin-top:3px;line-height:1.4"></div>
+        </div>
+      </div>
+
+      <!-- Speed -->
+      <div class="section">
+        <div class="section-title"><span class="material-symbols-outlined">speed</span>Tốc độ</div>
+        <div style="display:flex;align-items:center;gap:10px">
+          <input type="range" id="manual-speed" min="50" max="255" value="150" step="10"
+            oninput="document.getElementById('speed-val').textContent=this.value" style="flex:1"/>
+          <span id="speed-val" style="min-width:28px;text-align:right;font-size:12px">150</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;font-size:9px;margin-top:3px">
+          <span>Chậm (50)</span><span>Nhanh (255)</span>
+        </div>
+      </div>
+
+      <!-- Chạy thử đến 1 node (không cần map/route đúng — chỉ cần AGV online) -->
+      <div class="section">
+        <div class="section-title"><span class="material-symbols-outlined">flag</span>Chạy thử đến node</div>
+        <div class="muted" style="font-size:11.5px;line-height:1.55;margin:4px 0 8px">
+          Nhập số thẻ (tag) cần dừng — xe chạy tiến tới khi đọc đúng thẻ đó thì tự dừng, không cần bản đồ/tuyến đường đã cấu hình đúng.
+        </div>
+        <div style="display:flex;gap:6px">
+          <input type="text" id="test-drive-node" placeholder="Số thẻ, vd: 16"
+            style="flex:1;padding:7px 10px;font-size:12px"/>
+          <button class="action-btn btn-primary" onclick="testDriveGo()" style="margin:0;padding:7px 14px;font-size:12px;white-space:nowrap">
+            <span class="material-symbols-outlined" style="font-size:14px">play_arrow</span>Đi
+          </button>
+          <button class="action-btn btn-danger" onclick="testDriveCancel()" style="margin:0;padding:7px 14px;font-size:12px;white-space:nowrap">
+            <span class="material-symbols-outlined" style="font-size:14px">stop</span>Dừng
+          </button>
+        </div>
+        <div id="test-drive-status" style="font-size:11px;text-align:center;margin-top:6px;min-height:16px"></div>
+      </div>
+
+      <!-- Phím tắt hint -->
+      <div class="note">
+        <span class="material-symbols-outlined" style="font-size:12px">keyboard</span>
+        Khi bật điều khiển, dùng phím <b>↑ ↓ ← →</b> để điều khiển nhanh
+      </div>
+
+    <!-- ── Âm thanh / Đèn ── -->
+    <div class="section">
+      <div class="section-title"><span class="material-symbols-outlined">volume_up</span>Âm thanh / Đèn</div>
+
+      <div style="margin-bottom:8px">
+        <div class="muted" style="font-size:11.5px;line-height:1.55;margin:4px 0 8px">🔊 Âm thanh</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px">
+          <button class="action-btn btn-primary" onclick="sendLineAction(22)" style="margin:0;padding:6px;font-size:11px">
+            <span class="material-symbols-outlined" style="font-size:13px">play_circle</span>Bắt đầu
+          </button>
+          <button class="action-btn btn-primary" onclick="sendLineAction(23)" style="margin:0;padding:6px;font-size:11px">
+            <span class="material-symbols-outlined" style="font-size:13px">stop_circle</span>Dừng nhạc
+          </button>
+          <button class="action-btn btn-primary" onclick="sendLineAction(24)" style="margin:0;padding:6px;font-size:11px">
+            <span class="material-symbols-outlined" style="font-size:13px">notifications</span>Xin liễu
+          </button>
+          <button class="action-btn btn-primary" onclick="sendLineAction(25)" style="margin:0;padding:6px;font-size:11px">
+            <span class="material-symbols-outlined" style="font-size:13px">door_open</span>Mở cửa
+          </button>
+          <button class="action-btn btn-primary" onclick="sendLineAction(26)" style="margin:0;padding:6px;font-size:11px">
+            <span class="material-symbols-outlined" style="font-size:13px">turn_right</span>Xin rẽ
+          </button>
+          <button class="action-btn btn-danger" onclick="sendLineAction(27)" style="margin:0;padding:6px;font-size:11px">
+            <span class="material-symbols-outlined" style="font-size:13px">volume_off</span>Tắt nhạc
+          </button>
+        </div>
+      </div>
+
+      <div>
+        <div class="muted" style="font-size:11.5px;line-height:1.55;margin:4px 0 8px">💡 Đèn</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:5px">
+          <button class="action-btn" onclick="sendLineAction(32)"
+            style="margin:0;padding:6px;font-size:11px">
+            <span class="material-symbols-outlined" style="font-size:13px">warning</span>Vàng
+          </button>
+          <button class="action-btn" onclick="sendLineAction(33)"
+            style="margin:0;padding:6px;font-size:11px">
+            <span class="material-symbols-outlined" style="font-size:13px">check_circle</span>Xanh
+          </button>
+          <button class="action-btn btn-danger" onclick="sendLineAction(34)"
+            style="margin:0;padding:6px;font-size:11px">
+            <span class="material-symbols-outlined" style="font-size:13px">highlight_off</span>Tắt
+          </button>
+        </div>
+      </div>
+
+      <div id="sound-light-status" style="font-size:11px;text-align:center;margin-top:6px;min-height:16px"></div>
+    </div>
+
+    <!-- ── Móc hàng ── -->
+    <div class="section" id="hook-section">
+      <div class="section-title"><span class="material-symbols-outlined">conveyor_belt</span>Móc hàng</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+        <button class="action-btn btn-green" onclick="sendLineAction(30)" style="margin:0;padding:10px;font-size:12px;font-weight:700">
+          <span class="material-symbols-outlined" style="font-size:18px">arrow_upward</span>
+          <div>NÂNG móc</div>
+          <div style="font-size:10px;opacity:.7">HOOK_RAISE</div>
+        </button>
+        <button class="action-btn btn-warning" onclick="sendLineAction(31)" style="margin:0;padding:10px;font-size:12px;font-weight:700">
+          <span class="material-symbols-outlined" style="font-size:18px">arrow_downward</span>
+          <div>HẠ móc</div>
+          <div style="font-size:10px;opacity:.7">HOOK_LOWER</div>
+        </button>
+      </div>
+      <div id="hook-status" style="font-size:11px;text-align:center;margin-top:6px;min-height:16px"></div>
+    </div>
+
+    </div><!-- /tab-manual -->
+
+    <!-- ══ TAB: CẤU HÌNH ══ -->
+    <div id="tab-config" class="tab-content" style="display:none">
+
+      <!-- Chọn bản đồ cho AGV -->
+      <div class="section">
+        <div class="section-title"><span class="material-symbols-outlined">map</span>Bản đồ hoạt động</div>
+        <div class="muted" style="font-size:11.5px;line-height:1.55;margin:4px 0 8px">
+          AGV cần có bản đồ để tính đường và nhận lệnh điều hướng.
+        </div>
+        <div style="position:relative;margin-bottom:10px">
+          <select id="cfg-map-select" style="width:100%;padding-right:28px">
+            <option value="">-- Chưa chọn bản đồ --</option>
+          </select>
+          <span style="position:absolute;right:8px;top:50%;transform:translateY(-50%);pointer-events:none;font-size:13px">▼</span>
+        </div>
+        <button onclick="saveAgvMap()" class="action-btn btn-green" style="margin-bottom:4px">
+          <span class="material-symbols-outlined" style="font-size:15px">save</span>Lưu bản đồ
+        </button>
+        <div id="map-assign-status" style="font-size:11px;text-align:center;min-height:16px"></div>
+      </div>
+
+      <!-- Khả năng lùi (xe đầu kéo/rơ-moóc chỉ đi 1 chiều tiến) -->
+      <div class="section">
+        <div class="section-title"><span class="material-symbols-outlined">sync_problem</span>Khả năng lùi</div>
+        <label style="display:flex;align-items:center;gap:8px;font-size:12px;cursor:pointer;margin-bottom:8px">
+          <input type="checkbox" id="cfg-cannot-reverse" style="width:16px;height:16px;cursor:pointer"/>
+          Xe chỉ đi 1 chiều tiến (đầu kéo/rơ-moóc — không lùi được)
+        </label>
+        <button onclick="saveAgvCapability()" class="action-btn btn-green" style="margin-bottom:4px">
+          <span class="material-symbols-outlined" style="font-size:15px">save</span>Lưu
+        </button>
+        <div id="capability-status" style="font-size:11px;text-align:center;min-height:16px"></div>
+      </div>
+
+      <!-- Chế độ vận hành xe kéo (chỉ áp dụng cho xe loại tow/trailer) -->
+      <div class="section" id="opmode-section">
+        <div class="section-title"><span class="material-symbols-outlined">route</span>Chế độ vận hành (xe kéo)</div>
+        <div class="muted" style="font-size:11.5px;line-height:1.55;margin:4px 0 8px">
+          Chỉ áp dụng cho xe loại <b>tow / trailer</b>. Xe chở (carry) không bị ảnh hưởng.
+        </div>
+        <select id="cfg-op-mode" onchange="updateOpModeUi()"
+                style="width:100%;margin-bottom:8px;padding:6px 8px;font-size:12px">
+          <option value="roundtrip">Tự động lấy &amp; cấp hàng (thả rỗng → lấy đầy → thả đầy)</option>
+          <option value="carry_hook">Chở hàng — có móc xe hàng (lấy xe hàng → đích → chờ xác nhận)</option>
+          <option value="carry_fixed">Chở hàng — thùng gắn cố định, không móc (→ đích → chờ xác nhận)</option>
+        </select>
+        <div id="opmode-return-wrap" style="display:none;margin-bottom:8px">
+          <div style="font-size:11px;margin-bottom:4px">Sau khi người dùng xác nhận, xe:</div>
+          <select id="cfg-return-mode"
+                  style="width:100%;padding:6px 8px;font-size:12px">
+            <option value="charge">Về thẳng trạm sạc (mang theo xe hàng)</option>
+            <option value="drop_cart">Kéo xe hàng tới điểm thả cố định (Staging), thả rồi về trạm sạc</option>
+          </select>
+        </div>
+        <div id="opmode-hint" style="font-size:10px;margin-bottom:8px;line-height:1.6"></div>
+        <button onclick="saveAgvOpMode()" class="action-btn btn-green" style="margin-bottom:4px">
+          <span class="material-symbols-outlined" style="font-size:15px">save</span>Lưu
+        </button>
+        <div id="opmode-status" style="font-size:11px;text-align:center;min-height:16px"></div>
+      </div>
+
+      <!-- Tên AGV + Nhà máy (dùng để cấu hình MQTT topic) -->
+      <div class="section">
+        <div class="section-title"><span class="material-symbols-outlined">badge</span>Danh tính MQTT</div>
+        <div id="identity-desc" style="font-size:10px;margin-bottom:10px;line-height:1.6">
+          Dùng để tạo MQTT topic khi gửi lệnh cấu hình.<br/>
+          Nếu AGV bị config nhầm factory, sửa tại đây rồi nhấn <b>Cấu hình WiFi/MQTT</b>.
+        </div>
+        <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:10px">
+          <div>
+            <div class="muted" style="font-size:11.5px;line-height:1.55;margin:4px 0 8px">Tên AGV (AGV ID)</div>
+            <input type="text" id="identity-agv-id" placeholder="AGV01, AGV02…"
+              style="width:100%;padding:6px 10px;font-size:13px"/>
+          </div>
+          <div>
+            <div class="muted" style="font-size:11.5px;line-height:1.55;margin:4px 0 8px">Tên nhà máy (Factory)</div>
+            <input type="text" id="identity-factory" placeholder="TOT, VietDuc…" list="factory-list"
+              style="width:100%;padding:6px 10px;font-size:13px"/>
+            <datalist id="factory-list">
+              <option value="TOT"/>
+              <option value="VietDuc"/>
+              <option value="Vietduc"/>
+            </datalist>
+          </div>
+        </div>
+        <div class="note">
+          Topic sẽ dùng: <span id="identity-topic-preview">uagv/v2/<b>?</b>/<b>?</b>/instantActions</span>
+        </div>
+        <button onclick="saveIdentity()" class="action-btn btn-primary" style="margin-bottom:4px">
+          <span class="material-symbols-outlined" style="font-size:15px">save</span>Lưu vào hệ thống
+        </button>
+        <div id="identity-status" style="font-size:11px;text-align:center;min-height:16px"></div>
+      </div>
+
+      <!-- Gán vị trí -->
+      <div class="section" id="pos-section" style="display:none">
+        <div class="section-title"><span class="material-symbols-outlined">pin_drop</span>Gán vị trí hiện tại</div>
+        <div style="display:flex;gap:8px">
+          <select id="override-node-select" style="flex:1">
+            <option value="">-- Chọn node --</option>
+          </select>
+          <button onclick="overridePosition()"
+            style="padding:5px 12px;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap;display:flex;align-items:center;gap:4px">
+            <span class="material-symbols-outlined" style="font-size:13px">pin_drop</span>Gán
+          </button>
+        </div>
+        <div id="pos-status" style="font-size:11px;margin-top:6px;text-align:center"></div>
+      </div>
+
+      <!-- Cấu hình WiFi/MQTT (chỉ Line AGV) -->
+      <div class="section" id="wifi-section" style="display:none">
+        <div class="section-title"><span class="material-symbols-outlined">wifi_tethering</span>Cấu hình WiFi / MQTT</div>
+        <div class="note warn">
+          AGV sẽ <b>khởi động lại</b> vào chế độ AP.<br/>
+          Kết nối WiFi <b>"configAGV"</b> → vào <b>192.168.4.1</b> để cấu hình.
+        </div>
+        <button onclick="enterConfigMode()" class="action-btn btn-warning">
+          <span class="material-symbols-outlined" style="font-size:15px">wifi_tethering</span>
+          Vào chế độ cấu hình WiFi/MQTT
+        </button>
+        <div id="cfg-status" style="font-size:11px;margin-top:4px;text-align:center"></div>
+      </div>
+
+      <!-- Thông tin mạng (chỉnh sửa thủ công) -->
+      <div class="section">
+        <div class="section-title"><span class="material-symbols-outlined">lan</span>Thông tin mạng</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px">
+          <div>
+            <div class="muted" style="font-size:11.5px;line-height:1.55;margin:4px 0 8px">IP Address</div>
+            <input type="text" id="net-ip"      placeholder="192.168.1.100"  style="width:100%;padding:5px 8px;font-size:12px"/>
+          </div>
+          <div>
+            <div class="muted" style="font-size:11.5px;line-height:1.55;margin:4px 0 8px">Subnet Mask</div>
+            <input type="text" id="net-subnet"  placeholder="255.255.255.0"  style="width:100%;padding:5px 8px;font-size:12px"/>
+          </div>
+          <div>
+            <div class="muted" style="font-size:11.5px;line-height:1.55;margin:4px 0 8px">Gateway</div>
+            <input type="text" id="net-gateway" placeholder="192.168.1.1"    style="width:100%;padding:5px 8px;font-size:12px"/>
+          </div>
+          <div>
+            <div class="muted" style="font-size:11.5px;line-height:1.55;margin:4px 0 8px">DNS</div>
+            <input type="text" id="net-dns"     placeholder="8.8.8.8"        style="width:100%;padding:5px 8px;font-size:12px"/>
+          </div>
+        </div>
+        <button onclick="saveNetworkInfo()" class="action-btn btn-primary" style="margin-bottom:4px">
+          <span class="material-symbols-outlined" style="font-size:15px">save</span>Lưu thông tin mạng
+        </button>
+        <div id="net-status" style="font-size:11px;text-align:center;min-height:16px"></div>
+      </div>
+
+      <!-- Thông tin AGV -->
+      <div class="section">
+        <div class="section-title"><span class="material-symbols-outlined">info</span>Thông tin AGV</div>
+        <div id="agv-info-rows" style="display:flex;flex-direction:column;gap:5px;font-size:12px"></div>
+      </div>
+    </div>
+
+    <!-- ══ TAB: HÀNG CHỜ ══ -->
+    <div id="tab-queue" class="tab-content" style="display:none">
+
+      <div class="section">
+        <div class="section-title"><span class="material-symbols-outlined">queue</span>Lệnh hiện tại & hàng chờ</div>
+        <div id="queue-list">
+          <div style="text-align:center;padding:20px;font-size:11px">Đang tải…</div>
+        </div>
+      </div>
+
+      <div class="section" style="display:flex;flex-direction:column;gap:8px">
+        <button onclick="cancelRunning()" class="action-btn btn-warning">
+          <span class="material-symbols-outlined" style="font-size:15px">stop_circle</span>
+          Hủy lệnh đang chạy
+        </button>
+        <button onclick="cancelQueue()" class="action-btn btn-danger">
+          <span class="material-symbols-outlined" style="font-size:15px">clear_all</span>
+          Hủy toàn bộ hàng chờ
+        </button>
+        <button onclick="loadQueue()" class="action-btn btn-primary">
+          <span class="material-symbols-outlined" style="font-size:15px">refresh</span>
+          Làm mới hàng chờ
+        </button>
+      </div>
+
+      <div id="queue-action-status" style="font-size:11px;text-align:center;min-height:16px"></div>
+    </div>
+
+  </div><!-- /panel-body -->
+</div><!-- /ctrl-panel -->
+
+
+<div id="add-backdrop" onclick="closeAdd()"></div>
+<div id="add-panel" role="dialog" aria-labelledby="add-title">
+  <div class="dr-head"><h4 id="add-title" data-t="addTitle"></h4><button type="button" class="dr-close" onclick="closeAdd()"><span class="material-symbols-outlined">close</span></button></div>
+  <div id="add-body">
+    <div class="note" data-t="addDesc"></div>
+    <span class="fl" data-t="typeLabel"></span>
+    <div class="types" id="add-types">
+      <label><input type="radio" name="add-type" value="carry"><img src="/assets/AGV_cho_icon.png" alt=""><span data-t="carry"></span></label>
+      <label><input type="radio" name="add-type" value="tow"><img src="/assets/AGV_keo_icon.png" alt=""><span data-t="tow"></span></label>
+      <label><input type="radio" name="add-type" value="trailer"><img src="/assets/AGV_romoc_icon.png" alt=""><span data-t="trailer"></span></label>
+      <label><input type="radio" name="add-type" value="slam_qr"><img src="/assets/agv_slam_icon.png" alt=""><span data-t="slam"></span></label>
+    </div>
+    <label class="sw-row"><input type="checkbox" id="add-cannot-reverse"><span data-t="cannotReverse"></span></label>
+    <span class="fl" data-t="mapLabel"></span>
+    <select id="add-map"></select>
+    <div class="note" style="margin-top:8px" data-t="lineHint"></div>
+    <span class="fl" data-t="factoryLabel"></span>
+    <select id="add-factory-select" onchange="if(this.value) document.getElementById('add-factory').value=this.value"></select>
+    <input type="text" id="add-factory" style="margin-top:8px">
+    <span class="fl" data-t="defTitle"></span>
+    <div class="note"><span data-t="defName"></span><b data-t="defNameVal"></b><br>IP / Port: <span data-t="defIp"></span></div>
+  </div>
+  <div class="add-foot">
+    <button type="button" class="ag-btn primary" id="btn-save-agv" onclick="saveNewAgv()"><span data-t="add"></span></button>
+    <button type="button" class="ag-btn" onclick="closeAdd()"><span data-t="close"></span></button>
+  </div>
+</div>
+<div id="toast" hidden></div>
+
+<script>
+const API = 'http://' + (window.location.hostname || '192.168.0.56') + ':8000';
+
+let agvList   = [];
+let curAgv    = null;    // AGV đang mở panel
+let curTab    = 'manual';
+let manualOn  = false;
+let manualCd  = false;   // cooldown giữa các lệnh
+let mapNodes  = [];
+let mapList   = [];      // danh sách bản đồ từ server
+let refreshTimer = null;
+
+// ════════════════════════════════════════════════════════════════
+// LOAD AGV LIST
+// ════════════════════════════════════════════════════════════════
+async function loadAgvs() {
+  const icon = document.getElementById('refresh-icon');
+  icon.classList.add('spinning');
+  try {
+    const r = await fetch(`${API}/api/execute/agv-list`);
+    const d = await r.json();
+    agvList = d.agvs || [];
+    renderGrid();
+    updateOnlineBadge();
+    // Rafresh panel nếu đang mở
+    if (curAgv) {
+      const fresh = agvList.find(a => a.agv_id === curAgv.agv_id);
+      if (fresh) { curAgv = fresh; updatePanelHeader(); }
+    }
+  } catch(e) {
+    console.error('[AGV]', e);
+  }
+  icon.classList.remove('spinning');
+}
+
+function updateOnlineBadge() {
+  const n = agvList.filter(a => a.connection === 'ONLINE').length;
+  document.getElementById('online-badge').textContent = `${n}/${agvList.length} online`;
+}
+
+function renderGrid() {
+  const grid = document.getElementById('agv-grid');
+  if (!agvList.length) {
+    grid.innerHTML = `<div style="color:#555;text-align:center;padding:40px;font-size:12px;grid-column:1/-1">
+      <span class="material-symbols-outlined" style="font-size:36px;display:block;margin-bottom:8px;opacity:.3">conveyor_belt</span>
+      Chưa có AGV nào được đăng ký
+    </div>`;
+    return;
+  }
+  grid.innerHTML = agvList.map(a => agvCardHTML(a)).join('');
+}
+
+function agvCardHTML(a) {
+  const online    = a.connection === 'ONLINE';
+  const batt      = a.battery;
+  const battW     = batt != null ? Math.max(4, batt) + '%' : '0%';
+  const battCol   = batt > 50 ? '#4ade80' : batt > 20 ? '#fde047' : '#f87171';
+  const isLine    = a.agv_type === 'LINE';
+  const canCfg    = online;
+
+  const statusLabel = online
+    ? (a.driving ? 'Đang di chuyển' : (a.paused ? 'Tạm dừng' : (a.is_busy ? 'Đang thực hiện' : 'Sẵn sàng')))
+    : 'Ngoại tuyến';
+  const statusColor = online
+    ? (a.driving ? '#4ade80' : (a.paused ? '#fde047' : (a.is_busy ? '#c4b5fd' : '#4ade80')))
+    : '#64748b';
+
+  return `<div class="agv-card ${online ? 'online' : 'offline'}">
+    <div style="display:flex;align-items:flex-start;gap:8px">
+      <div>
+        <div class="agv-name">${esc(a.agv_id)}</div>
+        <div class="agv-type">${esc(a.agv_type || 'LINE')}</div>
+      </div>
+      <div style="margin-left:auto;display:flex;flex-direction:column;align-items:flex-end;gap:4px">
+        <div style="display:flex;align-items:center;gap:5px">
+          <div class="status-dot ${online ? 'dot-online' : 'dot-offline'}"></div>
+          <span style="font-size:11px;color:${statusColor};font-weight:600">${statusLabel}</span>
+        </div>
+        ${a.queue_size > 0 ? `<span style="font-size:9px;padding:1px 6px;border-radius:10px;background:rgba(234,179,8,.15);color:#fde047;border:1px solid rgba(234,179,8,.2)">+${a.queue_size} chờ</span>` : ''}
+      </div>
+    </div>
+
+    ${batt != null ? `
+    <div style="display:flex;align-items:center;gap:8px">
+      <span class="material-symbols-outlined" style="font-size:13px;color:${battCol}">battery_4_bar</span>
+      <div class="batt-bar"><div class="batt-fill" style="width:${battW};background:${battCol}"></div></div>
+      <span style="font-size:11px;color:${battCol};font-family:'JetBrains Mono',monospace;min-width:28px">${Math.round(batt)}%</span>
+    </div>` : ''}
+
+    ${a.current_node ? `
+    <div class="info-row">
+      <span class="material-symbols-outlined">location_on</span>
+      <span>Node: <b style="color:#adc6ff;font-family:'JetBrains Mono',monospace">${esc(String(a.current_node))}</b></span>
+    </div>` : ''}
+
+    ${a.running_cmd ? `
+    <div class="info-row" style="font-size:10px;color:#8c909f;background:rgba(255,255,255,.03);border-radius:6px;padding:4px 8px">
+      <span class="material-symbols-outlined" style="font-size:12px;color:#fde047">play_arrow</span>
+      <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(a.running_cmd.command_label || '')}${a.running_cmd.dest_node ? ' → ' + a.running_cmd.dest_node : ''}</span>
+    </div>` : ''}
+
+    <button class="btn-cfg" onclick="openPanel('${esc(a.agv_id)}')" ${!canCfg ? 'disabled' : ''}>
+      <span class="material-symbols-outlined" style="font-size:15px">settings</span>
+      ${canCfg ? 'Cấu hình' : 'Ngoại tuyến'}
+    </button>
+  </div>`;
+}
+
+// ════════════════════════════════════════════════════════════════
+// CONTROL PANEL
+// ════════════════════════════════════════════════════════════════
+async function openPanel(agv_id) {
+  curAgv = agvList.find(a => a.agv_id === agv_id);
+  if (!curAgv) return;
+
+  manualOn = false;
+  updateManualToggleUI();
+  switchTab('manual');
+  refreshLidarMode();
+  updatePanelHeader();
+  populateConfigTab();
+  loadQueue();
+
+  // Trong iframe: panel chiếm toàn bộ, không cần backdrop/animation
+  if (_inIframe) {
+    const panel = document.getElementById('ctrl-panel');
+    panel.style.transform = 'translateX(0)';
+    panel.style.position  = 'static';
+    panel.style.width     = '100%';
+    panel.style.height    = '100vh';
+    panel.style.borderLeft= 'none';
+    document.body.style.overflow = 'hidden';
+    return;
+  }
+
+  // Load map nodes
+  try {
+    const r = await fetch(`${API}/api/execute/map-nodes`);
+    const d = await r.json();
+    mapNodes = d.nodes || [];
+    const sel = document.getElementById('override-node-select');
+    sel.innerHTML = '<option value="">-- Chọn node --</option>' +
+      mapNodes.map(n => `<option value="${esc(String(n.node_id))}"${String(n.node_id)===String(curAgv.current_node)?' selected':''}>${n.name || n.node_id}</option>`).join('');
+  } catch(e) { console.warn('[NODES]', e); }
+
+  document.getElementById('panel-backdrop').classList.add('open');
+  document.getElementById('ctrl-panel').classList.add('open');
+}
+
+function closePanel() {
+  document.getElementById('panel-backdrop').classList.remove('open');
+  document.getElementById('ctrl-panel').classList.remove('open');
+  manualOn = false;
+  updateManualToggleUI();
+  curAgv = null;
+}
+
+function updatePanelHeader() {
+  if (!curAgv) return;
+  const online = curAgv.connection === 'ONLINE';
+  document.getElementById('panel-agv-name').textContent = curAgv.agv_id;
+  document.getElementById('panel-agv-status').textContent = online
+    ? (curAgv.driving ? 'Đang di chuyển' : (curAgv.paused ? 'Tạm dừng' : 'Sẵn sàng'))
+    : 'Ngoại tuyến';
+  const dot = document.getElementById('panel-dot');
+  dot.className = 'status-dot ' + (online ? 'dot-online' : 'dot-offline');
+}
+
+function populateConfigTab() {
+  if (!curAgv) return;
+  const isLine = curAgv.agv_type === 'LINE';
+
+  // Điền dropdown bản đồ
+  const mapSel = document.getElementById('cfg-map-select');
+  if (mapSel) {
+    mapSel.innerHTML = '<option value="">-- Chưa chọn bản đồ --</option>' +
+      mapList.map(m =>
+        `<option value="${esc(String(m.id))}"${String(m.id) === String(curAgv.map_id || '') ? ' selected' : ''}>${esc(m.name || 'Map ' + m.id)}</option>`
+      ).join('');
+    document.getElementById('map-assign-status').textContent = '';
+  }
+
+  // Điền trạng thái khả năng lùi hiện tại
+  const cannotReverseEl = document.getElementById('cfg-cannot-reverse');
+  if (cannotReverseEl) {
+    cannotReverseEl.checked = curAgv.can_reverse === false;
+    document.getElementById('capability-status').textContent = '';
+  }
+
+  // Điền chế độ vận hành xe kéo (ẩn nếu không phải tow/trailer)
+  const opSec = document.getElementById('opmode-section');
+  if (opSec) {
+    const rawT = String(curAgv.agv_type_raw || '').toLowerCase();
+    opSec.style.display = (rawT === 'tow' || rawT === 'trailer') ? '' : 'none';
+    document.getElementById('cfg-op-mode').value     = curAgv.op_mode || 'roundtrip';
+    document.getElementById('cfg-return-mode').value = curAgv.return_mode || 'charge';
+    document.getElementById('opmode-status').textContent = '';
+    updateOpModeUi();
+  }
+
+  // Điền danh tính hiện tại
+  const agvIdEl  = document.getElementById('identity-agv-id');
+  const factoryEl = document.getElementById('identity-factory');
+  agvIdEl.value   = curAgv.agv_id  || '';
+  factoryEl.value = curAgv.factory || 'TOT';
+  updateTopicPreview();
+  agvIdEl.addEventListener('input',  updateTopicPreview);
+  factoryEl.addEventListener('input', updateTopicPreview);
+
+  // Position override section (Line AGV only)
+  document.getElementById('pos-section').style.display = isLine ? 'block' : 'none';
+
+  // WiFi config section (Line AGV only)
+  document.getElementById('wifi-section').style.display = isLine ? 'block' : 'none';
+
+  // AGV SLAM (VDA5050) không có bước "Cấu hình WiFi/MQTT" (nút đó chỉ Line AGV
+  // có) — factory lưu ở đây có hiệu lực NGAY cho lần gửi lệnh kế tiếp, không
+  // cần thêm thao tác nào khác.
+  document.getElementById('identity-desc').innerHTML = isLine
+    ? 'Dùng để tạo MQTT topic khi gửi lệnh cấu hình.<br/>Nếu AGV bị config nhầm factory, sửa tại đây rồi nhấn <b style="color:#fbbf24">Cấu hình WiFi/MQTT</b>.'
+    : 'Dùng để tạo MQTT topic (uagv/v3/…) khi gửi lệnh cho AGV SLAM.<br/>Đổi factory ở đây có hiệu lực ngay cho lệnh kế tiếp — không cần bước cấu hình nào thêm.';
+
+  // Info rows
+  const a = curAgv;
+  document.getElementById('agv-info-rows').innerHTML = [
+    ['AGV ID', a.agv_id],
+    ['Loại', a.agv_type || '—'],
+    ['IP', a.ip || '—'],
+    ['Factory', a.factory || '—'],
+    ['Kết nối', a.connection || '—'],
+    ['Pin', a.battery != null ? Math.round(a.battery) + '%' : '—'],
+    ['Node hiện tại', a.current_node || '—'],
+  ].map(([k,v]) => `
+    <div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid rgba(255,255,255,.04)">
+      <span style="color:#8c909f">${k}</span>
+      <span style="font-family:'JetBrains Mono',monospace;font-size:11px">${esc(String(v))}</span>
+    </div>
+  `).join('');
+}
+
+function switchTab(tab) {
+  curTab = tab;
+  document.querySelectorAll('.ptab').forEach((b,i) =>
+    b.classList.toggle('active', ['manual','config','queue'][i] === tab));
+  document.querySelectorAll('.tab-content').forEach(c => c.style.display = 'none');
+  document.getElementById('tab-' + tab).style.display = 'block';
+  if (tab === 'queue')  loadQueue();
+  if (tab === 'config') populateNetworkInputs();
+}
+
+// ════════════════════════════════════════════════════════════════
+// MANUAL CONTROL
+// ════════════════════════════════════════════════════════════════
+let manualHoldTimer = null;
+
+function toggleManual() {
+  manualOn = !manualOn;
+  updateManualToggleUI();
+}
+
+function updateManualToggleUI() {
+  const btn = document.getElementById('manual-toggle-btn');
+  const lbl = document.getElementById('manual-toggle-label');
+  const dpad = document.getElementById('dpad-grid');
+  if (manualOn) {
+    btn.style.background    = 'rgba(77,142,255,.2)';
+    btn.style.borderColor   = '#adc6ff';
+    btn.style.color         = '#adc6ff';
+    lbl.textContent         = 'TẮT điều khiển thủ công';
+    dpad.style.opacity      = '1';
+    dpad.style.pointerEvents= 'auto';
+  } else {
+    btn.style.background    = 'rgba(34,42,61,.8)';
+    btn.style.borderColor   = 'rgba(66,71,84,.5)';
+    btn.style.color         = '#8c909f';
+    lbl.textContent         = 'BẬT điều khiển thủ công';
+    dpad.style.opacity      = '.35';
+    dpad.style.pointerEvents= 'none';
+  }
+}
+
+function startManual(action) {
+  if (!manualOn || !curAgv || curAgv.agv_type !== 'LINE') return;
+  sendManualAction(action);
+  manualHoldTimer = setInterval(() => sendManualAction(action), 500);
+}
+function stopManual() {
+  clearInterval(manualHoldTimer);
+  manualHoldTimer = null;
+}
+
+async function sendManualAction(action) {
+  if (!curAgv) return;
+  if (manualCd && action !== 'stop') return;
+  manualCd = true;
+
+  const speed = parseInt(document.getElementById('manual-speed').value) || 150;
+  const st = document.getElementById('manual-status');
+  const labels = {up:'↑ Tiến',down:'↓ Lùi',left:'← Rẽ trái',right:'→ Rẽ phải',stop:'■ Dừng'};
+  st.textContent = labels[action] || action;
+  st.style.color = '#adc6ff';
+
+  // Flash D-pad button
+  const btnMap = {up:'btn-up',down:'btn-down',left:'btn-left',right:'btn-right'};
+  const b = document.getElementById(btnMap[action]);
+  if (b) { b.classList.add('pressed'); setTimeout(() => b.classList.remove('pressed'), 150); }
+
+  try {
+    const r = await fetch(`${API}/api/execute/manual-control`, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({agv_id: curAgv.agv_id, action, speed}),
+    });
+    if (!r.ok) {
+      const d = await r.json().catch(() => ({}));
+      st.textContent = '✗ ' + (d.detail || 'Lỗi');
+      st.style.color = '#f87171';
+    } else {
+      setTimeout(() => { if (st.textContent !== '■ Dừng') st.style.color = '#555'; }, 800);
+    }
+  } catch(e) {
+    st.textContent = '✗ Mất kết nối';
+    st.style.color = '#f87171';
+  }
+
+  setTimeout(() => { manualCd = false; }, 350);
+}
+
+// ── Lidar thủ công: auto = theo cấu hình node · on = bật tới khi tắt · off = tắt tới khi bật ──
+function renderLidarMode(mode) {
+  ['auto','on','off'].forEach(m => {
+    const b = document.getElementById('lidar-mode-' + m);
+    if (b) b.classList.toggle('active', m === mode);
+    if (b) b.classList.toggle('off', m === 'off');
+  });
+  const h = document.getElementById('lidar-mode-hint');
+  if (h) h.textContent = ({
+    auto: 'Theo cấu hình "Tắt Lidar" của node xe đang đứng.',
+    on:   'Lidar BẬT liên tục cho tới khi bạn đổi.',
+    off:  'Lidar TẮT liên tục cho tới khi bạn bật lại. Khi hệ thống gửi lệnh chạy, Lidar tự bật lại.'
+  })[mode] || '';
+}
+async function refreshLidarMode() {
+  renderLidarMode('auto');
+  if (!curAgv || curAgv.agv_type !== 'LINE') return;
+  try {
+    const r = await fetch(`${API}/api/execute/manual-lidar/${encodeURIComponent(curAgv.agv_id)}`);
+    if (r.ok) renderLidarMode((await r.json()).mode || 'auto');
+  } catch(e) {}
+}
+async function setLidarMode(mode) {
+  if (!curAgv || curAgv.agv_type !== 'LINE') return;
+  const st = document.getElementById('manual-status');
+  try {
+    const r = await fetch(`${API}/api/execute/manual-lidar`, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({agv_id: curAgv.agv_id, mode}),
+    });
+    if (!r.ok) {
+      const d = await r.json().catch(() => ({}));
+      st.textContent = '✗ ' + (d.detail || 'Lỗi'); st.style.color = '#f87171';
+      return;
+    }
+    renderLidarMode(mode);
+  } catch(e) {
+    st.textContent = '✗ Mất kết nối'; st.style.color = '#f87171';
+  }
+}
+
+// ════════════════════════════════════════════════════════════════
+// CHẠY THỬ ĐẾN NODE (không cần map — chỉ cần AGV online)
+// ════════════════════════════════════════════════════════════════
+async function testDriveGo() {
+  if (!curAgv) return;
+  const target = document.getElementById('test-drive-node').value.trim();
+  const st = document.getElementById('test-drive-status');
+  if (!target) { st.textContent = 'Nhập số thẻ trước đã'; st.style.color = '#f87171'; return; }
+  const speed = parseInt(document.getElementById('manual-speed').value) || 150;
+  st.textContent = `→ Đang chạy tới thẻ ${target}...`;
+  st.style.color = '#adc6ff';
+  try {
+    const r = await fetch(`${API}/api/execute/test-drive-to-node`, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({agv_id: curAgv.agv_id, target_node: target, speed}),
+    });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) { st.textContent = '✗ ' + (d.detail || 'Lỗi'); st.style.color = '#f87171'; }
+  } catch(e) {
+    st.textContent = '✗ Mất kết nối'; st.style.color = '#f87171';
+  }
+}
+
+async function testDriveCancel() {
+  if (!curAgv) return;
+  const st = document.getElementById('test-drive-status');
+  try {
+    await fetch(`${API}/api/execute/test-drive-cancel/${encodeURIComponent(curAgv.agv_id)}`, {method: 'POST'});
+    st.textContent = '■ Đã dừng'; st.style.color = '#8c909f';
+  } catch(e) {
+    st.textContent = '✗ Mất kết nối'; st.style.color = '#f87171';
+  }
+}
+
+// ════════════════════════════════════════════════════════════════
+// LINE ACTION (âm thanh, đèn, móc hàng)
+// ════════════════════════════════════════════════════════════════
+const ACTION_LABELS = {
+  22: 'Bắt đầu nhạc',  23: 'Dừng nhạc',   24: 'Nhạc xin liễu',
+  25: 'Nhạc mở cửa',   26: 'Nhạc xin rẽ', 27: 'Tắt nhạc',
+  30: 'Nâng móc ↑',    31: 'Hạ móc ↓',
+  32: 'Đèn vàng',       33: 'Đèn xanh',    34: 'Tắt đèn',
+};
+
+async function sendLineAction(actionCode, value = 0) {
+  if (!curAgv) return;
+
+  const isHook  = [30, 31].includes(actionCode);
+  const stEl    = document.getElementById(isHook ? 'hook-status' : 'sound-light-status');
+  const label   = ACTION_LABELS[actionCode] || `Action ${actionCode}`;
+
+  stEl.textContent  = `⟳ ${label}…`;
+  stEl.style.color  = '#adc6ff';
+
+  try {
+    const r = await fetch(`${API}/api/execute/line-action`, {
+      method:  'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ agv_id: curAgv.agv_id, action_code: actionCode, value }),
+    });
+    const d = await r.json();
+    if (r.ok && d.ok) {
+      stEl.textContent = `✓ ${label}`;
+      stEl.style.color = '#4ade80';
+    } else {
+      stEl.textContent = `✗ ${d.detail || 'Lỗi'}`;
+      stEl.style.color = '#f87171';
+    }
+  } catch(e) {
+    stEl.textContent = '✗ Mất kết nối';
+    stEl.style.color = '#f87171';
+  }
+  setTimeout(() => { stEl.textContent = ''; }, 3000);
+}
+
+// Arrow key support
+window.addEventListener('keydown', e => {
+  if (!manualOn || !curAgv || curAgv.agv_type !== 'LINE') return;
+  if (['INPUT','SELECT','TEXTAREA'].includes(document.activeElement?.tagName)) return;
+  const map = {ArrowUp:'up', ArrowDown:'down', ArrowLeft:'left', ArrowRight:'right', Escape:'stop'};
+  if (map[e.key]) { e.preventDefault(); sendManualAction(map[e.key]); }
+});
+
+// ════════════════════════════════════════════════════════════════
+// POSITION OVERRIDE
+// ════════════════════════════════════════════════════════════════
+async function overridePosition() {
+  if (!curAgv) return;
+  const node = document.getElementById('override-node-select').value;
+  if (!node) return;
+  const st = document.getElementById('pos-status');
+  try {
+    const r = await fetch(`${API}/api/execute/override-position`, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({agv_id: curAgv.agv_id, node_id: node}),
+    });
+    const d = await r.json();
+    if (r.ok) {
+      st.textContent = `✓ Đã gán vị trí → Node ${node}`;
+      st.style.color = '#4ade80';
+    } else {
+      st.textContent = '✗ ' + (d.detail || 'Lỗi');
+      st.style.color = '#f87171';
+    }
+  } catch(e) {
+    st.textContent = '✗ Mất kết nối';
+    st.style.color = '#f87171';
+  }
+}
+
+// ════════════════════════════════════════════════════════════════
+// MAP ASSIGNMENT
+// ════════════════════════════════════════════════════════════════
+async function saveAgvMap() {
+  if (!curAgv) return;
+  const st     = document.getElementById('map-assign-status');
+  const mapId  = document.getElementById('cfg-map-select').value;
+  try {
+    const r = await fetch(`${API}/api/agv/assign-map`, {
+      method:  'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ agv_id: curAgv.agv_id, map_id: mapId || null }),
+    });
+    const d = await r.json();
+    if (r.ok) {
+      st.textContent = mapId ? `✓ Đã gán bản đồ "${d.map_name || mapId}"` : '✓ Đã xóa bản đồ';
+      st.style.color = '#4ade80';
+      curAgv = {...curAgv, map_id: mapId || null};
+      setTimeout(() => loadAgvs(), 500);
+    } else {
+      st.textContent = '✗ ' + (d.detail || 'Lỗi');
+      st.style.color = '#f87171';
+    }
+  } catch(e) {
+    st.textContent = '✗ Mất kết nối';
+    st.style.color = '#f87171';
+  }
+}
+
+// ════════════════════════════════════════════════════════════════
+// KHẢ NĂNG LÙI (can_reverse) — xe đầu kéo/rơ-moóc chỉ đi 1 chiều tiến
+// ════════════════════════════════════════════════════════════════
+async function saveAgvCapability() {
+  if (!curAgv) return;
+  const st          = document.getElementById('capability-status');
+  const cannotRev   = document.getElementById('cfg-cannot-reverse').checked;
+  try {
+    const r = await fetch(`${API}/api/agv/update-capability`, {
+      method:  'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ agv_id: curAgv.agv_id, can_reverse: !cannotRev }),
+    });
+    const d = await r.json();
+    if (r.ok) {
+      st.textContent = cannotRev ? '✓ Đã đặt: chỉ đi 1 chiều tiến' : '✓ Đã đặt: xe lùi được bình thường';
+      st.style.color = '#4ade80';
+      curAgv = {...curAgv, can_reverse: !cannotRev};
+      setTimeout(() => loadAgvs(), 500);
+    } else {
+      st.textContent = '✗ ' + (d.detail || 'Lỗi');
+      st.style.color = '#f87171';
+    }
+  } catch(e) {
+    st.textContent = '✗ Mất kết nối';
+    st.style.color = '#f87171';
+  }
+}
+
+// ════════════════════════════════════════════════════════════════
+// CHẾ ĐỘ VẬN HÀNH XE KÉO (op_mode / return_mode)
+// ════════════════════════════════════════════════════════════════
+const OPMODE_HINT = {
+  roundtrip:   'Giữ nguyên chu trình hiện tại: chọn Tổ → thả rỗng → lấy đầy → thả đầy tại Staging → về sạc.',
+  carry_hook:  'Dùng luồng như xe chở: node LẤY hàng (có nhóm cấp hàng / vai trò pickup) tự móc xe hàng; node ĐÍCH chỉ dừng chờ người lấy hàng rồi bấm xác nhận (không thả xe hàng).',
+  carry_fixed: 'Thùng gắn cố định trên xe, không có thao tác móc. Mọi node dừng đều chờ người thao tác rồi bấm xác nhận, như xe chở.',
+};
+function updateOpModeUi() {
+  const m = document.getElementById('cfg-op-mode').value;
+  document.getElementById('opmode-return-wrap').style.display = (m === 'carry_hook') ? '' : 'none';
+  document.getElementById('opmode-hint').textContent = OPMODE_HINT[m] || '';
+}
+async function saveAgvOpMode() {
+  if (!curAgv) return;
+  const st = document.getElementById('opmode-status');
+  const op = document.getElementById('cfg-op-mode').value;
+  const rm = document.getElementById('cfg-return-mode').value;
+  try {
+    const r = await fetch(`${API}/api/agv/update-op-mode`, {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ agv_id: curAgv.agv_id, op_mode: op, return_mode: rm }),
+    });
+    const d = await r.json();
+    if (r.ok) {
+      st.textContent = '✓ Đã lưu chế độ vận hành';
+      st.style.color = '#4ade80';
+      curAgv = {...curAgv, op_mode: d.op_mode, return_mode: d.return_mode};
+      setTimeout(() => loadAgvs(), 500);
+    } else {
+      st.textContent = '✗ ' + (d.detail || 'Lỗi');
+      st.style.color = '#f87171';
+    }
+  } catch(e) {
+    st.textContent = '✗ Mất kết nối';
+    st.style.color = '#f87171';
+  }
+}
+
+// ════════════════════════════════════════════════════════════════
+// IDENTITY (Tên AGV + Factory)
+// ════════════════════════════════════════════════════════════════
+function updateTopicPreview() {
+  const agvId   = document.getElementById('identity-agv-id').value.trim()   || '?';
+  const factory = document.getElementById('identity-factory').value.trim()  || '?';
+  // Line AGV dùng uagv/v2/..., AGV SLAM (VDA5050) dùng uagv/v3/... — xem
+  // mqtt_Server/mqtt_client.py (_line_agv_topic vs _publish_topic_candidates).
+  const isLineAgv = !curAgv || curAgv.agv_type === 'LINE';
+  const ver = isLineAgv ? 'v2' : 'v3';
+  document.getElementById('identity-topic-preview').innerHTML =
+    `uagv/${ver}/<b style="color:#fde047">${esc(factory)}</b>/<b style="color:#4ade80">${esc(agvId)}</b>/instantActions`;
+}
+
+async function saveIdentity() {
+  if (!curAgv) return;
+  const st      = document.getElementById('identity-status');
+  const newAgvId  = document.getElementById('identity-agv-id').value.trim();
+  const newFactory = document.getElementById('identity-factory').value.trim();
+  if (!newAgvId) { st.textContent = '✗ Tên AGV không được để trống'; st.style.color='#f87171'; return; }
+  try {
+    const r = await fetch(`${API}/api/agv/update-identity`, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        old_agv_id: curAgv.agv_id,
+        new_agv_id: newAgvId,
+        factory:    newFactory || 'TOT',
+      }),
+    });
+    const d = await r.json();
+    if (r.ok) {
+      st.textContent = '✓ Đã lưu — ' + (d.renamed ? `đổi tên ${curAgv.agv_id} → ${newAgvId}` : 'cập nhật factory');
+      st.style.color = '#4ade80';
+      // Cập nhật curAgv cục bộ để enterConfigMode dùng đúng
+      curAgv = {...curAgv, agv_id: newAgvId, factory: newFactory || 'TOT'};
+      updateTopicPreview();
+      setTimeout(() => loadAgvs(), 600);
+    } else {
+      st.textContent = '✗ ' + (d.detail || 'Lỗi');
+      st.style.color = '#f87171';
+    }
+  } catch(e) {
+    st.textContent = '✗ Mất kết nối'; st.style.color = '#f87171';
+  }
+}
+
+// ════════════════════════════════════════════════════════════════
+// NETWORK INFO (thủ công)
+// ════════════════════════════════════════════════════════════════
+function populateNetworkInputs() {
+  if (!curAgv) return;
+  document.getElementById('net-ip').value      = curAgv.ip      || '';
+  document.getElementById('net-subnet').value  = curAgv.subnet  || '';
+  document.getElementById('net-gateway').value = curAgv.gateway || '';
+  document.getElementById('net-dns').value     = curAgv.dns     || '';
+}
+
+async function saveNetworkInfo() {
+  if (!curAgv) return;
+  const st = document.getElementById('net-status');
+  const body = {
+    agv_id:  curAgv.agv_id,
+    ip:      document.getElementById('net-ip').value.trim()      || null,
+    subnet:  document.getElementById('net-subnet').value.trim()  || null,
+    gateway: document.getElementById('net-gateway').value.trim() || null,
+    dns:     document.getElementById('net-dns').value.trim()     || null,
+  };
+  try {
+    const r = await fetch(`${API}/api/agv/network-info`, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(body),
+    });
+    const d = await r.json();
+    if (r.ok) {
+      st.textContent = '✓ Đã lưu thông tin mạng';
+      st.style.color = '#4ade80';
+      setTimeout(() => loadAgvs(), 500);
+    } else {
+      st.textContent = '✗ ' + (d.detail || 'Lỗi');
+      st.style.color = '#f87171';
+    }
+  } catch(e) {
+    st.textContent = '✗ Mất kết nối';
+    st.style.color = '#f87171';
+  }
+}
+
+// ════════════════════════════════════════════════════════════════
+// CONFIG MODE (WiFi/MQTT)
+// ════════════════════════════════════════════════════════════════
+async function enterConfigMode() {
+  if (!curAgv) return;
+  const st = document.getElementById('cfg-status');
+
+  // Dùng giá trị từ input (có thể khác curAgv nếu người dùng muốn rescue AGV nhầm factory)
+  const targetAgvId  = (document.getElementById('identity-agv-id')?.value.trim()  || curAgv.agv_id);
+  const targetFactory = (document.getElementById('identity-factory')?.value.trim() || curAgv.factory || 'TOT');
+  const topic = `uagv/v2/${targetFactory}/${targetAgvId}/instantActions`;
+
+  if (!confirm(
+    `Gửi lệnh cấu hình đến AGV?\n\n` +
+    `Topic: ${topic}\n\n` +
+    `• AGV KHỞI ĐỘNG LẠI ngay lập tức\n` +
+    `• Phát WiFi "configAGV" (không mật khẩu)\n` +
+    `• Truy cập http://192.168.4.1 để cấu hình\n` +
+    `• Toàn bộ lệnh đang chờ sẽ bị hủy`
+  )) return;
+
+  try {
+    const r = await fetch(`${API}/api/execute/enter-config-mode/${encodeURIComponent(targetAgvId)}?factory=${encodeURIComponent(targetFactory)}`, {method:'POST'});
+    const d = await r.json();
+    if (r.ok) {
+      st.textContent = '✓ Đã gửi lệnh — AGV đang reboot';
+      st.style.color = '#fbbf24';
+      // Đóng panel sau 2s (AGV sẽ offline)
+      setTimeout(() => { closePanel(); loadAgvs(); }, 2000);
+    } else {
+      st.textContent = '✗ ' + (d.detail || 'Lỗi');
+      st.style.color = '#f87171';
+    }
+  } catch(e) {
+    st.textContent = '✗ Mất kết nối';
+    st.style.color = '#f87171';
+  }
+}
+
+// ════════════════════════════════════════════════════════════════
+// QUEUE MANAGEMENT
+// ════════════════════════════════════════════════════════════════
+async function loadQueue() {
+  if (!curAgv) return;
+  try {
+    const r = await fetch(`${API}/api/execute/queue-status/${encodeURIComponent(curAgv.agv_id)}`);
+    const d = await r.json();
+    renderQueue(d);
+  } catch(e) { console.warn('[QUEUE]', e); }
+}
+
+function renderQueue(d) {
+  const el = document.getElementById('queue-list');
+  const CMD_LABELS = {go_to:'Đi đến điểm',go_charge:'Đi sạc pin',go_wait:'Về khu chờ',stop:'Dừng',resume:'Tiếp tục'};
+  let html = '';
+
+  if (d.running) {
+    const c = d.running;
+    html += `<div class="queue-item">
+      <div style="display:flex;align-items:center;gap:6px;margin-bottom:3px">
+        <span class="queue-badge badge-run">Đang chạy</span>
+        <span style="font-weight:600">${esc(c.command_label || CMD_LABELS[c.command] || c.command)}</span>
+      </div>
+      ${c.dest_node ? `<div style="color:#adc6ff;font-size:10px;font-family:'JetBrains Mono',monospace">→ Node ${esc(String(c.dest_node))}</div>` : ''}
+    </div>`;
+  }
+
+  if (d.queue && d.queue.length) {
+    d.queue.forEach((c,i) => {
+      html += `<div class="queue-item">
+        <div style="display:flex;align-items:center;gap:6px;margin-bottom:3px">
+          <span class="queue-badge badge-q">#${i+1} Chờ</span>
+          <span>${esc(c.command_label || CMD_LABELS[c.command] || c.command)}</span>
+        </div>
+        ${c.dest_node ? `<div style="color:#8c909f;font-size:10px;font-family:'JetBrains Mono',monospace">→ Node ${esc(String(c.dest_node))}</div>` : ''}
+      </div>`;
+    });
+  }
+
+  if (!d.running && (!d.queue || !d.queue.length)) {
+    html = `<div style="color:#555;text-align:center;padding:16px;font-size:11px">Không có lệnh nào</div>`;
+  }
+
+  el.innerHTML = html;
+}
+
+async function cancelRunning() {
+  if (!curAgv) return;
+  const st = document.getElementById('queue-action-status');
+  try {
+    const r = await fetch(`${API}/api/execute/cancel-running/${encodeURIComponent(curAgv.agv_id)}`, {method:'DELETE'});
+    const d = await r.json();
+    st.textContent = r.ok ? '✓ Đã hủy lệnh đang chạy' : '✗ ' + (d.detail||'Lỗi');
+    st.style.color = r.ok ? '#4ade80' : '#f87171';
+    setTimeout(() => loadQueue(), 400);
+  } catch(e) { st.textContent = '✗ Lỗi'; st.style.color='#f87171'; }
+}
+
+async function cancelQueue() {
+  if (!curAgv) return;
+  if (!await glassDelete([`Hủy toàn bộ hàng chờ của ${curAgv.agv_id}?`, `Cancel the whole queue of ${curAgv.agv_id}?`], ['Mọi lệnh đang chờ sẽ bị xóa.','All waiting orders are removed.'], {ok:['Hủy hàng chờ','Cancel queue'], cancel:['Đóng','Close']})) return;
+  const st = document.getElementById('queue-action-status');
+  try {
+    const r = await fetch(`${API}/api/execute/cancel-all/${encodeURIComponent(curAgv.agv_id)}`, {method:'DELETE'});
+    const d = await r.json();
+    st.textContent = r.ok ? '✓ Đã hủy tất cả' : '✗ ' + (d.detail||'Lỗi');
+    st.style.color = r.ok ? '#4ade80' : '#f87171';
+    setTimeout(() => loadQueue(), 400);
+  } catch(e) { st.textContent = '✗ Lỗi'; st.style.color='#f87171'; }
+}
+
+// ════════════════════════════════════════════════════════════════
+// HELPERS
+// ════════════════════════════════════════════════════════════════
+function esc(s) {
+  return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+const _inIframe = window.self !== window.top;
+
+async function loadMapList() {
+  try {
+    const r = await fetch(`${API}/api/maps/list`);
+    const d = await r.json();
+    mapList = Array.isArray(d) ? d : [];
+  } catch(e) { mapList = []; }
+}
+
+async function init() {
+  // Load danh sách bản đồ ngay từ đầu
+  await loadMapList();
+
+  // Khi chạy trong iframe (từ modal Dash), chỉ hiện control panel
+  if (_inIframe) {
+    document.querySelector('body > div:first-child').style.display = 'none'; // ẩn header
+    document.getElementById('agv-grid').style.display = 'none'; // ẩn grid
+    document.getElementById('panel-backdrop').style.display = 'none'; // không cần backdrop
+  }
+
+  await loadAgvs();
+
+  // Auto-open panel nếu có ?auto_open=AGV_ID trong URL
+  const autoOpen = new URLSearchParams(window.location.search).get('auto_open');
+  if (autoOpen) {
+    openPanel(autoOpen);
+  } else {
+    // Không trong iframe → chạy bình thường với auto-refresh
+    if (!_inIframe) {
+      refreshTimer = setInterval(loadAgvs, 5000);
+    }
+  }
+}
+
+</script>
+<script>
+/* list page (the Dash part of AGV Manager) rewritten in plain HTML for the preview */
+const TEXTS = {
+  vi: { sub: 'Trạng thái thực tế · Điều khiển · Cấu hình', refresh: 'Làm mới', add: '+ Thêm AGV', addTitle: 'Thêm AGV mới', addDesc: 'Chọn loại và bản đồ. Các thông tin khác (tên, IP, MQTT...) sẽ được cấu hình sau qua lệnh Config Mode.',
+    typeLabel: 'Loại AGV', carry: 'AGV Carry (kéo hàng — Line)', tow: 'AGV Tow (kéo xe — Line)', trailer: 'AGV Trailer (kéo rơ-moóc — Line)', slam: 'AGV Slam / QR Code (VDA5050)', cannotReverse: 'Xe chỉ đi 1 chiều tiến (đầu kéo/rơ-moóc — không lùi được)',
+    mapLabel: 'Bản đồ', mapPh: 'Chọn bản đồ…', lineHint: 'Line AGV cần bản đồ để hiển thị vị trí theo RFID tag.', factoryLabel: 'Nhà máy (Factory)', factPh: 'Chọn nhà máy đã có…', factNew: '…hoặc nhập tên nhà máy mới',
+    defTitle: 'Thông tin mặc định khi tạo:', defName: 'Tên AGV: ', defNameVal: 'Tự sinh (AGVxxx)', defIp: 'Chưa cấu hình', close: 'Đóng', configure: 'Cấu hình', del: 'Xóa', cancel: 'Hủy', delTitle: 'Xóa', delWarn: 'AGV sẽ bị xóa khỏi hệ thống.',
+    none: 'Chưa có AGV nào', moving: 'Đang di chuyển', paused: 'Tạm dừng', busy: 'Đang thực hiện', ready: 'Sẵn sàng', offline: 'Ngoại tuyến', fwd: 'Chỉ 1 chiều tiến', queued: 'chờ', factory: 'Nhà máy', map: 'Bản đồ', node: 'Node hiện tại' },
+  en: { sub: 'Live status · Control · Configuration', refresh: 'Refresh', add: '+ Add AGV', addTitle: 'Add New AGV', addDesc: 'Select type and map. Other settings (name, IP, MQTT...) will be configured later via Config Mode.',
+    typeLabel: 'AGV Type', carry: 'AGV Carry (tow load — Line)', tow: 'AGV Tow (tow cart — Line)', trailer: 'AGV Trailer (tow trailer — Line)', slam: 'AGV Slam / QR Code (VDA5050)', cannotReverse: 'Forward only (tractor/trailer — cannot reverse)',
+    mapLabel: 'Map', mapPh: 'Select map...', lineHint: 'Line AGV needs a map to show position via RFID tag.', factoryLabel: 'Factory', factPh: 'Choose an existing factory…', factNew: '…or type a new factory name',
+    defTitle: 'Default values on creation:', defName: 'AGV Name: ', defNameVal: 'Auto-generated (AGVxxx)', defIp: 'Not configured', close: 'Close', configure: 'Configure', del: 'Delete', cancel: 'Cancel', delTitle: 'Delete', delWarn: 'This AGV will be removed from the system.',
+    none: 'No AGV available', moving: 'Moving', paused: 'Paused', busy: 'Executing', ready: 'Ready', offline: 'Offline', fwd: 'Forward only', queued: 'queued', factory: 'Factory', map: 'Map', node: 'Current node' },
+};
+let TXT = TEXTS[new URLSearchParams(location.search).get('lang') === 'en' ? 'en' : 'vi'];
+const applyTexts = () => document.querySelectorAll('[data-t]').forEach((el) => { el.textContent = TXT[el.dataset.t]; });
+applyTexts();
+window.setPageLang = (lang) => {
+  TXT = TEXTS[lang];
+  applyTexts();
+  if (document.getElementById('add-panel').classList.contains('open')) {
+    const keepMap = document.getElementById('add-map').value, keepFactory = document.getElementById('add-factory-select').value;
+    openAdd();
+    document.getElementById('add-map').value = keepMap; document.getElementById('add-factory-select').value = keepFactory;
+  }
+  renderGrid();
+};
+const ICONS = { slam_qr: 'agv_slam_icon', carry: 'AGV_cho_icon', tow: 'AGV_keo_icon', trailer: 'AGV_romoc_icon' };
+
+/* refreshing only touches the cards whose data changed, so the page stays still */
+const drawn = new Map();   // agv_id -> { html, el }
+renderGrid = function () {
+  const grid = document.getElementById('agv-grid');
+  if (!agvList.length) { drawn.clear(); grid.innerHTML = `<div class="ag-empty">${TXT.none}</div>`; return; }
+  const empty = grid.querySelector('.ag-empty'); if (empty) empty.remove();
+  const ids = new Set(agvList.map((a) => a.agv_id));
+  drawn.forEach((card, id) => { if (!ids.has(id)) { card.el.remove(); drawn.delete(id); } });
+  agvList.forEach((a, i) => {
+    const html = agvCardHTML(a);
+    let card = drawn.get(a.agv_id);
+    if (!card || card.html !== html) {
+      const box = document.createElement('template'); box.innerHTML = html.trim();
+      const el = box.content.firstElementChild;
+      if (card) card.el.replaceWith(el);
+      card = { html, el };
+      drawn.set(a.agv_id, card);
+    }
+    if (grid.children[i] !== card.el) grid.insertBefore(card.el, grid.children[i] || null);
+  });
+};
+const realBadge = updateOnlineBadge;
+updateOnlineBadge = function () {
+  const text = `${agvList.filter((a) => a.connection === 'ONLINE').length}/${agvList.length} online`;
+  if (document.getElementById('online-badge').textContent !== text) realBadge();
+};
+/* the icon spins only when the Refresh button is pressed */
+function refreshNow() {
+  const icon = document.getElementById('refresh-icon');
+  icon.classList.add('spin-now');
+  setTimeout(() => icon.classList.remove('spin-now'), 600);
+  loadAgvs();
+}
+agvCardHTML = function (a) {
+  const on = a.connection === 'ONLINE', raw = String(a.agv_type_raw || '').toLowerCase();
+  const [label, col] = !on ? [TXT.offline, 'var(--text-muted)'] : a.driving ? [TXT.moving, 'var(--ok)'] : a.paused ? [TXT.paused, 'var(--warn)'] : a.is_busy ? [TXT.busy, 'var(--vio)'] : [TXT.ready, 'var(--ok)'];
+  const bc = a.battery > 50 ? 'var(--ok)' : a.battery > 20 ? 'var(--warn)' : 'var(--bad)';
+  const map = mapList.find((m) => String(m.id) === String(a.map_id));
+  const row = (icon, k, v, cls) => `<div><span class="material-symbols-outlined">${icon}</span><dt>${k}</dt><dd class="${v ? cls || '' : 'none'}" title="${esc(v || '')}">${v ? esc(v) : '—'}</dd></div>`;
+  return `<article class="ag-card ${on ? 'on' : 'off'}" data-agv="${esc(a.agv_id)}">
+    <div class="ag-head">
+      <div class="ag-pic"><img src="/assets/${ICONS[raw] || 'agv_slam_icon'}.png" alt=""></div>
+      <div><div class="ag-name">${esc(a.agv_id)}</div><div class="ag-type">Type: ${esc(raw || a.agv_type)} · ${esc(a.agv_type || 'LINE')}</div>
+      <span class="ag-status" style="--st:${col}"><i></i>${label}</span></div>
+    </div>
+    <div class="ag-batt" style="--bc:${a.battery != null ? bc : 'var(--text-muted)'}"><span class="material-symbols-outlined">battery_4_bar</span><div class="track"><b style="width:${a.battery != null ? Math.max(4, a.battery) : 0}%"></b></div>${a.battery != null ? Math.round(a.battery) + '%' : '—'}</div>
+    <dl class="ag-info">
+      ${row('lan', 'IP : Port', a.ip ? a.ip + (a.port ? ' : ' + a.port : '') : a.port)}
+      ${row('factory', TXT.factory, a.factory)}
+      ${row('map', TXT.map, map ? map.name : a.map_id)}
+      ${row('location_on', TXT.node, a.current_node, 'node')}
+    </dl>
+    ${a.running_cmd || a.queue_size > 0 || a.can_reverse === false ? `<div class="ag-tags">
+      ${a.running_cmd ? `<span class="ag-tag run">▶ ${esc(a.running_cmd.command_label || '')}${a.running_cmd.dest_node ? ' → ' + esc(a.running_cmd.dest_node) : ''}</span>` : ''}
+      ${a.queue_size > 0 ? `<span class="ag-tag">+${a.queue_size} ${TXT.queued}</span>` : ''}
+      ${a.can_reverse === false ? `<span class="ag-tag">⇢ ${TXT.fwd}</span>` : ''}</div>` : ''}
+    <div class="ag-actions">
+      <button type="button" class="ag-btn primary" data-cfg="${esc(a.agv_id)}"><span class="material-symbols-outlined">settings</span>${TXT.configure}</button>
+      <button type="button" class="ag-btn danger" data-del="${esc(a.agv_id)}"><span class="material-symbols-outlined">delete</span>${TXT.del}</button>
+    </div>
+  </article>`;
+};
+document.getElementById('agv-grid').addEventListener('click', (e) => {
+  const cfg = e.target.closest('[data-cfg]'), del = e.target.closest('[data-del]');
+  if (cfg) openPanel(cfg.dataset.cfg);
+  if (del) askDelete(del.dataset.del);
+});
+async function askDelete(id) {
+  if (!await glassDelete(`${TXT.delTitle} ${id}?`, ['Xe bị gỡ khỏi danh sách. Hành động này không thể hoàn tác.', 'The AGV is removed from the list. This cannot be undone.'])) return;
+  await fetch('/agv-ui/delete', { method: 'POST', body: JSON.stringify({ agv_id: id }) });
+  loadAgvs();
+}
+function openAdd() {
+  const opt = (v, t) => `<option value="${esc(v)}">${esc(t)}</option>`;
+  document.getElementById('add-map').innerHTML = opt('', TXT.mapPh) + mapList.map((m) => opt(m.id, m.name)).join('');
+  document.getElementById('add-factory-select').innerHTML = opt('', TXT.factPh) + [...new Set(agvList.map((a) => a.factory).filter(Boolean))].sort().map((f) => opt(f, f)).join('');
+  document.getElementById('add-factory').placeholder = TXT.factNew;
+  document.getElementById('add-types').classList.remove('missing');
+  document.getElementById('add-panel').classList.add('open');
+  document.getElementById('add-backdrop').classList.add('open');
+}
+function closeAdd() {
+  document.getElementById('add-panel').classList.remove('open');
+  document.getElementById('add-backdrop').classList.remove('open');
+}
+async function saveNewAgv() {
+  const type = document.querySelector('input[name="add-type"]:checked');
+  if (!type) { document.getElementById('add-types').classList.add('missing'); return; }   // the real page needs a type too
+  await fetch('/agv-ui/add', { method: 'POST', body: JSON.stringify({ agv_type: type.value, map_id: document.getElementById('add-map').value, factory: document.getElementById('add-factory').value.trim() || 'tot', can_reverse: !document.getElementById('add-cannot-reverse').checked }) });
+  type.checked = false;
+  ['add-factory', 'add-map', 'add-factory-select'].forEach((id) => { document.getElementById(id).value = ''; });
+  document.getElementById('add-cannot-reverse').checked = false;
+  closeAdd(); loadAgvs();
+}
+const realToggleUI = updateManualToggleUI;
+updateManualToggleUI = function () { realToggleUI(); document.getElementById('manual-toggle-btn').classList.toggle('on', manualOn); };
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !manualOn) { closeAdd(); closePanel(); } });
+loadMapList().then(loadAgvs);
+refreshTimer = setInterval(loadAgvs, 5000);
+</script>
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const write = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+  const params = new URLSearchParams(location.search);
+  let currentLang = params.get('lang') === 'en' ? 'en' : 'vi';
+  let currentTheme = document.documentElement.dataset.theme;
+  const I18N = { vi: { language: 'Ngôn ngữ', night: 'Chế độ ban đêm' }, en: { language: 'Language', night: 'Night mode' } };
+  const EN = {
+            'ĐIỀU HÀNH': 'OPERATIONS', 'HỆ THỐNG': 'SYSTEM', 'Trang chủ': 'Home', 'Bản đồ': 'Map', 'Quản lý tác vụ': 'Task Manager', 'Quản lý AGV': 'AGV Manager', 'Thang máy & Cửa': 'Elevators & Gates',
+            'Nhật ký': 'Log', 'Cài đặt': 'Settings', 'Thống kê': 'Statistics', 'Trợ giúp': 'Help', 'Tạo bản đồ': 'Create Map', 'Bản đồ theo dõi': 'Monitoring Map', 'Tạo tác vụ': 'Create Task',
+            'Danh sách tác vụ': 'Task List', 'Thực hiện tác vụ': 'Execute Task', 'Mô phỏng Fleet': 'Fleet Simulation', 'Lịch sử hoạt động': 'Activity History', 'Tích hợp hệ thống': 'Integration',
+            'Ngôn ngữ': 'Language', 'Kết nối Broker': 'Broker Connection', 'Tỷ lệ hoàn thành': 'Completion rate', 'Quản trị viên': 'Administrator', 'Đăng xuất': 'Logout',
+            'Tổng quan hệ thống': 'System Overview', 'Trang này sẽ được thiết kế theo cùng kiểu sau khi bạn duyệt trang chủ.': 'This page will follow the same style once the home page is approved.',
+            'Tìm kiếm lệnh, mã AGV...': 'Search orders, AGV ID...', 'Thông báo': 'Notifications', 'TỔNG NHIỆM VỤ': 'TOTAL TASKS', 'HOÀN THÀNH': 'COMPLETED', 'THẤT BẠI': 'FAILED', 'ĐÃ HỦY': 'CANCELLED',
+            'ĐANG CHẠY': 'RUNNING', 'TG TRUNG BÌNH': 'AVG. DURATION', 'Tháng này': 'This month', '0% lỗi': '0% errors', 'Sẵn sàng': 'Ready', 'Đang thực thi': 'Executing', 'mỗi lệnh': 'per command',
+            'Nhiệm vụ theo ngày': 'Tasks by Day', 'Thống kê lệnh hoàn thành & thất bại/hủy': 'Completed and failed/cancelled orders', '7 ngày': '7 days', 'Hôm nay': 'Today',
+            'Hoàn thành': 'Completed', 'Thất bại': 'Failed', 'Đang chạy': 'Running', 'Đang chờ': 'Queued', 'Thất bại/Hủy': 'Failed/Cancelled', 'Phân bổ trạng thái': 'Status Distribution', 'Tỷ lệ nhiệm vụ trong kỳ': 'Share of tasks in the period', 'nhiệm vụ': 'tasks', 'Đã hủy': 'Cancelled',
+            'Trạng thái AGV': 'AGV Status', 'Bật mô phỏng Online': 'Simulate online', 'Tắt mô phỏng Online': 'Stop simulation', 'Ngoại tuyến': 'Offline', 'Đang chạy lệnh': 'Running order',
+            'Vị trí hiện tại': 'Current position', 'Dung lượng pin': 'Battery', 'Tạo tác vụ điều phối AGV': 'Dispatch an AGV task', 'Chọn xe AGV': 'AGV', 'Tuyến di chuyển (Điểm đầu → Điểm đích)': 'Route (from → to)',
+            'Ghi chú lệnh (tùy chọn)': 'Note (optional)', 'Ví dụ: Ưu tiên cao - Pallet #14': 'E.g. High priority - Pallet #14', 'Hủy': 'Cancel', 'Phát lệnh ngay': 'Dispatch now', 'Đóng': 'Close', 'Mở menu': 'Open menu'
+        };
+  EN['Tạo bản đồ'] = 'Create Map';
+  const toast = (msg) => { const t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(t.timer); t.timer = setTimeout(() => { t.hidden = true; }, 2200); };
+  const themeToggleBtn = $('theme-toggle');
+  function localise() {   // sidebar and title; the Vietnamese text is kept on each node
+    for (const root of [$('sidebar'), document.querySelector('.editor > .topbar .topbar-left')]) {
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+        if (n.__vi === undefined) { const k = n.nodeValue.trim(); if (!EN[k]) continue; n.__vi = n.nodeValue; n.__en = n.nodeValue.replace(k, EN[k]); }
+        const out = currentLang === 'en' ? n.__en : n.__vi;
+        if (n.nodeValue !== out) n.nodeValue = out;
+      }
+    }
+  }
+  function updateLanguage(lang) {
+    currentLang = lang;
+    write('glassLang', lang);
+    params.set('lang', lang);
+    try { history.replaceState(null, '', '?' + params); } catch (e) {}
+    document.documentElement.lang = lang;
+    themeToggleBtn.setAttribute('aria-label', I18N[lang].night);
+    localise();
+    if (window.setPageLang) window.setPageLang(lang);
+  }
+  /* ---- Language picker (.u448) ---- */
+            const picker = $('lang-picker');
+            const pickBtn = picker.querySelector('.u448-b');
+            const list = picker.querySelector('.u448-p');
+            const label = picker.querySelector('.u448-lb');
+            const globe = picker.querySelector('.u448-g');
+            const options = [...picker.querySelectorAll('.u448-o')];
+            let active = 0;
+
+            function fitLabel() {
+                const span = label.querySelector('span:not(.is-out)');
+                if (span) label.style.width = span.offsetWidth + 'px';
+                picker.style.setProperty('--bw', pickBtn.offsetWidth + 'px');
+            }
+
+            // Shows the chosen language on the button and in the list; no-op when unchanged
+            function showLanguage(lang, animate) {
+                const option = options.find((o) => o.dataset.code === lang);
+                options.forEach((o) => o.setAttribute('aria-selected', String(o === option)));
+                list.setAttribute('aria-label', I18N[lang].language);
+                label.querySelectorAll('.is-out').forEach((s) => { if (animate) s.remove(); });
+                const old = label.querySelector('span:not(.is-out)');
+                if (old.lang !== lang) {
+                    const name = option.querySelector('span').textContent;
+                    if (animate) {
+                        const next = document.createElement('span');
+                        next.textContent = name;
+                        next.lang = lang;
+                        next.className = 'is-in';
+                        old.classList.add('is-out');
+                        label.appendChild(next);
+                        setTimeout(() => old.remove(), 420);
+                    } else {
+                        old.textContent = name;
+                        old.lang = lang;
+                    }
+                }
+                fitLabel();
+            }
+
+            function setActive(k) {
+                active = (k + options.length) % options.length;
+                options.forEach((o, n) => o.classList.toggle('is-act', n === active));
+                list.setAttribute('aria-activedescendant', options[active].id);
+            }
+
+            function openList() {
+                picker.classList.add('is-open');
+                pickBtn.setAttribute('aria-expanded', 'true');
+                setActive(options.findIndex((o) => o.dataset.code === currentLang));
+                list.focus({ preventScroll: true });
+            }
+
+            function closeList(returnFocus) {
+                picker.classList.remove('is-open');
+                pickBtn.setAttribute('aria-expanded', 'false');
+                options.forEach((o) => o.classList.remove('is-act'));
+                if (returnFocus) pickBtn.focus({ preventScroll: true });
+            }
+
+            function pickLanguage(k) {
+                const lang = options[k].dataset.code;
+                closeList(true);
+                if (lang === currentLang) return;
+                showLanguage(lang, true);
+                updateLanguage(lang);
+                write('glassLang', lang);
+                globe.classList.remove('is-spin');
+                void globe.offsetWidth;
+                globe.classList.add('is-spin');
+                picker.querySelector('.u448-live').textContent =
+                    I18N[lang].language + ': ' + options[k].querySelector('span').textContent;
+            }
+
+            pickBtn.addEventListener('click', () => {
+                if (picker.classList.contains('is-open')) closeList(); else openList();
+            });
+            pickBtn.addEventListener('keydown', (e) => {
+                if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); openList(); }
+            });
+            options.forEach((o, k) => {
+                o.addEventListener('click', () => pickLanguage(k));
+                o.addEventListener('pointerenter', () => { if (picker.classList.contains('is-open')) setActive(k); });
+            });
+            list.addEventListener('keydown', (e) => {
+                if (e.key === 'ArrowDown') { e.preventDefault(); setActive(active + 1); }
+                else if (e.key === 'ArrowUp') { e.preventDefault(); setActive(active - 1); }
+                else if (e.key === 'Home') { e.preventDefault(); setActive(0); }
+                else if (e.key === 'End') { e.preventDefault(); setActive(options.length - 1); }
+                else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pickLanguage(active); }
+                else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeList(true); }
+                else if (e.key === 'Tab') closeList();
+            });
+            document.addEventListener('pointerdown', (e) => {
+                if (picker.classList.contains('is-open') && !picker.contains(e.target)) closeList();
+            }, true);
+  function applyTheme(theme) {
+    currentTheme = theme;
+    document.documentElement.dataset.theme = theme;
+    themeToggleBtn.setAttribute('aria-checked', String(theme === 'night'));
+    $('sky-switch').classList.toggle('is-night', theme === 'night');
+  }
+  themeToggleBtn.addEventListener('click', () => { applyTheme(currentTheme === 'night' ? 'day' : 'night'); write('glassTheme', currentTheme); params.delete('theme'); });
+  applyTheme(currentTheme);
+  showLanguage(currentLang, false);
+  localise();
+  const sidebar = $('sidebar');
+  sidebar.querySelectorAll('.nav-item').forEach((b) => b.addEventListener('click', () => {
+    if (b.hasAttribute('aria-expanded')) {
+      const open = b.getAttribute('aria-expanded') !== 'true';
+      b.setAttribute('aria-expanded', String(open));
+      b.nextElementSibling.classList.toggle('is-open', open);
+    } else if (b.dataset.nav === 'Trang chủ') location.href = '/app/home.html';
+    else if (b.dataset.nav === 'Bản đồ theo dõi') window.open(`/app/monitor.html?view=monitor&lang=${currentLang}&theme=${currentTheme}`, '_blank');
+    else if (b.dataset.nav === 'Thang máy & Cửa') location.href = '/app/elevator.html';
+    else if (b.dataset.parent === 'Nhật ký') location.href = '/app/journal.html?tab=' + (b.dataset.nav === 'Logs' ? 'logs' : 'history');
+    else if (b.dataset.parent === 'Cài đặt') location.href = '/app/settings.html?tab=' + ({ 'Tích hợp hệ thống': 'integration', 'Kết nối Broker': 'broker' })[b.dataset.nav];
+    else if (b.dataset.parent === 'Quản lý tác vụ' && TMLINK[b.dataset.nav]) { const u = TMLINK[b.dataset.nav]; if (u === '/app/monitor.html') window.open(u + `?view=monitor&lang=${currentLang}&theme=${currentTheme}`, '_blank'); else location.href = u; }
+    else if (b.dataset.nav === 'Trợ giúp') location.href = '/app/help.html';
+    else if (b.dataset.nav === 'Thống kê') location.href = '/app/statistics.html';
+    else if (b.dataset.nav === 'Tạo bản đồ') location.href = '/app/map.html';
+    else if (b.dataset.nav !== 'Quản lý AGV') toast('Trang này chưa được thiết kế');
+  }));
+  $('mobile-menu-btn').addEventListener('click', () => sidebar.classList.toggle('is-open'));
+  const menu = $('profile-menu');
+  $('profile-more').addEventListener('click', () => { menu.hidden = !menu.hidden; });
+  $('logout').addEventListener('click', () => { menu.hidden = true; location.href = '/'; });
+  document.addEventListener('pointerdown', (e) => {
+    if (!e.target.closest('.profile-pill')) menu.hidden = true;
+    if (!e.target.closest('#sidebar, #mobile-menu-btn')) sidebar.classList.remove('is-open');
+  });
+})();
+</script>
+<script src="/app/glass_i18n.js"></script>
+<script src="/app/glass_lang.js"></script>
+</body>
+</html>

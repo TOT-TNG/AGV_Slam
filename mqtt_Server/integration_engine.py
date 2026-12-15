@@ -116,6 +116,38 @@ def _build_auth_headers(auth_type: str, auth_value: str) -> dict:
         return {"X-API-Key": auth_value}
     return {}
 
+# Pool không đăng ký codec cho JSONB nên asyncpg trả về / nhận vào dạng CHUỖI → tự giải mã và mã hoá ở đây.
+def _load_json(value):
+    """Giá trị cột JSONB (hoặc JSON gửi lên) → object Python. Chuỗi không phải JSON giữ nguyên."""
+    for _ in range(2):   # 2 lớp: client cũ có thể gửi lại nguyên chuỗi JSON đã đọc được
+        if not isinstance(value, str):
+            break
+        try:
+            value = json.loads(value)
+        except ValueError:
+            break
+    return value
+
+def _field_map_json(value) -> str:
+    """field_map → chuỗi JSON để ghi DB; chỉ chấp nhận object."""
+    value = _load_json(value)
+    if value in (None, ""):
+        value = {}
+    if not isinstance(value, dict):
+        raise ValueError('field_map phải là một object JSON, ví dụ {"destination": "drop_location"}')
+    return json.dumps(value, ensure_ascii=False)
+
+def _row_to_dict(row) -> dict:
+    d = dict(row)
+    for col in ("field_map", "poll_field_map"):
+        if col in d:
+            value = _load_json(d[col])
+            d[col] = value if isinstance(value, dict) else {}
+    for col in ("created_at", "updated_at"):
+        if col in d:
+            d[col] = d[col].isoformat() if d[col] else None
+    return d
+
 def _apply_field_map(raw: dict, field_map: dict) -> dict:
     """Ánh xạ tên field từ WMS sang field nội bộ AGV."""
     result = dict(raw)
@@ -154,7 +186,7 @@ async def handle_webhook(conn_id: str, api_key: str, body: dict) -> dict:
         raise ValueError("Kết nối này chỉ hỗ trợ outbound")
 
     # Ánh xạ field
-    field_map = dict(row["field_map"] or {})
+    field_map = _row_to_dict(row)["field_map"]
     data = _apply_field_map(body, field_map)
 
     agv_id      = str(data.get("agv_id")      or row["default_agv"] or "").strip()
@@ -306,13 +338,11 @@ async def list_integrations() -> list:
         )
     result = []
     for r in rows:
-        d = dict(r)
+        d = _row_to_dict(r)
         # Ẩn giá trị nhạy cảm — chỉ trả về dấu hiệu có hay không
         d["api_key"]             = "***" if d.get("api_key")             else ""
         d["callback_auth_value"] = "***" if d.get("callback_auth_value") else ""
         d["poll_auth_value"]     = "***" if d.get("poll_auth_value")     else ""
-        d["created_at"] = d["created_at"].isoformat() if d.get("created_at") else None
-        d["updated_at"] = d["updated_at"].isoformat() if d.get("updated_at") else None
         result.append(d)
     return result
 
@@ -325,10 +355,7 @@ async def get_integration(conn_id: str) -> Optional[dict]:
         )
     if not row:
         return None
-    d = dict(row)
-    d["created_at"] = d["created_at"].isoformat() if d.get("created_at") else None
-    d["updated_at"] = d["updated_at"].isoformat() if d.get("updated_at") else None
-    return d
+    return _row_to_dict(row)
 
 async def create_integration(data: dict) -> dict:
     if not _pool:
@@ -361,11 +388,9 @@ async def create_integration(data: dict) -> dict:
             data.get("callback_auth_type", "bearer"),
             data.get("callback_auth_value") or None,
             data.get("callback_events", "completed,failed,cancelled"),
-            json.dumps(data.get("field_map") or {}),
+            _field_map_json(data.get("field_map")),
         )
-    d = dict(row)
-    d["created_at"] = d["created_at"].isoformat() if d.get("created_at") else None
-    d["updated_at"] = d["updated_at"].isoformat() if d.get("updated_at") else None
+    d = _row_to_dict(row)
     print(f"[INTEGRATION] Created: '{d['name']}' conn_id={conn_id}")
     return d
 
@@ -380,7 +405,7 @@ async def update_integration(conn_id: str, data: dict) -> Optional[dict]:
                 "callback_url", "callback_auth_type", "callback_events",
                 "field_map"):
         if col in data:
-            fields.append(f"{col}=${idx}"); vals.append(data[col]); idx += 1
+            fields.append(f"{col}=${idx}"); vals.append(_field_map_json(data[col]) if col == "field_map" else data[col]); idx += 1
     for col in ("api_key", "callback_auth_value"):
         if col in data and data[col] and data[col] != "***":
             fields.append(f"{col}=${idx}"); vals.append(data[col]); idx += 1
@@ -395,10 +420,7 @@ async def update_integration(conn_id: str, data: dict) -> Optional[dict]:
         )
     if not row:
         return None
-    d = dict(row)
-    d["created_at"] = d["created_at"].isoformat() if d.get("created_at") else None
-    d["updated_at"] = d["updated_at"].isoformat() if d.get("updated_at") else None
-    return d
+    return _row_to_dict(row)
 
 async def delete_integration(conn_id: str) -> bool:
     if not _pool:

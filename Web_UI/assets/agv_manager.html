@@ -106,6 +106,7 @@
   @keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
   .pulsing{animation:pulse 1.5s ease-in-out infinite}
 </style>
+<script src="glass_delete.js"></script>
 </head>
 <body style="height:100vh;display:flex;flex-direction:column;overflow:hidden">
 
@@ -1271,7 +1272,7 @@ async function cancelRunning() {
 
 async function cancelQueue() {
   if (!curAgv) return;
-  if (!confirm('Hủy toàn bộ hàng chờ của ' + curAgv.agv_id + '?')) return;
+  if (!await glassDelete([`Hủy toàn bộ hàng chờ của ${curAgv.agv_id}?`, `Cancel the whole queue of ${curAgv.agv_id}?`], ['Mọi lệnh đang chờ sẽ bị xóa.','All waiting orders are removed.'], {ok:['Hủy hàng chờ','Cancel queue'], cancel:['Đóng','Close']})) return;
   const st = document.getElementById('queue-action-status');
   try {
     const r = await fetch(`${API}/api/execute/cancel-all/${encodeURIComponent(curAgv.agv_id)}`, {method:'DELETE'});

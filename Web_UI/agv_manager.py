@@ -1,6 +1,6 @@
 ﻿from dash import html, dcc
 import dash_bootstrap_components as dbc
-from dash import callback, Output, Input, State, ALL, no_update
+from dash import callback, clientside_callback, Output, Input, State, ALL, no_update
 import dash
 import os
 import datetime
@@ -305,6 +305,7 @@ def layout(lang: str = "vi"):
     return html.Div(
         [
             dcc.Store(id="agv-store", data=[]),
+            dcc.Store(id="agv-delete-confirmed"),
             dcc.Interval(id="agv-refresh", interval=3000, n_intervals=0),
             dbc.Container(
                 [
@@ -651,20 +652,41 @@ def refresh_agvs(_):
     return load_agvs()
 
 
-@callback(
-    Output("agv-store", "data", allow_duplicate=True),
+# Hỏi xác nhận trên trình duyệt (assets/glass_delete.js); chỉ khi bấm Xóa mới gửi tên xe về server.
+# Callback trả về ngay, kết quả gửi sau bằng set_props: danh sách xe vẽ lại mỗi 3 giây, nếu callback "treo"
+# chờ người dùng thì Dash coi là lỗi thời và bỏ kết quả.
+clientside_callback(
+    """
+    function(clicks, lang) {
+        const ctx = window.dash_clientside.callback_context;
+        const id = ctx.triggered_id;
+        if (id && ctx.triggered.length && ctx.triggered[0].value) {
+            window.glassDelete(
+                ['Xóa AGV ' + id.name + '?', 'Delete AGV ' + id.name + '?'],
+                ['Xe bị gỡ khỏi danh sách. Hành động này không thể hoàn tác.', 'The AGV is removed from the list. This cannot be undone.'],
+                {lang: lang || 'vi'}
+            ).then(function (yes) {
+                if (yes) window.dash_clientside.set_props('agv-delete-confirmed', {data: {name: id.name, at: Date.now()}});
+            });
+        }
+        return window.dash_clientside.no_update;
+    }
+    """,
+    Output("agv-delete-confirmed", "data"),
     Input({"type": "delete-agv", "name": ALL}, "n_clicks"),
+    State("lang-store", "data"),
     prevent_initial_call=True,
 )
-def remove_agv(delete_clicks):
-    # Không làm gì nếu chưa có click xóa thực sự
-    if not delete_clicks or all(not c for c in delete_clicks):
-        raise dash.exceptions.PreventUpdate
 
-    ctx = dash.callback_context
-    triggered_id = ctx.triggered_id
-    if isinstance(triggered_id, dict) and triggered_id.get("name"):
-        delete_agv(triggered_id["name"])
+
+@callback(
+    Output("agv-store", "data", allow_duplicate=True),
+    Input("agv-delete-confirmed", "data"),
+    prevent_initial_call=True,
+)
+def remove_agv(confirmed):
+    if confirmed and confirmed.get("name"):
+        delete_agv(confirmed["name"])
         return load_agvs()
 
     raise dash.exceptions.PreventUpdate

@@ -1,0 +1,33 @@
+/* Lucian UX/UI Prompt #267 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#267 */
+.u267 {
+  /* --ux-* tokens mapped to the project theme (day and night both come from these variables) */
+  --ux-surface: var(--pop-bg);
+  --ux-surface-2: var(--inset-bg);
+  --ux-ink: var(--text-heading);
+  --ux-line: var(--surface-border);
+  --ux-accent: var(--teal-mid);
+  --ux-shadow-strong: rgba(40, 30, 80, .3);
+  position: relative; z-index: 3; flex-shrink: 0; color: var(--ux-ink);
+  font-family: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+[data-theme="night"] .u267 { --ux-shadow-strong: rgba(0, 0, 0, .72); }
+.u267 *, .u267 *::before, .u267 *::after { box-sizing: border-box; }
+.u267-gb { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 15px; border: 0; border-radius: 13px; background: var(--ux-surface-2); box-shadow: inset 0 0 0 1px var(--ux-line); color: var(--ux-ink); font: inherit; font-size: 14px; font-weight: 800; cursor: pointer; }
+.u267-gb svg { width: 20px; height: 20px; }
+.u267-gb:focus-visible, .u267-op:focus-visible { outline: 2px solid var(--ux-accent); outline-offset: 2px; }
+.u267-dd { position: absolute; right: 0; top: 46px; width: 160px; padding: 5px; border-radius: 14px; background: linear-gradient(var(--ux-surface), var(--ux-surface)), var(--canvas-bg); box-shadow: 0 0 0 1px var(--ux-line), 0 16px 34px -14px var(--ux-shadow-strong); transform-origin: 90% 0; transform: scale(.9) translateY(-4px); opacity: 0; visibility: hidden; pointer-events: none; transition: transform .25s cubic-bezier(.3, 1.5, .5, 1), opacity .15s, visibility 0s linear .25s; }
+.u267.is-open .u267-dd { transform: none; opacity: 1; visibility: visible; pointer-events: auto; transition: transform .25s cubic-bezier(.3, 1.5, .5, 1), opacity .15s, visibility 0s; }
+.u267-op { display: flex; align-items: center; gap: 8px; width: 100%; height: 34px; padding: 0 9px; border: 0; border-radius: 9px; background: none; color: var(--ux-ink); font: inherit; font-size: 12px; font-weight: 750; cursor: pointer; text-align: left; }
+.u267-op:hover { background: var(--ux-surface-2); }
+.u267-op em { font-style: normal; display: flex; }
+.u267-op em svg { width: 18px; height: 12px; border-radius: 2px; }
+.u267-op > svg { margin-left: auto; width: 13px; height: 13px; color: #16A34A; opacity: 0; }
+.u267-op.is-on > svg { opacity: 1; }
+/* temporary mask around a piece of text while it is being swapped (a tag no page style targets) */
+u267-w { display: inline-block; vertical-align: top; }
+u267-w.sp-l { margin-left: .28em; }
+u267-w.sp-r { margin-right: .28em; }
+@media (prefers-reduced-motion: reduce) {
+  .u267, .u267 *, .u267 *::before, .u267 *::after { transition-duration: .001ms !important; transition-delay: 0ms !important; }
+}

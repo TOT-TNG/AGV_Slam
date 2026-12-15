@@ -64,6 +64,7 @@
 
   @keyframes spin{to{transform:rotate(360deg)}}
 </style>
+<script src="glass_delete.js"></script>
 </head>
 <body style="height:100vh;display:flex;flex-direction:column;overflow:hidden">
 
@@ -501,7 +502,8 @@ function toggleAutoScroll() {
   }
 }
 
-function clearLogView() {
+async function clearLogView() {
+  if (!await glassDelete(['Xóa view log?','Clear the log view?'], ['Chỉ dọn phần đang hiển thị, log trên server không bị xóa.','Only what is on screen is cleared; the server logs stay.'])) return;
   allLogs = [];
   logViewCleared = true;
   filterLogs();

@@ -3916,7 +3916,10 @@ async def api_get_integration(conn_id: str):
 @app.put("/api/integrations/{conn_id}")
 async def api_update_integration(conn_id: str, request: Request):
     data = await request.json()
-    result = await integration_engine.update_integration(conn_id, data)
+    try:
+        result = await integration_engine.update_integration(conn_id, data)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
     if not result:
         raise HTTPException(404, "Không tìm thấy kết nối")
     return result
@@ -9084,6 +9087,20 @@ async def statistics_tasks(
                     for r in cur.fetchall()
                 ]
 
+                # ── 4b. Theo ngày × AGV (biểu đồ so sánh AGV ở trang Thống kê) ──
+                cur.execute(f"""
+                    SELECT DATE(queued_at) AS day, agv_id,
+                        SUM(CASE WHEN status='completed' THEN 1 ELSE 0 END) AS completed,
+                        SUM(CASE WHEN status='failed' OR status='cancelled' THEN 1 ELSE 0 END) AS failed
+                    FROM agv_task_executions
+                    WHERE DATE(queued_at) BETWEEN %s AND %s {agv_clause} {err_clause}
+                    GROUP BY DATE(queued_at), agv_id ORDER BY day, agv_id
+                """, base_params)
+                by_agv_day = [
+                    {"day": str(r[0]), "agv_id": r[1], "completed": int(r[2]), "failed": int(r[3])}
+                    for r in cur.fetchall()
+                ]
+
                 # ── 5. Top Tổ nhận hàng (chỉ điểm DROPOFF có gán Tổ — bỏ qua điểm
                 # lấy hàng/pickup). KHÔNG join theo agv_devices.map_id — giá trị đó có
                 # thể lệch/cũ so với map thật của lịch sử task (đã xác nhận thực tế:
@@ -9128,6 +9145,7 @@ async def statistics_tasks(
                     "by_status": by_status,
                     "by_day":    by_day,
                     "by_agv":    by_agv,
+                    "by_agv_day": by_agv_day,
                     "top_destinations": top_destinations,
                 }
         finally:

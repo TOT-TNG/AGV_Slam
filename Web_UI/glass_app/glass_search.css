@@ -1,0 +1,51 @@
+/* Lucian UX/UI Prompt #429 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#429 */
+.u429 {
+  /* --ux-* tokens mapped to the project theme (both day and night come from these variables) */
+  --ux-surface: var(--pop-bg);
+  --ux-field: var(--inset-bg);
+  --ux-surface-2: var(--inset-bg);
+  --ux-ink: var(--text-heading);
+  --ux-ink-2: color-mix(in srgb, var(--text-heading) 72%, transparent);
+  --ux-ink-3: var(--text-muted);
+  --ux-line: var(--surface-border);
+  --ux-line-2: var(--surface-border);
+  --ux-accent: var(--teal-mid);
+  --ux-accent-soft: color-mix(in srgb, var(--teal-mid) 15%, transparent);
+  --ux-shadow-strong: rgba(40, 30, 80, .3);
+  --ux-ease: cubic-bezier(.2, .8, .2, 1);
+  position: relative;
+  color: var(--ux-ink);
+  -webkit-tap-highlight-color: transparent;
+}
+[data-theme="night"] .u429 { --ux-shadow-strong: rgba(0, 0, 0, .72); }
+.u429 *, .u429 *::before, .u429 *::after { box-sizing: border-box; }
+
+.u429-f { position: relative; z-index: 2; display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 9px 0 15px; border-radius: 14px; background: var(--ux-field); box-shadow: 0 0 0 1px var(--ux-line-2), 0 10px 24px -14px var(--ux-shadow-strong); cursor: text; transition: box-shadow .2s var(--ux-ease); }
+.u429-f:focus-within, .u429.is-open .u429-f { box-shadow: 0 0 0 1.5px var(--ux-accent), 0 0 0 5px var(--ux-accent-soft), 0 10px 24px -14px var(--ux-shadow-strong); }
+.u429-f > svg { flex: none; width: 18px; height: 18px; fill: none; stroke: var(--ux-ink-3); stroke-width: 2; stroke-linecap: round; }
+.u429 .u429-f input.u429-in { flex: 1; min-width: 0; width: 100%; height: 100%; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; outline: none; font: 500 15px Arial, 'Segoe UI', sans-serif; color: var(--ux-ink); cursor: text; }
+.u429 .u429-f input.u429-in::placeholder { color: var(--ux-ink-3); opacity: 1; }
+.u429-kb { flex: none; height: 24px; padding: 0 7px; border-radius: 7px; display: grid; place-items: center; background: var(--ux-surface-2); box-shadow: inset 0 0 0 1px var(--ux-line); font: inherit; font-size: 11.5px; font-weight: 600; color: var(--ux-ink-3); white-space: nowrap; }
+
+.u429-dd { position: absolute; left: 0; right: 0; top: 100%; z-index: 60; margin-top: 8px; padding: 6px; border-radius: 14px; background: linear-gradient(var(--ux-surface), var(--ux-surface)), var(--canvas-bg); box-shadow: 0 0 0 1px var(--ux-line-2), 0 22px 44px -18px var(--ux-shadow-strong); transform-origin: 50% 0; opacity: 0; transform: translateY(-8px) scale(.96); visibility: hidden; transition: opacity .16s var(--ux-ease), transform .2s var(--ux-ease), visibility 0s linear .2s; }
+.u429.is-open .u429-dd { opacity: 1; transform: none; visibility: visible; transition: opacity .18s var(--ux-ease), transform .5s cubic-bezier(.3, 1.4, .5, 1), visibility 0s; }
+.u429-pill { position: absolute; left: 6px; right: 6px; top: 6px; height: 40px; border-radius: 10px; background: color-mix(in srgb, var(--ux-ink) 7%, transparent); transform: translateY(var(--py, 0px)); opacity: var(--po, 0); transition: transform .45s cubic-bezier(.3, 1.5, .5, 1), opacity .15s; }
+.u429-lb { position: relative; }
+.u429-o { position: relative; display: flex; align-items: center; gap: 11px; height: 40px; padding: 0 10px; border-radius: 10px; cursor: pointer; color: var(--ux-ink-2); }
+.u429.is-open .u429-o { animation: u429-row .45s cubic-bezier(.3, 1.4, .5, 1) both; animation-delay: calc(var(--i) * 35ms); }
+@keyframes u429-row { from { opacity: 0; transform: translateY(-6px); } }
+.u429-o[aria-selected="true"] { color: var(--ux-ink); }
+.u429-ic { flex: none; width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; background: var(--ux-surface-2); color: var(--ux-ink-2); }
+.u429-ic svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.u429-ic.is-av { border-radius: 50%; background: var(--ux-accent-soft); color: var(--ux-accent); font-size: 11px; font-weight: 700; }
+.u429-t { flex: 1; min-width: 0; font-size: 13.5px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.u429-t mark { background: none; color: var(--ux-ink); font-weight: 700; }
+.u429-m { flex: none; font-size: 11.5px; color: var(--ux-ink-3); }
+.u429-en { flex: none; width: 20px; height: 20px; border-radius: 6px; display: grid; place-items: center; box-shadow: inset 0 0 0 1px var(--ux-line-2); font-size: 11px; color: var(--ux-ink-3); opacity: 0; transform: scale(.6); transition: opacity .15s, transform .35s cubic-bezier(.34, 1.7, .5, 1); }
+.u429-o[aria-selected="true"] .u429-en { opacity: 1; transform: none; }
+.u429-no { padding: 12px 10px; font-size: 13px; color: var(--ux-ink-3); }
+.u429-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+@media (prefers-reduced-motion: reduce) {
+  .u429, .u429 *, .u429 *::before, .u429 *::after { animation-duration: .001ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
+}

@@ -75,6 +75,7 @@
   .stp{display:flex;gap:8px;align-items:flex-start;padding:7px 10px;border-radius:8px;font-size:12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07)}
   .stp.ok{color:var(--ok)}.stp.fail{color:var(--bad);border-color:rgba(239,68,68,.35)}.stp.run{color:var(--accent)}.stp.info{color:var(--warn)}
 </style>
+<script src="glass_delete.js"></script>
 </head>
 <body>
 <div id="wrap">
@@ -617,7 +618,7 @@ async function save() {
   } catch (e) { msg('f-status', '✗ Mất kết nối', 'var(--bad)'); }
 }
 async function del(id) {
-  if (!confirm(`Xóa thang ${id} khỏi danh mục?`)) return;
+  if (!await glassDelete([`Xóa thang ${id} khỏi danh mục?`, `Delete lift ${id} from the list?`], ['Hành động này không thể hoàn tác.','This cannot be undone.'])) return;
   try { await fetch(`${API}/api/elevators/catalog/${encodeURIComponent(id)}`, {method: 'DELETE'}); sig = ''; refresh(); }
   catch (e) { msg('f-status', '✗ Mất kết nối', 'var(--bad)'); }
 }

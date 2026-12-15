@@ -45,6 +45,7 @@ tailwind.config = {
   #edit-box{transform:scale(.95);transition:transform .25s}
   #edit-modal.open #edit-box{transform:scale(1)}
 </style>
+<script src="glass_delete.js"></script>
 </head>
 <body class="bg-background text-on-surface font-body-md dot-grid overflow-hidden" style="height:100vh">
 
@@ -326,7 +327,7 @@ async function saveEdit(){
 }
 
 async function deleteTemplate(templateId){
-  if(!confirm(_t('confirm_delete'))) return;
+  if(!await glassDelete(_t('confirm_delete'))) return;
   try{
     const r = await fetch(`${API}/api/workflow-templates/${templateId}`,{method:'DELETE'});
     if(r.ok){ allTemplates=allTemplates.filter(t=>t.template_id!==templateId); renderTable(); }
