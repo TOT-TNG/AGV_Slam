@@ -171,7 +171,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
             color: bg,
             borderRadius: BorderRadius.circular(14),
             border: err ? Border.all(color: Colors.red.shade300) : null,
-            boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.06), blurRadius: 3, offset: const Offset(0, 1))],
+            boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.06), blurRadius: 3, offset: const Offset(0, 1))],
           ),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             _markdown(m.text, fg),
@@ -221,7 +221,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
       if (m.group(1) != null) {
         spans.add(TextSpan(text: m.group(1), style: const TextStyle(fontWeight: FontWeight.bold)));
       } else {
-        spans.add(TextSpan(text: m.group(2), style: TextStyle(fontFamily: 'monospace', backgroundColor: fg.withValues(alpha: 0.12))));
+        spans.add(TextSpan(text: m.group(2), style: TextStyle(fontFamily: 'monospace', backgroundColor: fg.withOpacity(0.12))));
       }
       i = m.end;
     }
@@ -269,7 +269,7 @@ class _ProposalCardState extends State<_ProposalCard> {
       margin: const EdgeInsets.only(top: 2, bottom: 6),
       padding: const EdgeInsets.all(12),
       constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.92),
-      decoration: BoxDecoration(color: color.withValues(alpha: 0.10), border: Border.all(color: color.withValues(alpha: 0.6)), borderRadius: BorderRadius.circular(14)),
+      decoration: BoxDecoration(color: color.withOpacity(0.10), border: Border.all(color: color.withOpacity(0.6)), borderRadius: BorderRadius.circular(14)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         const Text('Cần bạn xác nhận', style: TextStyle(fontWeight: FontWeight.bold)),
         const SizedBox(height: 4),
