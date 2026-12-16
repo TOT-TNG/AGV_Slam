@@ -15,7 +15,7 @@ if [ ! -f "$ENV_FILE" ]; then
     sudo tee "$ENV_FILE" >/dev/null <<ENVEOF
 # Khóa tạo ở Google AI Studio. Không đưa file này lên git.
 GEMINI_API_KEY=
-GEMINI_MODEL=gemini-2.5-flash
+GEMINI_MODEL=gemini-3.5-flash-lite
 ASSISTANT_PROVIDER=gemini
 ENVEOF
     sudo chmod 600 "$ENV_FILE"

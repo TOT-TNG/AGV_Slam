@@ -9,7 +9,7 @@ Chạy trên VPS cạnh cloud_gateway. Không đụng tới nhà máy, không g�
 
 Cấu hình bằng biến môi trường (file /etc/agv-assistant.env trên VPS):
   GEMINI_API_KEY        khóa tạo ở Google AI Studio (bắt buộc khi ASSISTANT_PROVIDER=gemini)
-  GEMINI_MODEL          mặc định gemini-2.5-flash (đổi tên ở đây nếu Google đổi model)
+  GEMINI_MODEL          mặc định gemini-3.5-flash-lite (đổi tên ở đây nếu Google đổi model)
   ASSISTANT_PROVIDER    gemini (mặc định) | echo (thử cục bộ, không gọi model)
   ASSISTANT_ALLOWED_ORIGINS   danh sách origin cho phép, cách nhau bằng dấu phẩy; mặc định * (mọi origin)
   ASSISTANT_PER_MIN / ASSISTANT_PER_DAY   giới hạn mỗi IP (mặc định 12 / 200)
@@ -41,7 +41,7 @@ EXTRA_DIR = HERE / "knowledge"
 
 PROVIDER = os.getenv("ASSISTANT_PROVIDER", "gemini").strip().lower()
 GEMINI_KEY = os.getenv("GEMINI_API_KEY", "").strip()
-GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip()
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite").strip()
 PER_MIN = int(os.getenv("ASSISTANT_PER_MIN", "12"))
 PER_DAY = int(os.getenv("ASSISTANT_PER_DAY", "200"))
 DAILY_CAP = int(os.getenv("ASSISTANT_DAILY_CAP", "800"))
