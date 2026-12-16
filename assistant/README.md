@@ -73,3 +73,8 @@ Xem phần đầu `assistant.py`: `GEMINI_API_KEY`, `GEMINI_MODEL` (đổi khi G
 - Khuôn mặt (SVG ở web: `assistant.js`; `CustomPainter` ở app: `lib/widgets/toto_face.dart`) dùng chung bộ biểu cảm: bình thường, vui, suy nghĩ, lắng nghe, nghiêm túc, buồn; tự nháy mắt, liếc, mấp máy môi khi trả lời; logo TOT ở đỉnh đầu xoay chậm và phát sáng khi đang bận. Chạm vào mặt: nháy một mắt.
 - Biểu cảm gắn với trạng thái thật, không cần AI quyết định: đang chờ/gọi công cụ → suy nghĩ; trả lời xong → vui + mấp máy môi; có thẻ xác nhận lệnh → nghiêm túc; gõ chữ → lắng nghe; gửi lệnh xong → vui + nháy mắt; lỗi → buồn.
 - Tôn trọng chế độ giảm chuyển động của hệ thống (`prefers-reduced-motion` / tắt hoạt ảnh trên điện thoại). Chưa có giọng nói (đọc to/nhận diện giọng).
+
+## TOTO chủ động (bong bóng gợi ý, chỉ có trên web)
+- Sau khoảng 20 giây mở trang, TOTO hiện một bong bóng chào ("Xin chào! TOTO có thể giúp gì cho bạn không?"); các lần sau cách 2,5–4 phút hiện một **câu hỏi gợi ý** theo trang đang mở (danh sách `TIPS` trong `assistant.js`). Bấm vào bong bóng = hỏi TOTO đúng câu đó; bấm × để đóng.
+- Hạn chế làm phiền: tối đa 6 bong bóng mỗi phiên, đóng 2 lần thì không hiện nữa, không hiện khi khung chat đang mở hoặc TOTO đang trả lời, tự ẩn sau 16 giây.
+- Chỉ nên đưa vào `TIPS` những câu mà tài liệu trong `knowledge/` trả lời được (hoặc câu hỏi về tình trạng thật).

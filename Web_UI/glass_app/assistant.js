@@ -90,9 +90,9 @@
 #tma, #tma * { box-sizing: border-box; font-family: Arial, 'Segoe UI', sans-serif; }
 #tma { --tma-bg: rgba(20,36,72,.92); --tma-fg: #eef3ff; --tma-mute: #a9b8d6; --tma-line: rgba(140,180,255,.25); --tma-me: linear-gradient(135deg,#0ea5c6,#2563eb); --tma-bot: rgba(255,255,255,.08); --tma-acc: #22d3ee; --tma-in: rgba(9,18,40,.6); }
 html[data-theme="day"] #tma { --tma-bg: rgba(244,248,244,.96); --tma-fg: #1e2925; --tma-mute: #63736c; --tma-line: rgba(30,41,37,.15); --tma-me: linear-gradient(135deg,#1f9a88,#177b6e); --tma-bot: rgba(30,41,37,.07); --tma-acc: #177b6e; --tma-in: rgba(255,255,255,.8); }
-#tma-fab { position: fixed; right: 22px; bottom: 22px; z-index: 9000; width: 60px; height: 60px; padding: 0; border-radius: 50%; border: 2px solid rgba(56,189,248,.75); background: radial-gradient(circle at 30% 25%, #1e3a8a, #0b1635); cursor: pointer; display: grid; place-items: center; overflow: hidden; box-shadow: 0 10px 30px -8px rgba(0,0,0,.6), 0 0 18px -4px rgba(56,189,248,.55); transition: transform .2s; }
+#tma-fab { position: fixed; right: 22px; bottom: 22px; z-index: 9000; width: 76px; height: 76px; padding: 0; border-radius: 50%; border: 2px solid #38bdf8; background: radial-gradient(circle at 32% 24%, #ffffff, #d6e9ff 62%, #a9cffa); cursor: pointer; display: grid; place-items: center; overflow: hidden; box-shadow: 0 10px 30px -8px rgba(0,0,0,.6), 0 0 22px -3px rgba(56,189,248,.7); transition: transform .2s; }
 #tma-fab:hover { transform: scale(1.07); }
-#tma-fab .tma-face { width: 46px; height: 46px; }
+#tma-fab .tma-face { width: 72px; height: 72px; }
 .tma-face { display: block; line-height: 0; } .tma-face svg { width: 100%; height: 100%; display: block; overflow: visible; }
 .tma-face.float { animation: tma-float 4s ease-in-out infinite; }
 @keyframes tma-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
@@ -102,7 +102,7 @@ html[data-theme="day"] #tma { --tma-bg: rgba(244,248,244,.96); --tma-fg: #1e2925
 @keyframes tma-glow { 0%, 100% { filter: drop-shadow(0 0 3px rgba(56,189,248,.7)); } 50% { filter: drop-shadow(0 0 9px rgba(56,189,248,1)); } }
 #tma-head .tma-face svg, #tma-fab .tma-face svg { width: 100%; height: 100%; fill: initial; stroke: initial; stroke-width: initial; stroke-linecap: initial; stroke-linejoin: initial; }
 #tma-hface { width: 74px; height: 70px; flex: none; cursor: pointer; margin: -4px 0 -6px; }
-#tma-box { position: fixed; right: 22px; bottom: 88px; z-index: 9001; width: min(390px, calc(100vw - 24px)); height: min(560px, calc(100vh - 110px)); display: none; flex-direction: column; border-radius: 22px; border: 1px solid var(--tma-line); background: var(--tma-bg); color: var(--tma-fg); backdrop-filter: blur(22px); box-shadow: 0 28px 70px -18px rgba(0,0,0,.65); overflow: hidden; }
+#tma-box { position: fixed; right: 22px; bottom: 108px; z-index: 9001; width: min(390px, calc(100vw - 24px)); height: min(560px, calc(100vh - 130px)); display: none; flex-direction: column; border-radius: 22px; border: 1px solid var(--tma-line); background: var(--tma-bg); color: var(--tma-fg); backdrop-filter: blur(22px); box-shadow: 0 28px 70px -18px rgba(0,0,0,.65); overflow: hidden; }
 #tma-box.on { display: flex; animation: tma-in .22s ease-out; }
 @keyframes tma-in { from { opacity: 0; transform: translateY(14px) scale(.97); } }
 @media (prefers-reduced-motion: reduce) { #tma-box.on { animation: none; } #tma-fab { transition: none; } .tma-face.float, .tma-face .tma-logo, .tma-face.act .tma-logo { animation: none; } }
@@ -135,6 +135,13 @@ html[data-theme="day"] #tma { --tma-bg: rgba(244,248,244,.96); --tma-fg: #1e2925
 .tma-dots span { display: inline-block; width: 6px; height: 6px; margin-right: 3px; border-radius: 50%; background: var(--tma-mute); animation: tma-b 1s infinite; }
 .tma-dots span:nth-child(2) { animation-delay: .15s; } .tma-dots span:nth-child(3) { animation-delay: .3s; }
 @keyframes tma-b { 0%, 80%, 100% { opacity: .25; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-3px); } }
+#tma-tip { position: fixed; right: 30px; bottom: 108px; z-index: 9002; max-width: 270px; display: none; padding: 10px 30px 10px 13px; border-radius: 16px 16px 4px 16px; border: 1px solid #38bdf8; background: #f4f9ff; color: #16294d; font-size: 13px; line-height: 1.45; cursor: pointer; box-shadow: 0 14px 34px -10px rgba(0,0,0,.55); }
+#tma-tip.on { display: block; animation: tma-in .25s ease-out; }
+#tma-tip small { display: block; margin-bottom: 2px; font-size: 10.5px; font-weight: 700; letter-spacing: .08em; color: #0a6fa8; }
+#tma-tip:hover { background: #fff; }
+#tma-tip i { position: absolute; top: 6px; right: 7px; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: 14px; line-height: 1; color: #5b6b8c; }
+#tma-tip i:hover { background: rgba(22,41,77,.1); }
+@media (prefers-reduced-motion: reduce) { #tma-tip.on { animation: none; } }
 #tma-chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 14px 8px; }
 #tma-chips button { border: 1px solid var(--tma-line); background: transparent; color: var(--tma-fg); border-radius: 999px; padding: 5px 11px; font-size: 12px; cursor: pointer; }
 #tma-chips button:hover { border-color: var(--tma-acc); color: var(--tma-acc); }
@@ -151,6 +158,7 @@ html[data-theme="day"] #tma { --tma-bg: rgba(244,248,244,.96); --tma-fg: #1e2925
   root.innerHTML = `
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><g id="tma-logo"><circle cx="50" cy="50" r="46" fill="#fff"/><circle cx="50" cy="50" r="44" fill="none" stroke="#0834a6" stroke-width="6.5"/><path d="M 61 13 L 28 46 Q 21 53 28 60 L 32 63" fill="none" stroke="#0834a6" stroke-width="7.2" stroke-linecap="round" stroke-linejoin="round"/><line x1="43" y1="17" x2="58" y2="32" stroke="#0834a6" stroke-width="7.2" stroke-linecap="round"/><path d="M 39 87 L 72 54 Q 79 47 72 40 L 68 37" fill="none" stroke="#0834a6" stroke-width="7.2" stroke-linecap="round" stroke-linejoin="round"/><line x1="42" y1="68" x2="57" y2="83" stroke="#0834a6" stroke-width="7.2" stroke-linecap="round"/></g></defs></svg>
 <button type="button" id="tma-fab"><span id="tma-ffacehost"></span></button>
+<div id="tma-tip" role="button" tabindex="0"><small>TOTO</small><span id="tma-tip-t"></span><i id="tma-tip-x" title="×">×</i></div>
 <section id="tma-box" role="dialog" aria-modal="false">
   <div id="tma-head"><span id="tma-hface"></span><div><b id="tma-title"></b></div>
     <button type="button" id="tma-clear"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7M3 4v5h5"/></svg></button>
@@ -245,7 +253,7 @@ ${compact ? '' : `<g transform="translate(128,30)"><circle cx="22" cy="22" r="24
   const calmLater = (ms) => { clearTimeout(calmTimer); calmTimer = setTimeout(() => { if (!busy) setMood('neutral'); }, ms); };
 
 
-  const faceFab = makeFace($('tma-ffacehost'), true);
+  const faceFab = makeFace($('tma-ffacehost'), false);
   const faceHead = makeFace($('tma-hface'), false);
   $('tma-hface').classList.add('float');
   $('tma-hface').title = '';
@@ -442,6 +450,55 @@ ${compact ? '' : `<g transform="translate(128,30)"><circle cx="22" cy="22" r="24
   const base = window.setPageLang;
   window.setPageLang = function (l) { if (base) base.apply(this, arguments); lang = l === 'en' ? 'en' : 'vi'; texts(); render(); };
   window.addEventListener('storage', (e) => { if (e.key === 'glassLang' && e.newValue) { lang = e.newValue === 'en' ? 'en' : 'vi'; texts(); render(); } });
+
+  /* ── TOTO chủ động: thỉnh thoảng hiện bong bóng chào hỏi / mẹo dưới dạng CÂU HỎI; bấm vào là coi như người dùng hỏi TOTO ── */
+  const TIPS = {
+    vi: { hello: 'Xin chào! TOTO có thể giúp gì cho bạn không?',
+      def: ['Xe nào đang offline ngay lúc này?', 'Hôm nay có lệnh nào thất bại không?', 'Giao lệnh trực tiếp cho một xe thế nào?', 'Tìm nhanh một tác vụ, AGV hay node thế nào?', 'Có phím tắt nào dùng cho nhanh không?', 'Đổi giao diện sáng/tối ở đâu?', 'Xe đang offline thì lệnh đã giao có mất không?'],
+      agv: ['Xe hiện cảnh báo đỏ thì tôi làm gì?', 'Thêm hoặc sửa thông tin một AGV thế nào?'], statistics: ['Đọc biểu đồ trong trang Thống kê thế nào?', 'Tháng này bao nhiêu lệnh thất bại?'],
+      elevator: ['Thang máy báo lỗi, xe bị kẹt giữa đường thì sao?', 'Xe đi sang tầng khác bằng thang máy thế nào?'], journal: ['Xem lại lịch sử các lệnh đã chạy ở đâu?'],
+      tasklist: ['Quy trình đã lưu có chứa điểm đến không?'], taskcreate: ['Tạo một quy trình tác vụ thế nào?'], settings: ['Kết nối WMS/ERP thế nào?'],
+      simfleet: ['Thử nghiệm mà không ảnh hưởng hệ thống thật thế nào?'], home: ['Số liệu trang chủ hoặc Thống kê bị trống thì sao?', 'Xe nào đang pin thấp?'] },
+    en: { hello: 'Hi! Can TOTO help you with anything?',
+      def: ['Which vehicles are offline right now?', 'Did any command fail today?', 'How do I send a command straight to a vehicle?', 'How do I quickly find a task, AGV or node?', 'Are there keyboard shortcuts?', 'Where do I switch the light/dark theme?', 'If a vehicle is offline, are its commands lost?'],
+      agv: ['A vehicle shows a red alert, what do I do?', 'How do I add or edit an AGV?'], statistics: ['How do I read the Statistics charts?', 'How many commands failed this month?'],
+      elevator: ['The elevator shows an error and a vehicle is stuck, what now?', 'How does a vehicle change floors by elevator?'], journal: ['Where can I see the history of past commands?'],
+      tasklist: ['Does a saved workflow contain destinations?'], taskcreate: ['How do I create a task workflow?'], settings: ['How do I connect WMS/ERP?'],
+      simfleet: ['How do I test without affecting the real system?'], home: ['The home or Statistics numbers are empty, why?', 'Which vehicles have low battery?'] },
+  };
+  const tip = $('tma-tip'), tipT = $('tma-tip-t');
+  let tipKind = null, tipHide = null;
+  const tipState = () => { try { return JSON.parse(sessionStorage.getItem('assistantTips') || '{}'); } catch (e) { return {}; } };
+  const tipSave = (o) => { try { sessionStorage.setItem('assistantTips', JSON.stringify(o)); } catch (e) {} };
+  function hideTip() { tip.classList.remove('on'); clearTimeout(tipHide); }
+  function showTip() {
+    const st = tipState();
+    if (box.classList.contains('on') || busy || document.hidden || (st.shown || 0) >= 6 || (st.closed || 0) >= 2) return false;
+    let text;
+    if (!st.helloDone) { text = TIPS[lang].hello; tipKind = 'hello'; st.helloDone = 1; }
+    else {
+      const pool = (TIPS[lang][page] || []).concat(TIPS[lang].def), seen = st.seen || [];
+      const fresh = pool.filter((x) => !seen.includes(x));
+      text = (fresh.length ? fresh : pool)[Math.floor(Math.random() * (fresh.length ? fresh.length : pool.length))];
+      tipKind = 'q'; st.seen = seen.concat(text).slice(-20);
+    }
+    st.shown = (st.shown || 0) + 1; tipSave(st);
+    tipT.textContent = text; tip.classList.add('on');
+    setMood('happy'); faceFab.blink(true); faceFab.talk(1100); calmLater(2600);
+    clearTimeout(tipHide); tipHide = setTimeout(hideTip, 16000);
+    return true;
+  }
+  tip.addEventListener('click', (e) => {
+    hideTip();
+    if (e.target.id === 'tma-tip-x') { const st = tipState(); st.closed = (st.closed || 0) + 1; tipSave(st); return; }
+    open(true);
+    if (tipKind === 'q') ask(tipT.textContent);                      // bấm vào gợi ý = hỏi TOTO câu đó
+  });
+  tip.addEventListener('keydown', (e) => { if (e.key === 'Enter') tip.click(); });
+  (function schedule(first) {                                         // lần đầu sau ~20 giây, các lần sau cách 2,5–4 phút
+    setTimeout(() => { showTip(); schedule(false); }, first ? 20000 : 150000 + Math.random() * 90000);
+  })(true);
+  $('tma-fab').addEventListener('click', hideTip);
 
   texts(); render();
 })();

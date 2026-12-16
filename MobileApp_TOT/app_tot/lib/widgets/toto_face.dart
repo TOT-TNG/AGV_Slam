@@ -208,7 +208,7 @@ class _FacePainter extends CustomPainter {
       ..color = _cyan.withOpacity(c.talkFrame >= 0 ? 0.35 : 1)
       ..style = PaintingStyle.fill;
     void glow(Path p, {bool filled = false, bool softFill = false}) {
-      canvas.drawPath(p, _stroke(_cyan.withOpacity(.5), 5.5)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3.5));
+      canvas.drawPath(p, _stroke(_cyan.withOpacity(.22), 11));
       if (filled) canvas.drawPath(p, fill);
       if (softFill) canvas.drawPath(p, Paint()..color = _cyan.withOpacity(.35));
       canvas.drawPath(p, line);
@@ -255,7 +255,7 @@ class _FacePainter extends CustomPainter {
     }
     final rect = Rect.fromCenter(center: Offset(cx, 144), width: 30, height: 36);
     final shader = const LinearGradient(colors: [_cyan, _indigo]).createShader(rect);
-    canvas.drawOval(rect, Paint()..shader = shader..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3.5));
+    canvas.drawOval(rect.inflate(3.5), Paint()..color = _cyan.withOpacity(.22));
     canvas.drawOval(rect, Paint()..shader = shader);
     canvas.drawCircle(Offset(cx + 3 + c.lookX, 139 + c.lookY), 5.5, Paint()..color = Colors.white);
     canvas.drawCircle(Offset(cx - 5, 149), 2.5, Paint()..color = Colors.white.withOpacity(.7));
@@ -265,7 +265,7 @@ class _FacePainter extends CustomPainter {
     canvas.drawCircle(const Offset(150, 52), 24, Paint()..color = const Color(0xFF0F172A));
     canvas.drawCircle(const Offset(150, 52), 24, _stroke(_cyan, 2));
     if (c.active) {
-      canvas.drawCircle(const Offset(150, 52), 26, _stroke(_cyan.withOpacity(.7), 4)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4));
+      canvas.drawCircle(const Offset(150, 52), 27, _stroke(_cyan.withOpacity(.35), 7));
     }
     canvas.save();
     canvas.translate(150, 52);

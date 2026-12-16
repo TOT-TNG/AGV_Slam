@@ -24,7 +24,7 @@ class _AssistantFabState extends State<AssistantFab> {
     super.dispose();
   }
 
-  static const double _size = 52;
+  static const double _size = 60;
   final _face = TotoFaceController();
   double _right = 12, _bottom = 96;
 
@@ -44,13 +44,21 @@ class _AssistantFabState extends State<AssistantFab> {
               _bottom = (_bottom - d.delta.dy).clamp(4.0, size.height - _size - 40);
             }),
             child: Material(
-              color: const Color(0xFF0B1635),
+              color: const Color(0xFFEAF3FF),
               elevation: 4,
               shape: const CircleBorder(side: BorderSide(color: Color(0xFF38BDF8), width: 2)),
               child: InkWell(
                 customBorder: const CircleBorder(),
                 onTap: () => widget.navigatorKey.currentState?.push(MaterialPageRoute(builder: (_) => const AssistantScreen())),
-                child: SizedBox(width: _size, height: _size, child: Center(child: TotoFace(controller: _face, size: 40, compact: true))),
+                child: SizedBox(
+                  width: _size,
+                  height: _size,
+                  child: Stack(alignment: Alignment.center, children: [
+                    // dự phòng: nếu khuôn mặt không vẽ được trên một trình duyệt nào đó thì vẫn thấy biểu tượng
+                    Icon(Icons.smart_toy_outlined, color: Colors.blue[800], size: 26),
+                    TotoFace(controller: _face, size: 54),
+                  ]),
+                ),
               ),
             ),
           ),
