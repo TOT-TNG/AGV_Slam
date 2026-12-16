@@ -260,16 +260,30 @@ class _MapPainter extends CustomPainter {
     final nodes = allNodes.where(onFloor).toList();
     if (nodes.isEmpty) return;
 
+    // Khu vực (hình khối vẽ trong trình chỉnh sửa): cùng toạ độ thế giới với node, chỉ để hiển thị
+    final zones = List<Map<String, dynamic>>.from(map['zones'] ?? []).where(onFloor).toList();
+    List<Offset> zonePts(Map z) =>
+        [for (final q in (z['points'] as List? ?? const [])) _world((q as List)[0], q[1])];
+
     final points = [for (final n in nodes) _world(n['x'], n['y'])];
     var bounds = Rect.fromPoints(points.first, points.first);
     for (final p in points) {
       bounds = bounds.expandToInclude(Rect.fromPoints(p, p));
+    }
+    for (final z in zones) {
+      for (final p in zonePts(z)) {
+        bounds = bounds.expandToInclude(Rect.fromPoints(p, p));
+      }
     }
     const pad = 28.0;
     final scale = math.min((size.width - 2 * pad) / math.max(bounds.width, 1e-6),
         (size.height - 2 * pad) / math.max(bounds.height, 1e-6));
     final offset = size.center(Offset.zero) - bounds.center * scale;
     Offset at(Offset world) => world * scale + offset;
+
+    for (final z in zones) {
+      _drawZone(canvas, z, [for (final p in zonePts(z)) at(p)], scale);   // dưới đường và node
+    }
 
     final road = Paint()
       ..color = const Color(0xFFB0BEC5)
@@ -313,6 +327,63 @@ class _MapPainter extends CustomPainter {
       canvas.drawCircle(p, 11, Paint()..color = color.withOpacity(0.25));
       canvas.drawCircle(p, 7, Paint()..color = color);
       _text(canvas, a['agv_id'].toString(), p - const Offset(0, 18), 12, color, bold: true);
+    }
+  }
+
+  static Color _hex(dynamic v) {
+    final h = (v?.toString() ?? '').replaceFirst('#', '');
+    final n = h.length == 6 ? int.tryParse(h, radix: 16) : null;
+    return Color(0xFF000000 | (n ?? 0x3B82F6));
+  }
+
+  void _drawZone(Canvas canvas, Map z, List<Offset> pts, double scale) {
+    final minPts = z['shape'] == 'poly' ? 3 : 2;
+    if (pts.length < minPts) return;
+    final color = _hex(z['color']);
+    final style = z['style']?.toString() ?? 'fill';
+    Path shape;
+    Rect box;
+    if (z['shape'] == 'poly') {
+      shape = Path()..addPolygon(pts, true);
+      box = shape.getBounds();
+    } else {
+      box = Rect.fromPoints(pts[0], pts[1]);
+      shape = z['shape'] == 'ellipse'
+          ? (Path()..addOval(box))
+          : (Path()..addRRect(RRect.fromRectAndRadius(box, Radius.circular(math.min(12.0, math.min(box.width, box.height) / 4)))));
+    }
+    if (style == 'fill') {
+      final a = ((z['fill'] as num?)?.toDouble() ?? 0.16).clamp(0.0, 1.0);
+      canvas.drawPath(shape, Paint()..color = color.withOpacity(a));
+    }
+    if (style != 'text') {
+      final line = Paint()
+        ..color = color
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.6;
+      if (style == 'dashed') {
+        for (final m in shape.computeMetrics()) {
+          for (double d = 0; d < m.length; d += 12) {
+            canvas.drawPath(m.extractPath(d, math.min(d + 7, m.length)), line);
+          }
+        }
+      } else {
+        canvas.drawPath(shape, line);
+      }
+    }
+    final text = z['text']?.toString() ?? '';
+    if (text.isEmpty) return;
+    final size = math.max(9.0, ((z['text_size'] as num?)?.toDouble() ?? 0) * scale);
+    final lines = text.split('\n'), lh = size * 1.25;
+    final pos = z['text_pos']?.toString() ?? 'mid';
+    final y0 = pos == 'top'
+        ? box.top + size * 1.1
+        : pos == 'bottom'
+            ? box.bottom - size * 0.9 - (lines.length - 1) * lh
+            : box.center.dy - (lines.length - 1) * lh / 2;
+    final textColor = Color.lerp(color, Colors.black87, 0.55)!;
+    for (var i = 0; i < lines.length; i++) {
+      _text(canvas, lines[i], Offset(box.center.dx, y0 + i * lh), size, textColor, bold: true);
     }
   }
 
