@@ -11,10 +11,10 @@
   const T = {
     vi: { title: 'Trợ lý TOT ACS', sub: 'Hỏi cách dùng hệ thống', ph: 'Nhập câu hỏi…', send: 'Gửi', open: 'Mở trợ lý', close: 'Đóng', clear: 'Cuộc trò chuyện mới',
       hello: 'Xin chào! Mình giải đáp cách dùng hệ thống TOT ACS và xem được tình trạng xe, lệnh, thống kê, thang máy hiện tại để giải thích. Mình chỉ xem, không điều khiển được xe.',
-      thinking: 'Đang tìm trong tài liệu…', source: 'Nguồn', live: 'dữ liệu trực tiếp từ nhà máy', net: 'Không kết nối được trợ lý (cần có internet). Thử lại sau nhé.', err: 'Có lỗi, thử lại sau.', hint: 'Gợi ý' },
+      thinking: 'Đang tìm trong tài liệu…', source: 'Nguồn', live: 'dữ liệu trực tiếp từ nhà máy', net: 'Không kết nối được trợ lý. Kiểm tra máy đang mở web có ra internet không; nếu vẫn lỗi, báo quản trị viên kiểm tra dịch vụ trợ lý trên VPS.', err: 'Có lỗi, thử lại sau.', hint: 'Gợi ý' },
     en: { title: 'TOT ACS Assistant', sub: 'Ask how to use the system', ph: 'Type your question…', send: 'Send', open: 'Open assistant', close: 'Close', clear: 'New conversation',
       hello: 'Hi! I answer questions about using TOT ACS and can look at the current state of vehicles, commands, statistics and elevators to explain things. I only look; I cannot control vehicles.',
-      thinking: 'Searching the documentation…', source: 'Sources', live: 'live factory data', net: 'Cannot reach the assistant (internet needed). Try again later.', err: 'Something went wrong, try again later.', hint: 'Suggestions' },
+      thinking: 'Searching the documentation…', source: 'Sources', live: 'live factory data', net: 'Cannot reach the assistant. Check that this computer has internet; if it still fails, ask the administrator to check the assistant service on the VPS.', err: 'Something went wrong, try again later.', hint: 'Suggestions' },
   };
   const SUGGEST = {
     vi: { map: ['Làm sao vẽ khu vực và căn ngang các khối?', 'Cấm một loại xe đi vào khu vực thế nào?'], agv: ['Xe nào đang offline?', 'Thêm một AGV mới thế nào?'],

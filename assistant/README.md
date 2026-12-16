@@ -14,16 +14,26 @@ sudo nano /etc/agv-assistant.env          # điền GEMINI_API_KEY=... (khóa t�
 sudo systemctl restart agv-assistant
 curl -s http://127.0.0.1:9100/health      # key_configured phải là true
 ```
-Thêm vào nginx (cùng `server` của `iot.tot360.com.vn`, nginx chạy trong Docker thì sửa file conf tương ứng rồi reload):
+Thêm vào nginx — cùng file và cùng `server` (443) đang chứa `location ^~ /acs/` (trên VPS này là `~/tng-infra/nginx/conf/dashboard.conf`, nginx chạy trong Docker). **Đừng tạo server block mới.**
 ```nginx
-location /assistant/ {
-    proxy_pass         http://127.0.0.1:9100/;      # dấu / cuối để bỏ tiền tố /assistant
-    proxy_set_header   Host            $host;
-    proxy_set_header   X-Real-IP       $remote_addr;
+# AGV Assistant
+location ^~ /assistant/ {
+    proxy_pass         http://172.18.0.1:9100/;      # cùng địa chỉ host như đang dùng cho /acs/ (:9000); dấu / cuối bỏ tiền tố /assistant
+    proxy_set_header   Host              $host;
+    proxy_set_header   X-Real-IP         $remote_addr;
+    proxy_set_header   X-Forwarded-For   $proxy_add_x_forwarded_for;
     proxy_read_timeout 60s;
 }
 ```
-Nếu nginx chạy trong container, `127.0.0.1` là chính container: dùng địa chỉ của host (ví dụ `host.docker.internal` hoặc IP docker0) giống cách đang trỏ tới gateway :9000.
+Rồi: `docker exec nginx nginx -t && docker exec nginx nginx -s reload`.
+
+Cổng 9100 phải lắng nghe ở địa chỉ mà container nginx với tới được (`ASSISTANT_BIND=0.0.0.0` trong `/etc/agv-assistant.env`, script tự thêm). Nên chặn 9100 từ bên ngoài bằng tường lửa.
+
+### Kiểm tra từng chặng khi trình duyệt báo "không kết nối được trợ lý"
+1. Trên VPS: `curl -s http://127.0.0.1:9100/health` → phải ra JSON `"status":"ok"` và `key_configured: true`.
+2. Trên VPS: `curl -s http://172.18.0.1:9100/health` → nếu lỗi, dịch vụ đang chỉ lắng nghe 127.0.0.1 (xem `ASSISTANT_BIND`).
+3. Từ máy bất kỳ: `curl -s https://iot.tot360.com.vn/assistant/health` → phải ra cùng JSON đó. Nếu ra trang web HTML (Nuxt "TNG Dashboard") nghĩa là nginx chưa có `location ^~ /assistant/` hoặc chưa reload.
+Máy chủ nhà máy có 1 hay 2 card mạng không liên quan: chỉ trình duyệt của người dùng gọi tới VPS, nên máy đang mở web cần ra được internet.
 
 ## Cập nhật code lần sau
 `cd ~/AGV_Slam && git pull && bash assistant/update_assistant.sh`

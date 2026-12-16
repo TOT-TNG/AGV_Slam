@@ -22,6 +22,10 @@ ENVEOF
     echo "== Đã tạo $ENV_FILE — hãy điền GEMINI_API_KEY rồi: sudo systemctl restart agv-assistant"
 fi
 
+# nginx chạy trong Docker nên không với tới 127.0.0.1 của máy chủ (giống gateway): mặc định lắng nghe 0.0.0.0
+# — chặn cổng 9100 từ bên ngoài bằng tường lửa (ufw deny 9100) để chỉ nginx trong máy vào được.
+grep -q '^ASSISTANT_BIND=' "$ENV_FILE" || echo 'ASSISTANT_BIND=0.0.0.0' | sudo tee -a "$ENV_FILE" >/dev/null
+
 sudo tee /etc/systemd/system/agv-assistant.service >/dev/null <<UNIT
 [Unit]
 Description=TOT ACS Assistant (tra cứu tài liệu + Gemini)
@@ -31,7 +35,7 @@ After=network.target
 User=$RUN_USER
 WorkingDirectory=$DIR
 EnvironmentFile=$ENV_FILE
-ExecStart=$DIR/.venv/bin/uvicorn assistant:app --host 127.0.0.1 --port 9100 --workers 1
+ExecStart=$DIR/.venv/bin/uvicorn assistant:app --host \${ASSISTANT_BIND} --port 9100 --workers 1
 Restart=always
 RestartSec=5
 
