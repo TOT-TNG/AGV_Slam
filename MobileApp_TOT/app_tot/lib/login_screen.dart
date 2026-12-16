@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:app_tot/widgets/assistant_fab.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -30,6 +31,7 @@ class _LoginScreenState extends State<LoginScreen>
   @override
   void initState() {
     super.initState();
+    AssistantFab.hide();
     _animCtrl = AnimationController(
         vsync: this, duration: const Duration(milliseconds: 500));
     _fadeAnim =
@@ -132,6 +134,7 @@ class _LoginScreenState extends State<LoginScreen>
 
   @override
   void dispose() {
+    AssistantFab.show();
     _animCtrl.dispose();
     _usernameCtrl.dispose();
     _passwordCtrl.dispose();

@@ -9,11 +9,11 @@
   const KEY = 'assistantChat';
 
   const T = {
-    vi: { title: 'Trợ lý TOT ACS', sub: 'Hỏi cách dùng hệ thống', ph: 'Nhập câu hỏi…', send: 'Gửi', open: 'Mở trợ lý', close: 'Đóng', clear: 'Cuộc trò chuyện mới',
-      hello: 'Xin chào! Mình giải đáp cách dùng hệ thống TOT ACS và xem được tình trạng xe, lệnh, thống kê, thang máy hiện tại để giải thích. Mình chỉ đề xuất thao tác điều khiển (đi tới node, về sạc, dừng, hủy lệnh); xe chỉ chạy khi bạn bấm Xác nhận.',
+    vi: { title: 'TOTO', ph: 'Nhập câu hỏi…', send: 'Gửi', open: 'Mở TOTO', close: 'Đóng', clear: 'Cuộc trò chuyện mới',
+      hello: 'Xin chào! Mình là TOTO. Mình giải đáp cách dùng hệ thống TOT ACS và xem được tình trạng xe, lệnh, thống kê, thang máy hiện tại để giải thích. Mình chỉ đề xuất thao tác điều khiển (đi tới node, về sạc, dừng, hủy lệnh); xe chỉ chạy khi bạn bấm Xác nhận.',
       thinking: 'Đang tìm trong tài liệu…', source: 'Nguồn', live: 'dữ liệu trực tiếp từ nhà máy', net: 'Không kết nối được trợ lý. Kiểm tra máy đang mở web có ra internet không; nếu vẫn lỗi, báo quản trị viên kiểm tra dịch vụ trợ lý trên VPS.', err: 'Có lỗi, thử lại sau.', hint: 'Gợi ý' },
-    en: { title: 'TOT ACS Assistant', sub: 'Ask how to use the system', ph: 'Type your question…', send: 'Send', open: 'Open assistant', close: 'Close', clear: 'New conversation',
-      hello: 'Hi! I answer questions about using TOT ACS and can look at the current state of vehicles, commands, statistics and elevators to explain things. I can only propose control actions (go to node, charge, stop, cancel); a vehicle moves only after you press Confirm.',
+    en: { title: 'TOTO', ph: 'Type your question…', send: 'Send', open: 'Open TOTO', close: 'Close', clear: 'New conversation',
+      hello: 'Hi! I am TOTO. I answer questions about using TOT ACS and can look at the current state of vehicles, commands, statistics and elevators to explain things. I can only propose control actions (go to node, charge, stop, cancel); a vehicle moves only after you press Confirm.',
       thinking: 'Searching the documentation…', source: 'Sources', live: 'live factory data', net: 'Cannot reach the assistant. Check that this computer has internet; if it still fails, ask the administrator to check the assistant service on the VPS.', err: 'Something went wrong, try again later.', hint: 'Suggestions' },
   };
   const SUGGEST = {
@@ -90,16 +90,24 @@
 #tma, #tma * { box-sizing: border-box; font-family: Arial, 'Segoe UI', sans-serif; }
 #tma { --tma-bg: rgba(20,36,72,.92); --tma-fg: #eef3ff; --tma-mute: #a9b8d6; --tma-line: rgba(140,180,255,.25); --tma-me: linear-gradient(135deg,#0ea5c6,#2563eb); --tma-bot: rgba(255,255,255,.08); --tma-acc: #22d3ee; --tma-in: rgba(9,18,40,.6); }
 html[data-theme="day"] #tma { --tma-bg: rgba(244,248,244,.96); --tma-fg: #1e2925; --tma-mute: #63736c; --tma-line: rgba(30,41,37,.15); --tma-me: linear-gradient(135deg,#1f9a88,#177b6e); --tma-bot: rgba(30,41,37,.07); --tma-acc: #177b6e; --tma-in: rgba(255,255,255,.8); }
-#tma-fab { position: fixed; right: 22px; bottom: 22px; z-index: 9000; width: 54px; height: 54px; border-radius: 50%; border: 1px solid var(--tma-line); background: var(--tma-me); color: #fff; cursor: pointer; display: grid; place-items: center; box-shadow: 0 10px 30px -8px rgba(0,0,0,.55); transition: transform .2s; }
+#tma-fab { position: fixed; right: 22px; bottom: 22px; z-index: 9000; width: 60px; height: 60px; padding: 0; border-radius: 50%; border: 2px solid rgba(56,189,248,.75); background: radial-gradient(circle at 30% 25%, #1e3a8a, #0b1635); cursor: pointer; display: grid; place-items: center; overflow: hidden; box-shadow: 0 10px 30px -8px rgba(0,0,0,.6), 0 0 18px -4px rgba(56,189,248,.55); transition: transform .2s; }
 #tma-fab:hover { transform: scale(1.07); }
-#tma-fab svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+#tma-fab .tma-face { width: 46px; height: 46px; }
+.tma-face { display: block; line-height: 0; } .tma-face svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.tma-face.float { animation: tma-float 4s ease-in-out infinite; }
+@keyframes tma-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+.tma-face .tma-logo { transform-box: fill-box; transform-origin: center; animation: tma-spin 12s linear infinite; }
+.tma-face.act .tma-logo { animation: tma-spin 5s linear infinite, tma-glow 1.4s ease-in-out infinite; }
+@keyframes tma-spin { to { transform: rotate(360deg); } }
+@keyframes tma-glow { 0%, 100% { filter: drop-shadow(0 0 3px rgba(56,189,248,.7)); } 50% { filter: drop-shadow(0 0 9px rgba(56,189,248,1)); } }
+#tma-head .tma-face svg, #tma-fab .tma-face svg { width: 100%; height: 100%; fill: initial; stroke: initial; stroke-width: initial; stroke-linecap: initial; stroke-linejoin: initial; }
+#tma-hface { width: 74px; height: 70px; flex: none; cursor: pointer; margin: -4px 0 -6px; }
 #tma-box { position: fixed; right: 22px; bottom: 88px; z-index: 9001; width: min(390px, calc(100vw - 24px)); height: min(560px, calc(100vh - 110px)); display: none; flex-direction: column; border-radius: 22px; border: 1px solid var(--tma-line); background: var(--tma-bg); color: var(--tma-fg); backdrop-filter: blur(22px); box-shadow: 0 28px 70px -18px rgba(0,0,0,.65); overflow: hidden; }
 #tma-box.on { display: flex; animation: tma-in .22s ease-out; }
 @keyframes tma-in { from { opacity: 0; transform: translateY(14px) scale(.97); } }
-@media (prefers-reduced-motion: reduce) { #tma-box.on { animation: none; } #tma-fab { transition: none; } }
-#tma-head { display: flex; align-items: center; gap: 10px; padding: 14px 14px 12px 16px; border-bottom: 1px solid var(--tma-line); }
-#tma-head b { display: block; font-size: 14.5px; }
-#tma-head small { color: var(--tma-mute); font-size: 11.5px; }
+@media (prefers-reduced-motion: reduce) { #tma-box.on { animation: none; } #tma-fab { transition: none; } .tma-face.float, .tma-face .tma-logo, .tma-face.act .tma-logo { animation: none; } }
+#tma-head { display: flex; align-items: center; gap: 10px; padding: 12px 14px 10px 12px; border-bottom: 1px solid var(--tma-line); }
+#tma-head b { display: block; font-size: 18px; letter-spacing: .06em; }
 #tma-head div { flex: 1; min-width: 0; }
 #tma-head button { width: 30px; height: 30px; border-radius: 9px; border: 0; background: var(--tma-bot); color: var(--tma-fg); cursor: pointer; display: grid; place-items: center; }
 #tma-head button:hover { background: var(--tma-line); }
@@ -141,9 +149,10 @@ html[data-theme="day"] #tma { --tma-bg: rgba(244,248,244,.96); --tma-fg: #1e2925
   const root = document.createElement('div');
   root.id = 'tma';
   root.innerHTML = `
-<button type="button" id="tma-fab"><svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/><path d="M9 11h.01M12 11h.01M15 11h.01"/></svg></button>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><g id="tma-logo"><circle cx="50" cy="50" r="46" fill="#fff"/><circle cx="50" cy="50" r="44" fill="none" stroke="#0834a6" stroke-width="6.5"/><path d="M 61 13 L 28 46 Q 21 53 28 60 L 32 63" fill="none" stroke="#0834a6" stroke-width="7.2" stroke-linecap="round" stroke-linejoin="round"/><line x1="43" y1="17" x2="58" y2="32" stroke="#0834a6" stroke-width="7.2" stroke-linecap="round"/><path d="M 39 87 L 72 54 Q 79 47 72 40 L 68 37" fill="none" stroke="#0834a6" stroke-width="7.2" stroke-linecap="round" stroke-linejoin="round"/><line x1="42" y1="68" x2="57" y2="83" stroke="#0834a6" stroke-width="7.2" stroke-linecap="round"/></g></defs></svg>
+<button type="button" id="tma-fab"><span id="tma-ffacehost"></span></button>
 <section id="tma-box" role="dialog" aria-modal="false">
-  <div id="tma-head"><div><b id="tma-title"></b><small id="tma-sub"></small></div>
+  <div id="tma-head"><span id="tma-hface"></span><div><b id="tma-title"></b></div>
     <button type="button" id="tma-clear"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7M3 4v5h5"/></svg></button>
     <button type="button" id="tma-close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <div id="tma-msgs" aria-live="polite"></div>
@@ -154,6 +163,93 @@ html[data-theme="day"] #tma { --tma-bg: rgba(244,248,244,.96); --tma-fg: #1e2925
   document.body.appendChild(root);
   const $ = (id) => root.querySelector('#' + id);
   const box = $('tma-box'), msgs = $('tma-msgs'), input = $('tma-in'), send = $('tma-send');
+
+  /* ── Khuôn mặt TOTO (SVG): nháy mắt, liếc, biểu cảm theo trạng thái thật, mấp máy môi khi trả lời ─────────────
+     Dùng chung cho nút nổi (compact) và đầu khung chat. Không phụ thuộc thư viện ngoài. */
+  const REDUCED = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const MOUTH = {
+    neutral: 'M 130 191 Q 150 208 170 191', happy: 'M 124 187 Q 150 220 176 187 Z', thinking: 'M 136 196 Q 150 192 164 198',
+    listening: 'M 140 195 A 10 8 0 1 0 160 195 A 10 8 0 1 0 140 195', serious: 'M 132 197 L 168 197', sad: 'M 130 202 Q 150 188 170 202',
+    talk: ['M 132 191 Q 150 212 168 191 Q 150 200 132 191 Z', 'M 128 189 Q 150 222 172 189 Q 150 196 128 189 Z', 'M 136 187 Q 150 224 164 187 Q 150 183 136 187 Z', 'M 126 194 Q 150 200 174 194'],
+  };
+  const BROWS = {
+    neutral: ['M 95 118 Q 112 111 128 118', 'M 172 118 Q 188 111 205 118'], happy: ['M 95 112 Q 112 102 128 112', 'M 172 112 Q 188 102 205 112'],
+    thinking: ['M 95 120 Q 112 116 128 120', 'M 172 110 Q 188 102 205 112'], listening: ['M 95 114 Q 112 106 128 114', 'M 172 114 Q 188 106 205 114'],
+    serious: ['M 95 112 L 128 121', 'M 172 121 L 205 112'], sad: ['M 95 123 L 128 112', 'M 172 112 L 205 123'],
+  };
+  const faces = [];
+  let faceN = 0;
+  function makeFace(host, compact) {
+    const u = 'tf' + (++faceN);
+    host.classList.add('tma-face');
+    host.innerHTML = `<svg viewBox="${compact ? '40 44 220 216' : '8 6 284 268'}" aria-hidden="true">
+<defs>
+<linearGradient id="${u}h" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff"/><stop offset=".65" stop-color="#e2e8f0"/><stop offset="1" stop-color="#cbd5e1"/></linearGradient>
+<linearGradient id="${u}s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0f172a"/><stop offset="1" stop-color="#1e1b4b"/></linearGradient>
+<linearGradient id="${u}n" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#38bdf8"/><stop offset="1" stop-color="#818cf8"/></linearGradient>
+<filter id="${u}g" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="3.5" result="b"/><feComposite in="SourceGraphic" in2="b" operator="over"/></filter>
+</defs>
+${compact ? '' : '<rect x="30" y="122" width="22" height="60" rx="11" fill="#1e293b" stroke="#6366f1" stroke-width="2"/><rect x="248" y="122" width="22" height="60" rx="11" fill="#1e293b" stroke="#6366f1" stroke-width="2"/>'}
+<rect x="48" y="42" width="204" height="214" rx="70" fill="url(#${u}h)" stroke="#94a3b8" stroke-width="3"/>
+<path d="M 88 58 Q 105 52 120 53" stroke="#fff" stroke-width="4" stroke-linecap="round" fill="none" opacity=".85"/><path d="M 180 53 Q 195 52 212 58" stroke="#fff" stroke-width="4" stroke-linecap="round" fill="none" opacity=".85"/>
+<rect x="68" y="84" width="164" height="150" rx="48" fill="url(#${u}s)" stroke="#334155" stroke-width="3"/>
+${compact ? '' : `<g transform="translate(128,30)"><circle cx="22" cy="22" r="24" fill="#0f172a" stroke="#38bdf8" stroke-width="2"/><g class="tma-logo"><svg x="0" y="0" width="44" height="44" viewBox="0 0 100 100"><use href="#tma-logo"/></svg></g></g>`}
+<ellipse data-k="bl" cx="96" cy="172" rx="12" ry="6" fill="#f472b6" opacity=".25"/><ellipse data-k="br" cx="204" cy="172" rx="12" ry="6" fill="#f472b6" opacity=".25"/>
+<path data-k="wl" d="${BROWS.neutral[0]}" stroke="#38bdf8" stroke-width="4.5" stroke-linecap="round" fill="none"/><path data-k="wr" d="${BROWS.neutral[1]}" stroke="#38bdf8" stroke-width="4.5" stroke-linecap="round" fill="none"/>
+<g data-k="ol"><ellipse cx="112" cy="144" rx="15" ry="18" fill="url(#${u}n)" filter="url(#${u}g)"/><circle data-k="pl" cx="115" cy="139" r="5.5" fill="#fff"/><circle cx="107" cy="149" r="2.5" fill="#fff" opacity=".7"/></g>
+<g data-k="or"><ellipse cx="188" cy="144" rx="15" ry="18" fill="url(#${u}n)" filter="url(#${u}g)"/><circle data-k="pr" cx="191" cy="139" r="5.5" fill="#fff"/><circle cx="183" cy="149" r="2.5" fill="#fff" opacity=".7"/></g>
+<path data-k="cl" d="M 96 146 Q 112 154 128 146" stroke="#38bdf8" stroke-width="5" stroke-linecap="round" fill="none" opacity="0"/><path data-k="cr" d="M 172 146 Q 188 154 204 146" stroke="#38bdf8" stroke-width="5" stroke-linecap="round" fill="none" opacity="0"/>
+<path data-k="hl" d="M 96 148 Q 112 130 128 148" stroke="#38bdf8" stroke-width="5.5" stroke-linecap="round" fill="none" opacity="0"/><path data-k="hr" d="M 172 148 Q 188 130 204 148" stroke="#38bdf8" stroke-width="5.5" stroke-linecap="round" fill="none" opacity="0"/>
+<path data-k="m" d="${MOUTH.neutral}" stroke="#38bdf8" stroke-width="5.5" stroke-linecap="round" fill="none" filter="url(#${u}g)"/>
+<g data-k="dots" opacity="0"><circle cx="222" cy="91" r="4" fill="#a5b4fc"/><circle cx="235" cy="78" r="6" fill="#a5b4fc"/><circle cx="252" cy="62" r="9" fill="#a5b4fc"/></g>
+</svg>`;
+    const e = {}; host.querySelectorAll('[data-k]').forEach((n) => { e[n.dataset.k] = n; });
+    const op = (n, v) => n.setAttribute('opacity', v);
+    const f = { host, mood: 'neutral', timer: null,
+      eyes(closedL, closedR) {                                   // mắt mở / cười cong / nhắm
+        const happy = this.mood === 'happy';
+        op(e.ol, closedL || happy ? 0 : 1); op(e.or, closedR || happy ? 0 : 1);
+        op(e.hl, !closedL && happy ? 1 : 0); op(e.hr, !closedR && happy ? 1 : 0);
+        op(e.cl, closedL ? 1 : 0); op(e.cr, closedR ? 1 : 0);
+      },
+      mouth() { e.m.setAttribute('d', MOUTH[this.mood] || MOUTH.neutral); e.m.setAttribute('fill', this.mood === 'happy' ? '#38bdf8' : 'none'); },
+      set(m) {
+        this.mood = m; host.dataset.mood = m; this.eyes(false, false);
+        e.wl.setAttribute('d', (BROWS[m] || BROWS.neutral)[0]); e.wr.setAttribute('d', (BROWS[m] || BROWS.neutral)[1]);
+        const b = m === 'happy' ? .55 : .25; op(e.bl, b); op(e.br, b); op(e.dots, m === 'thinking' ? 1 : 0);
+        host.classList.toggle('act', m === 'thinking' || m === 'listening');
+        if (!this.timer) this.mouth();
+      },
+      blink(wink) { this.eyes(true, !wink); setTimeout(() => this.eyes(false, false), wink ? 420 : 130); },
+      look() {
+        if (REDUCED) return;
+        const th = this.mood === 'thinking', dx = th ? 4 : (Math.random() - .5) * 6, dy = th ? -5 : (Math.random() - .5) * 4;
+        e.pl.setAttribute('cx', 115 + dx); e.pl.setAttribute('cy', 139 + dy); e.pr.setAttribute('cx', 191 + dx); e.pr.setAttribute('cy', 139 + dy);
+      },
+      talk(ms) {                                                   // mấp máy môi trong ms mili-giây
+        clearInterval(this.timer); host.classList.add('act');
+        this.timer = setInterval(() => { const k = Math.floor(Math.random() * MOUTH.talk.length); e.m.setAttribute('d', MOUTH.talk[k]); e.m.setAttribute('fill', k === 3 ? 'none' : 'rgba(56,189,248,.35)'); }, 115);
+        setTimeout(() => { clearInterval(this.timer); this.timer = null; host.classList.toggle('act', this.mood === 'thinking' || this.mood === 'listening'); this.mouth(); }, ms);
+      } };
+    faces.push(f); f.set('neutral');
+    return f;
+  }
+  const visible = (f) => f.host.offsetParent !== null && !document.hidden;
+  (function idle() {                                               // nháy mắt ngẫu nhiên 2,5–6 giây, thỉnh thoảng nháy đôi
+    setTimeout(() => { faces.forEach((f) => { if (visible(f)) { f.blink(false); if (Math.random() < .2) setTimeout(() => f.blink(false), 260); } }); idle(); }, 2500 + Math.random() * 3500);
+  })();
+  setInterval(() => faces.forEach((f) => { if (visible(f)) f.look(); }), 2200);
+  const setMood = (m) => faces.forEach((f) => f.set(m));
+  const talkAll = (ms) => faces.forEach((f) => f.talk(ms));
+  let calmTimer = null;
+  const calmLater = (ms) => { clearTimeout(calmTimer); calmTimer = setTimeout(() => { if (!busy) setMood('neutral'); }, ms); };
+
+
+  const faceFab = makeFace($('tma-ffacehost'), true);
+  const faceHead = makeFace($('tma-hface'), false);
+  $('tma-hface').classList.add('float');
+  $('tma-hface').title = '';
+  $('tma-hface').onclick = () => faceHead.blink(true);              // chạm vào mặt: nháy một mắt
 
   const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   // a small, safe subset of markdown: **bold**, `code`, numbered and bullet lists, paragraphs
@@ -195,7 +291,7 @@ html[data-theme="day"] #tma { --tma-bg: rgba(244,248,244,.96); --tma-fg: #1e2925
     $('tma-chips').innerHTML = chat.length ? '' : list.map((s) => `<button type="button">${esc(s)}</button>`).join('');
   }
   function texts() {
-    $('tma-title').textContent = L().title; $('tma-sub').textContent = L().sub; input.placeholder = L().ph;
+    $('tma-title').textContent = L().title; input.placeholder = L().ph;
     $('tma-fab').title = $('tma-fab').ariaLabel = L().open; $('tma-close').title = L().close; $('tma-clear').title = L().clear; send.title = L().send;
   }
 
@@ -269,13 +365,13 @@ html[data-theme="day"] #tma { --tma-bg: rgba(244,248,244,.96); --tma-fg: #1e2925
       `<div class="row"><button class="no">${esc(c.no)}</button><button class="go">${esc(c.ok)}</button></div>`;
     msgs.appendChild(d); msgs.scrollTop = msgs.scrollHeight;
     const go = d.querySelector('.go'), no = d.querySelector('.no'), born = Date.now();
-    const finish = (text) => { go.disabled = no.disabled = true; const r = document.createElement('div'); r.className = 'res'; r.textContent = text; d.appendChild(r); msgs.scrollTop = msgs.scrollHeight; };
-    no.onclick = () => finish(c.cancelled);
+    const finish = (text, mood) => { setMood(mood || 'neutral'); if (mood === 'happy') faceHead.blink(true); calmLater(2500); go.disabled = no.disabled = true; const r = document.createElement('div'); r.className = 'res'; r.textContent = text; d.appendChild(r); msgs.scrollTop = msgs.scrollHeight; };
+    no.onclick = () => finish(c.cancelled, 'neutral');
     go.onclick = async () => {
-      if (Date.now() - born > 5 * 60 * 1000) { finish(c.expired); return; }      // lệnh cũ không được bấm lại sau khi tình hình đã đổi
+      if (Date.now() - born > 5 * 60 * 1000) { finish(c.expired, 'neutral'); return; }      // lệnh cũ không được bấm lại sau khi tình hình đã đổi
       go.disabled = no.disabled = true; go.textContent = c.sending;
-      try { const r = await a.run(p); finish((r && c.done[r.status]) || c.doneGeneric); }
-      catch (e) { finish(c.fail + (e && e.message ? e.message : e)); }
+      try { const r = await a.run(p); finish((r && c.done[r.status]) || c.doneGeneric, 'happy'); }
+      catch (e) { finish(c.fail + (e && e.message ? e.message : e), 'sad'); }
     };
   }
 
@@ -294,6 +390,7 @@ html[data-theme="day"] #tma { --tma-bg: rgba(244,248,244,.96); --tma-fg: #1e2925
     chat.push({ role: 'user', text: question });
     add('me', '<p>' + esc(question) + '</p>');
     $('tma-chips').innerHTML = '';
+    setMood('thinking');
     const wait = add('bot', `<span class="tma-dots"><span></span><span></span><span></span></span> <small>${esc(L().thinking)}</small>`);
     const status = (t) => { wait.querySelector('small').textContent = t; msgs.scrollTop = msgs.scrollHeight; };
     const now = iso(new Date()) + ' ' + pad(new Date().getHours()) + ':' + pad(new Date().getMinutes());
@@ -317,22 +414,27 @@ html[data-theme="day"] #tma { --tma-bg: rgba(244,248,244,.96); --tma-fg: #1e2925
       const src = (body.sources && body.sources.length) || live ? `<div class="tma-src">${L().source}: ${(body.sources || []).map((s2) => esc(s2.title)).join(' · ')}${live}</div>` : '';
       chat.push({ role: 'assistant', text: body.answer, sources: body.sources || [], live: !!used.length });
       add('bot', md(body.answer), src);
+      const speak = Math.min(5000, Math.max(1200, body.answer.length * 28));
+      setMood(body.proposal ? 'serious' : 'happy'); talkAll(speak);    // trả lời xong: vui + mấp máy môi; có đề xuất lệnh thì nghiêm túc
+      if (!body.proposal) calmLater(speak + 1800);
       if (body.proposal) await proposalCard(body.proposal);
     } catch (e) {
       wait.remove();
       const msg = e && e.api ? e.message : L().net;
       chat.push({ role: 'assistant', text: String(msg), err: true }); add('err', '<p>' + esc(String(msg)) + '</p>');
+      setMood('sad'); calmLater(4500);
     }
     save(); busy = false; send.disabled = false; input.focus();
   }
 
-  const open = (on) => { box.classList.toggle('on', on); if (on) { input.focus(); msgs.scrollTop = msgs.scrollHeight; } };
+  const open = (on) => { box.classList.toggle('on', on); if (on) { input.focus(); msgs.scrollTop = msgs.scrollHeight; if (!busy) { setMood('happy'); faceHead.blink(false); calmLater(1500); } } };
   $('tma-fab').onclick = () => open(!box.classList.contains('on'));
   $('tma-close').onclick = () => open(false);
   $('tma-clear').onclick = () => { chat = []; save(); render(); };
   $('tma-chips').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) ask(b.textContent); });
   $('tma-form').addEventListener('submit', (e) => { e.preventDefault(); const v = input.value; input.value = ''; input.style.height = ''; ask(v); });
   input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('tma-form').requestSubmit(); } });
+  input.addEventListener('input', () => { if (!busy) { setMood('listening'); calmLater(1800); } });
   input.addEventListener('input', () => { input.style.height = 'auto'; input.style.height = Math.min(90, input.scrollHeight) + 'px'; });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && box.classList.contains('on') && !document.querySelector('dialog[open]')) open(false); });
 

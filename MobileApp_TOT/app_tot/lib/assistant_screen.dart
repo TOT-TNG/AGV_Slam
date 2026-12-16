@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:app_tot/services/api_service.dart';
 import 'package:app_tot/services/assistant_service.dart';
+import 'package:app_tot/widgets/assistant_fab.dart';
+import 'package:app_tot/widgets/toto_face.dart';
 
 /// Trợ lý ảo: hỏi cách dùng hệ thống, xem tình trạng nhà máy, và đề xuất thao tác (người dùng bấm Xác nhận mới gửi).
 class AssistantScreen extends StatefulWidget {
@@ -23,6 +25,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
   final _msgs = <_Msg>[];
   final _ctl = TextEditingController();
   final _scroll = ScrollController();
+  final _face = TotoFaceController();
   bool _busy = false;
   String _status = '';
 
@@ -43,6 +46,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
       _busy = true;
       _status = 'Đang tìm trong tài liệu…';
     });
+    _face.set(TotoMood.thinking);
     _toBottom();
     try {
       final r = await AssistantService.ask(q, [for (final m in h) {'role': m.role, 'text': m.text}], onStatus: (s) {
@@ -67,17 +71,33 @@ class _AssistantScreenState extends State<AssistantScreen> {
         _msgs.add(_Msg('assistant', r.answer, sources: r.sources, live: r.usedLive, plan: plan));
         if (planErr != null) _msgs.add(_Msg('err', planErr));
       });
+      final speak = (r.answer.length * 28).clamp(1200, 5000).toInt();
+      _face.set(plan != null ? TotoMood.serious : TotoMood.happy); // có thẻ lệnh: nghiêm túc
+      _face.talk(speak);
+      if (plan == null) _face.calmAfter(speak + 1800);
     } on AssistantError catch (e) {
       if (mounted) setState(() => _msgs.add(_Msg('err', e.message)));
+      _face.set(TotoMood.sad);
+      _face.calmAfter(4500);
     } catch (_) {
       if (mounted) setState(() => _msgs.add(_Msg('err', 'Có lỗi, thử lại sau.')));
+      _face.set(TotoMood.sad);
+      _face.calmAfter(4500);
     }
     if (mounted) setState(() => _busy = false);
     _toBottom();
   }
 
   @override
+  void initState() {
+    super.initState();
+    AssistantFab.hide();
+  }
+
+  @override
   void dispose() {
+    AssistantFab.show();
+    _face.dispose();
     _ctl.dispose();
     _scroll.dispose();
     super.dispose();
@@ -88,7 +108,12 @@ class _AssistantScreenState extends State<AssistantScreen> {
     return Scaffold(
       backgroundColor: Colors.grey[100],
       appBar: AppBar(
-        title: const Text('Trợ lý ảo', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+        toolbarHeight: 68,
+        title: Row(children: [
+          GestureDetector(onTap: () => _face.blink(wink: true), child: TotoFace(controller: _face, size: 56)),
+          const SizedBox(width: 8),
+          const Text('TOTO', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, letterSpacing: 1.2)),
+        ]),
         backgroundColor: Colors.blue[800],
         iconTheme: const IconThemeData(color: Colors.white),
         actions: [
@@ -107,7 +132,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
               padding: const EdgeInsets.all(12),
               children: [
                 _bubble(_Msg('assistant',
-                    'Xin chào! Mình giải đáp cách dùng hệ thống TOT ACS và xem được tình trạng xe, lệnh, thống kê, thang máy hiện tại. '
+                    'Xin chào! Mình là TOTO. Mình giải đáp cách dùng hệ thống TOT ACS và xem được tình trạng xe, lệnh, thống kê, thang máy hiện tại. '
                     'Mình chỉ đề xuất thao tác (về sạc, gửi xe tới Tổ, dừng, hủy lệnh); xe chỉ chạy khi bạn bấm Xác nhận.')),
                 for (final m in _msgs) _bubble(m),
                 if (_busy)
@@ -144,6 +169,12 @@ class _AssistantScreenState extends State<AssistantScreen> {
                     maxLength: 600,
                     textInputAction: TextInputAction.send,
                     onSubmitted: (_) => _send(),
+                    onChanged: (_) {
+                      if (!_busy) {
+                        _face.set(TotoMood.listening);
+                        _face.calmAfter(1800);
+                      }
+                    },
                     decoration: const InputDecoration(hintText: 'Hỏi trợ lý…', counterText: '', border: InputBorder.none),
                   ),
                 ),
@@ -185,7 +216,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
               ),
           ]),
         ),
-        if (m.plan != null) _ProposalCard(plan: m.plan!),
+        if (m.plan != null) _ProposalCard(plan: m.plan!, face: _face),
       ],
     );
   }
@@ -233,7 +264,8 @@ class _AssistantScreenState extends State<AssistantScreen> {
 /// Thẻ xác nhận thao tác điều khiển: chỉ gửi lệnh khi bấm Xác nhận; bấm một lần; hết hạn sau 5 phút.
 class _ProposalCard extends StatefulWidget {
   final ActionPlan plan;
-  const _ProposalCard({required this.plan});
+  final TotoFaceController face;
+  const _ProposalCard({required this.plan, required this.face});
 
   @override
   State<_ProposalCard> createState() => _ProposalCardState();
@@ -247,6 +279,7 @@ class _ProposalCardState extends State<_ProposalCard> {
   Future<void> _confirm() async {
     if (DateTime.now().difference(_born) > const Duration(minutes: 5)) {
       setState(() => _result = 'Đề xuất đã hết hạn, hãy hỏi lại.');
+      widget.face.set(TotoMood.neutral);
       return;
     }
     setState(() => _sending = true);
@@ -254,10 +287,17 @@ class _ProposalCardState extends State<_ProposalCard> {
       final r = await widget.plan.run();
       final st = r is Map ? r['status'] : null;
       setState(() => _result = st == 'dispatched' ? 'Đã gửi lệnh, xe bắt đầu chạy.' : (st == 'queued' ? 'Đã đưa vào hàng đợi của xe.' : 'Đã gửi.'));
+      widget.face.set(TotoMood.happy);
+      widget.face.blink(wink: true);
+      widget.face.calmAfter(2500);
     } on ApiException catch (e) {
       setState(() => _result = 'Không gửi được: ${e.message}');
+      widget.face.set(TotoMood.sad);
+      widget.face.calmAfter(3500);
     } catch (_) {
       setState(() => _result = 'Không gửi được: lỗi kết nối.');
+      widget.face.set(TotoMood.sad);
+      widget.face.calmAfter(3500);
     }
   }
 
@@ -282,7 +322,15 @@ class _ProposalCardState extends State<_ProposalCard> {
           Text(_result!, style: const TextStyle(fontWeight: FontWeight.w600))
         else
           Row(children: [
-            Expanded(child: OutlinedButton(onPressed: _sending ? null : () => setState(() => _result = 'Đã bỏ qua, chưa gửi gì.'), child: const Text('Bỏ qua'))),
+            Expanded(
+                child: OutlinedButton(
+                    onPressed: _sending
+                        ? null
+                        : () {
+                            setState(() => _result = 'Đã bỏ qua, chưa gửi gì.');
+                            widget.face.set(TotoMood.neutral);
+                          },
+                    child: const Text('Bỏ qua'))),
             const SizedBox(width: 8),
             Expanded(
               child: ElevatedButton(

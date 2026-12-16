@@ -67,3 +67,9 @@ Xem phần đầu `assistant.py`: `GEMINI_API_KEY`, `GEMINI_MODEL` (đổi khi G
 - Màn hình **Trợ lý ảo** trong app (`MobileApp_TOT/app_tot/lib/assistant_screen.dart`, `services/assistant_service.dart`): cùng dịch vụ và cùng giao thức với web. Công cụ xem dữ liệu và thẻ xác nhận chạy trong app, gọi API nhà máy qua gateway như các màn hình khác. Địa chỉ dịch vụ mặc định `https://iot.tot360.com.vn/assistant`, đổi lúc build bằng `--dart-define=ASSISTANT_URL=...`. Tắt đề xuất thao tác: `AssistantService.actionsEnabled = false`.
 - Request có thêm `client`: `web` (mặc định) hoặc `mobile`. Với `mobile`, trợ lý được dặn hướng dẫn theo thao tác trên app và tài liệu `knowledge/dung-tren-app-dien-thoai.md` được ưu tiên; với `web` tài liệu đó bị giảm điểm.
 - Khi app điện thoại đổi giao diện/chức năng, cập nhật `knowledge/dung-tren-app-dien-thoai.md` (chỉ ghi những gì có thật trên màn hình).
+
+## TOTO: tên và khuôn mặt
+- Trợ lý tên **TOTO**; khung chat chỉ ghi tên đó. Prompt máy chủ dặn xưng là TOTO.
+- Khuôn mặt (SVG ở web: `assistant.js`; `CustomPainter` ở app: `lib/widgets/toto_face.dart`) dùng chung bộ biểu cảm: bình thường, vui, suy nghĩ, lắng nghe, nghiêm túc, buồn; tự nháy mắt, liếc, mấp máy môi khi trả lời; logo TOT ở đỉnh đầu xoay chậm và phát sáng khi đang bận. Chạm vào mặt: nháy một mắt.
+- Biểu cảm gắn với trạng thái thật, không cần AI quyết định: đang chờ/gọi công cụ → suy nghĩ; trả lời xong → vui + mấp máy môi; có thẻ xác nhận lệnh → nghiêm túc; gõ chữ → lắng nghe; gửi lệnh xong → vui + nháy mắt; lỗi → buồn.
+- Tôn trọng chế độ giảm chuyển động của hệ thống (`prefers-reduced-motion` / tắt hoạt ảnh trên điện thoại). Chưa có giọng nói (đọc to/nhận diện giọng).

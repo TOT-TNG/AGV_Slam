@@ -17,7 +17,7 @@ Lần đầu dùng, hoặc khi danh sách xe trống / báo "Chưa chọn nhà m
 
 ## Trên app điện thoại: Trang Chủ
 
-Trang Chủ có các ô: **Giao Hàng**, **Nhận Hàng**, **Quản lý AGV**, **Danh sách lệnh**, **Lịch Sử Giao Hàng**, **Trợ lý ảo**, **Cài Đặt**. Thanh dưới cùng có **Trang Chủ**, **Thống Kê**, **Hồ Sơ**. Ở góc trên có chuông **Thông báo** hiện các cảnh báo của hệ thống (xe lỗi, mất kết nối...); bấm **Xác nhận** để đã xem. Chuông báo "Không kết nối được máy chủ" nghĩa là điện thoại không liên lạc được với hệ thống nhà máy.
+Trang Chủ có các ô: **Giao Hàng**, **Nhận Hàng**, **Quản lý AGV**, **Danh sách lệnh**, **Lịch Sử Giao Hàng**, **Cài Đặt**. Thanh dưới cùng có **Trang Chủ**, **Thống Kê**, **Hồ Sơ**. Ở góc trên có chuông **Thông báo** hiện các cảnh báo của hệ thống (xe lỗi, mất kết nối...); bấm **Xác nhận** để đã xem. Chuông báo "Không kết nối được máy chủ" nghĩa là điện thoại không liên lạc được với hệ thống nhà máy.
 
 ## Trên app điện thoại: Quản lý AGV (xem xe và gửi lệnh)
 
@@ -66,7 +66,7 @@ Chọn **Thống Kê** ở thanh dưới: xem thời gian hoạt động và s�
 
 ## Trên app điện thoại: Trợ lý ảo
 
-Ô **Trợ lý ảo** trên Trang Chủ: hỏi cách dùng hệ thống, hỏi tình trạng xe hiện tại ("xe nào đang chạy", "xe nào pin thấp"). Trợ lý có thể đề xuất việc như gửi xe tới Tổ, về sạc, dừng, hủy lệnh nhưng luôn hiện thẻ **Xác nhận**; xe chỉ chạy khi bạn bấm **Xác nhận**, bấm **Bỏ qua** thì không gửi gì.
+Trợ lý ảo tên **TOTO**: biểu tượng khuôn mặt robot nhỏ nổi ở góc màn hình (hiện trên mọi màn hình sau khi đăng nhập; giữ và kéo để dời chỗ nếu che nút): chạm vào để hỏi cách dùng hệ thống, hỏi tình trạng xe hiện tại ("xe nào đang chạy", "xe nào pin thấp"). Trợ lý có thể đề xuất việc như gửi xe tới Tổ, về sạc, dừng, hủy lệnh nhưng luôn hiện thẻ **Xác nhận**; xe chỉ chạy khi bạn bấm **Xác nhận**, bấm **Bỏ qua** thì không gửi gì.
 
 ## Việc nào làm trên app, việc nào làm trên web
 
