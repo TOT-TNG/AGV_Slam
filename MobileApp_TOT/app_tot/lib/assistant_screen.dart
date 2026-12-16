@@ -44,7 +44,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
       _msgs.add(_Msg('user', q));
       _ctl.clear();
       _busy = true;
-      _status = 'Đang tìm trong tài liệu…';
+      _status = 'TOTO đang suy nghĩ…';
     });
     _face.set(TotoMood.thinking);
     _toBottom();

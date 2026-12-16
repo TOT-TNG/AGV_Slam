@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:app_tot/services/api_service.dart';
@@ -192,17 +193,26 @@ class AssistantService {
         final teams = await ApiService.rawJson('GET', '/api/execute/team-nodes?map_id=${Uri.encodeComponent('${agv['map_id'] ?? ''}')}');
         final t = (teams['teams'] as List? ?? []).cast<Map>().firstWhere((x) => '${x['team']}' == '$team', orElse: () => <dynamic, dynamic>{});
         if (t.isEmpty) throw AssistantError('Không tìm thấy Tổ $team trên bản đồ của xe này nên không đề xuất được.');
-        final carry = agv['op_mode'] == 'carry_hook' || agv['op_mode'] == 'carry_fixed';
-        final tow = !carry && (agv['agv_type_raw'] == 'trailer' || agv['agv_type_raw'] == 'tow');
-        if (tow) {
-          return ActionPlan(
-              'Gửi $id phục vụ Tổ $team: thả hàng rỗng, lấy hàng đầy tại Tổ $team (chờ bạn xác nhận trên web khi gắn xong), đem tới điểm thả cố định rồi về trạm sạc',
-              false, state, notes,
-              () => ApiService.rawJson('POST', '/api/execute/trailer-roundtrip', body: {'agv_id': id, 'team': team}, timeout: const Duration(seconds: 15)));
-        }
         final node = '${t['node_id']}';
-        return ActionPlan('Cho $id đi tới node $node (Tổ $team) rồi dừng', false, state, notes,
-            () => ApiService.rawJson('POST', '/api/execute/dispatch', body: dispatch({'command': 'go_to', 'dest_node': node, 'mission': 'point'}), timeout: const Duration(seconds: 15)));
+        final loaded = p['loaded'] == true;
+        // Giống nút "Gửi lệnh" chọn Tổ trong app: HAI lệnh cùng một lượt (go_to tới Tổ + go_charge, mission=delivery); server tự lập đủ quy trình theo loại xe
+        final text = loaded
+            ? 'Gọi $id lên Tổ $team (xe ĐÃ CÓ HÀNG): xe đi thẳng tới Tổ $team giao hàng rồi về trạm sạc, không ghé điểm lấy hàng'
+            : 'Gọi $id lên Tổ $team: chạy đủ quy trình giao hàng (lấy hàng, đem tới Tổ $team, rồi về trạm sạc). Có bước cần bạn xác nhận lấy/giao hàng';
+        return ActionPlan(text, false, state, notes, () async {
+          final sid = '${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}${Random().nextInt(1 << 30).toRadixString(36)}';
+          final label = 'Mobile (trợ lý ảo) → Tổ $team';
+          final base = {'session_id': sid, 'session_label': label, 'loaded': loaded, 'mission': 'delivery'};
+          final r = await ApiService.rawJson('POST', '/api/execute/dispatch',
+              body: dispatch({'command': 'go_to', 'dest_node': node, ...base}), timeout: const Duration(seconds: 15));
+          try {
+            await ApiService.rawJson('POST', '/api/execute/dispatch',
+                body: dispatch({'command': 'go_charge', ...base}), timeout: const Duration(seconds: 15));
+          } catch (e) {
+            throw ApiException(0, 'Đã gửi lệnh tới Tổ nhưng CHƯA gửi được lệnh về sạc, hãy kiểm tra xe: ${e is ApiException ? e.message : 'lỗi kết nối'}');
+          }
+          return r;
+        });
     }
     throw const AssistantError('Đề xuất không hợp lệ.');
   }

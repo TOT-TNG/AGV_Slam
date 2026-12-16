@@ -12,10 +12,10 @@
   const T = {
     vi: { title: 'TOTO', ph: 'Nhập câu hỏi…', send: 'Gửi', open: 'Mở TOTO', close: 'Đóng', clear: 'Cuộc trò chuyện mới',
       hello: 'Xin chào! Mình là TOTO. Mình giải đáp cách dùng hệ thống TOT ACS và xem được tình trạng xe, lệnh, thống kê, thang máy hiện tại để giải thích. Mình chỉ đề xuất thao tác điều khiển (đi tới node, về sạc, dừng, hủy lệnh); xe chỉ chạy khi bạn bấm Xác nhận.',
-      thinking: 'Đang tìm trong tài liệu…', source: 'Nguồn', live: 'dữ liệu trực tiếp từ nhà máy', net: 'Không kết nối được trợ lý. Kiểm tra máy đang mở web có ra internet không; nếu vẫn lỗi, báo quản trị viên kiểm tra dịch vụ trợ lý trên VPS.', err: 'Có lỗi, thử lại sau.', hint: 'Gợi ý' },
+      thinking: 'TOTO đang suy nghĩ…', source: 'Nguồn', live: 'dữ liệu trực tiếp từ nhà máy', net: 'Không kết nối được trợ lý. Kiểm tra máy đang mở web có ra internet không; nếu vẫn lỗi, báo quản trị viên kiểm tra dịch vụ trợ lý trên VPS.', err: 'Có lỗi, thử lại sau.', hint: 'Gợi ý' },
     en: { title: 'TOTO', ph: 'Type your question…', send: 'Send', open: 'Open TOTO', close: 'Close', clear: 'New conversation',
       hello: 'Hi! I am TOTO. I answer questions about using TOT ACS and can look at the current state of vehicles, commands, statistics and elevators to explain things. I can only propose control actions (go to node, charge, stop, cancel); a vehicle moves only after you press Confirm.',
-      thinking: 'Searching the documentation…', source: 'Sources', live: 'live factory data', net: 'Cannot reach the assistant. Check that this computer has internet; if it still fails, ask the administrator to check the assistant service on the VPS.', err: 'Something went wrong, try again later.', hint: 'Suggestions' },
+      thinking: 'TOTO is thinking…', source: 'Sources', live: 'live factory data', net: 'Cannot reach the assistant. Check that this computer has internet; if it still fails, ask the administrator to check the assistant service on the VPS.', err: 'Something went wrong, try again later.', hint: 'Suggestions' },
   };
   const SUGGEST = {
     vi: { map: ['Làm sao vẽ khu vực và căn ngang các khối?', 'Cấm một loại xe đi vào khu vực thế nào?'], agv: ['Xe nào đang offline?', 'Thêm một AGV mới thế nào?'],
@@ -331,25 +331,31 @@ ${compact ? '' : `<g transform="translate(128,30)"><circle cx="22" cy="22" r="24
     const d = await getJson('/api/execute/team-nodes?map_id=' + encodeURIComponent(agv.map_id || ''));
     const t = (d.teams || []).find((x) => Number(x.team) === Number(p.team));
     if (!t) return null;
-    const carry = agv.op_mode === 'carry_hook' || agv.op_mode === 'carry_fixed';
-    const tow = !carry && (agv.agv_type_raw === 'trailer' || agv.agv_type_raw === 'tow');
-    const node = String(t.node_id);
-    if (tow) return { danger: false,
-      vi: `Gửi ${p.agv_id} phục vụ Tổ ${p.team}: thả hàng rỗng, lấy hàng đầy tại Tổ ${p.team} (chờ bạn xác nhận trên web khi gắn xong), đem tới điểm thả cố định rồi về trạm sạc`,
-      en: `Send ${p.agv_id} to serve Team ${p.team}: drop the empty cart, pick up the full one at Team ${p.team} (waits for your confirmation on the web), take it to the fixed drop point, then return to charge`,
-      run: () => postJson('/api/execute/trailer-roundtrip', { agv_id: p.agv_id, team: Number(p.team) }) };
-    return { danger: false, vi: `Cho ${p.agv_id} đi tới node ${node} (Tổ ${p.team}) rồi dừng`, en: `Send ${p.agv_id} to node ${node} (Team ${p.team}) and stop`,
-      run: () => postJson('/api/execute/dispatch', { agv_id: p.agv_id, command: 'go_to', dest_node: node, session_label: 'Lệnh từ trợ lý ảo', mission: 'point', operator_name: OPERATOR }) };
+    const node = String(t.node_id), loaded = p.loaded === true;
+    // Đúng như nút "Gửi lệnh" chọn Tổ ở app: HAI lệnh cùng một lượt (go_to tới Tổ + go_charge, mission=delivery); server tự lập đủ quy trình theo loại xe
+    return { danger: false,
+      vi: loaded ? `Gọi ${p.agv_id} lên Tổ ${p.team} (xe ĐÃ CÓ HÀNG): xe đi thẳng tới Tổ ${p.team} giao hàng rồi về trạm sạc, không ghé điểm lấy hàng`
+                 : `Gọi ${p.agv_id} lên Tổ ${p.team}: chạy đủ quy trình giao hàng (lấy hàng, đem tới Tổ ${p.team}, rồi về trạm sạc). Có bước cần bạn xác nhận lấy/giao hàng`,
+      en: loaded ? `Send ${p.agv_id} to Team ${p.team} (vehicle ALREADY LOADED): it goes straight to Team ${p.team}, delivers, then returns to charge, without visiting the pickup point`
+                 : `Send ${p.agv_id} to Team ${p.team}: the full delivery cycle (pick up, take to Team ${p.team}, then return to charge). Some steps need your pickup/delivery confirmation`,
+      run: async () => {
+        const sid = (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
+        const label = 'Lệnh từ trợ lý ảo → Tổ ' + p.team;
+        const r = await postJson('/api/execute/dispatch', { agv_id: p.agv_id, command: 'go_to', dest_node: node, session_id: sid, session_label: label, loaded, mission: 'delivery', operator_name: OPERATOR });
+        try { await postJson('/api/execute/dispatch', { agv_id: p.agv_id, command: 'go_charge', session_id: sid, session_label: label, loaded, mission: 'delivery', operator_name: OPERATOR }); }
+        catch (e) { r.chargeFailed = e && e.message ? e.message : 'lỗi'; }
+        return r;
+      } };
   }
   const CARD = {
     vi: { title: 'Cần bạn xác nhận', ok: 'Xác nhận', no: 'Bỏ qua', sending: 'Đang gửi…', cancelled: 'Đã bỏ qua, chưa gửi gì.', expired: 'Đề xuất đã hết hạn, hãy hỏi lại.',
           nov: (id) => `Không thấy xe "${id}" trong hệ thống nên không đề xuất được.`, notean: (n) => `Không tìm thấy Tổ ${n} trên bản đồ của xe này nên không đề xuất được.`, off: 'Xe đang OFFLINE: lệnh sẽ nằm trong hàng đợi tới khi xe online lại (riêng dừng khẩn có thể không tới được xe).',
           busy: (n, c) => `Xe đang bận (${c ? 'đang chạy 1 lệnh, ' : ''}${n} lệnh chờ).`, now: (a) => `Hiện tại: ${a}.`,
-          done: { dispatched: 'Đã gửi lệnh, xe bắt đầu chạy.', queued: 'Đã đưa vào hàng đợi của xe.' }, doneGeneric: 'Đã gửi.', fail: 'Không gửi được: ' },
+          done: { dispatched: 'Đã gửi lệnh, xe bắt đầu chạy.', queued: 'Đã đưa vào hàng đợi của xe.' }, doneGeneric: 'Đã gửi.', fail: 'Không gửi được: ', chargeFail: 'Đã gửi lệnh tới Tổ nhưng CHƯA gửi được lệnh về sạc, hãy kiểm tra xe: ' },
     en: { title: 'Needs your confirmation', ok: 'Confirm', no: 'Dismiss', sending: 'Sending…', cancelled: 'Dismissed, nothing was sent.', expired: 'This proposal expired, ask again.',
           nov: (id) => `Vehicle "${id}" was not found, so nothing can be proposed.`, notean: (n) => `Team ${n} was not found on this vehicle's map, so nothing can be proposed.`, off: 'The vehicle is OFFLINE: the command waits in its queue until it is back online (an emergency stop may not reach it).',
           busy: (n, c) => `The vehicle is busy (${c ? 'running 1 command, ' : ''}${n} queued).`, now: (a) => `Currently: ${a}.`,
-          done: { dispatched: 'Command sent, the vehicle is moving.', queued: 'Added to the vehicle queue.' }, doneGeneric: 'Sent.', fail: 'Could not send: ' },
+          done: { dispatched: 'Command sent, the vehicle is moving.', queued: 'Added to the vehicle queue.' }, doneGeneric: 'Sent.', fail: 'Could not send: ', chargeFail: 'Sent the command to the team but the return-to-charge command FAILED, please check the vehicle: ' },
   };
   async function proposalCard(p) {
     let a = ACT[p && p.action]; const c = CARD[lang];
@@ -379,7 +385,7 @@ ${compact ? '' : `<g transform="translate(128,30)"><circle cx="22" cy="22" r="24
     go.onclick = async () => {
       if (Date.now() - born > 5 * 60 * 1000) { finish(c.expired, 'neutral'); return; }      // lệnh cũ không được bấm lại sau khi tình hình đã đổi
       go.disabled = no.disabled = true; go.textContent = c.sending;
-      try { const r = await a.run(p); finish((r && c.done[r.status]) || c.doneGeneric, 'happy'); }
+      try { const r = await a.run(p); finish(r && r.chargeFailed ? c.chargeFail + r.chargeFailed : ((r && c.done[r.status]) || c.doneGeneric), r && r.chargeFailed ? 'sad' : 'happy'); }
       catch (e) { finish(c.fail + (e && e.message ? e.message : e), 'sad'); }
     };
   }
