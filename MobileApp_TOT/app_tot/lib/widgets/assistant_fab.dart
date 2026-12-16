@@ -24,9 +24,9 @@ class _AssistantFabState extends State<AssistantFab> {
     super.dispose();
   }
 
-  static const double _size = 60;
+  static const double _size = 50;
   final _face = TotoFaceController();
-  double _right = 12, _bottom = 96;
+  double _right = 12, _bottom = 90;
 
   @override
   Widget build(BuildContext context) {
@@ -55,8 +55,8 @@ class _AssistantFabState extends State<AssistantFab> {
                   height: _size,
                   child: Stack(alignment: Alignment.center, children: [
                     // dự phòng: nếu khuôn mặt không vẽ được trên một trình duyệt nào đó thì vẫn thấy biểu tượng
-                    Icon(Icons.smart_toy_outlined, color: Colors.blue[800], size: 26),
-                    TotoFace(controller: _face, size: 54),
+                    Icon(Icons.smart_toy_outlined, color: Colors.blue[800], size: 22),
+                    TotoFace(controller: _face, size: 46),
                   ]),
                 ),
               ),

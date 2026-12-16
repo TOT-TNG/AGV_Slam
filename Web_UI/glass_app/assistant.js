@@ -3,6 +3,7 @@
    Đổi địa chỉ dịch vụ: window.ASSISTANT_URL = '...' trước khi nạp file này, hoặc localStorage.assistantUrl (để thử). */
 (function () {
   if (window.__tmAssistant) return;
+  try { if (window.top !== window.self) return; } catch (e) { return; }      // trang nhúng trong khung khác: để trang cha lo
   window.__tmAssistant = true;
 
   const URL_BASE = (window.ASSISTANT_URL || (function () { try { return localStorage.getItem('assistantUrl'); } catch (e) { return null; } })() || 'https://iot.tot360.com.vn/assistant').replace(/\/+$/, '');
@@ -90,9 +91,9 @@
 #tma, #tma * { box-sizing: border-box; font-family: Arial, 'Segoe UI', sans-serif; }
 #tma { --tma-bg: rgba(20,36,72,.92); --tma-fg: #eef3ff; --tma-mute: #a9b8d6; --tma-line: rgba(140,180,255,.25); --tma-me: linear-gradient(135deg,#0ea5c6,#2563eb); --tma-bot: rgba(255,255,255,.08); --tma-acc: #22d3ee; --tma-in: rgba(9,18,40,.6); }
 html[data-theme="day"] #tma { --tma-bg: rgba(244,248,244,.96); --tma-fg: #1e2925; --tma-mute: #63736c; --tma-line: rgba(30,41,37,.15); --tma-me: linear-gradient(135deg,#1f9a88,#177b6e); --tma-bot: rgba(30,41,37,.07); --tma-acc: #177b6e; --tma-in: rgba(255,255,255,.8); }
-#tma-fab { position: fixed; right: 22px; bottom: 22px; z-index: 9000; width: 76px; height: 76px; padding: 0; border-radius: 50%; border: 2px solid #38bdf8; background: radial-gradient(circle at 32% 24%, #ffffff, #d6e9ff 62%, #a9cffa); cursor: pointer; display: grid; place-items: center; overflow: hidden; box-shadow: 0 10px 30px -8px rgba(0,0,0,.6), 0 0 22px -3px rgba(56,189,248,.7); transition: transform .2s; }
+#tma-fab { position: fixed; right: var(--tr, 22px); bottom: var(--tb, 22px); touch-action: none; z-index: 9000; width: 62px; height: 62px; padding: 0; border-radius: 50%; border: 2px solid #38bdf8; background: radial-gradient(circle at 32% 24%, #ffffff, #d6e9ff 62%, #a9cffa); cursor: pointer; display: grid; place-items: center; overflow: hidden; box-shadow: 0 10px 30px -8px rgba(0,0,0,.6), 0 0 22px -3px rgba(56,189,248,.7); transition: transform .2s; }
 #tma-fab:hover { transform: scale(1.07); }
-#tma-fab .tma-face { width: 72px; height: 72px; }
+#tma-fab .tma-face { width: 58px; height: 58px; }
 .tma-face { display: block; line-height: 0; } .tma-face svg { width: 100%; height: 100%; display: block; overflow: visible; }
 .tma-face.float { animation: tma-float 4s ease-in-out infinite; }
 @keyframes tma-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
@@ -102,7 +103,7 @@ html[data-theme="day"] #tma { --tma-bg: rgba(244,248,244,.96); --tma-fg: #1e2925
 @keyframes tma-glow { 0%, 100% { filter: drop-shadow(0 0 3px rgba(56,189,248,.7)); } 50% { filter: drop-shadow(0 0 9px rgba(56,189,248,1)); } }
 #tma-head .tma-face svg, #tma-fab .tma-face svg { width: 100%; height: 100%; fill: initial; stroke: initial; stroke-width: initial; stroke-linecap: initial; stroke-linejoin: initial; }
 #tma-hface { width: 74px; height: 70px; flex: none; cursor: pointer; margin: -4px 0 -6px; }
-#tma-box { position: fixed; right: 22px; bottom: 108px; z-index: 9001; width: min(390px, calc(100vw - 24px)); height: min(560px, calc(100vh - 130px)); display: none; flex-direction: column; border-radius: 22px; border: 1px solid var(--tma-line); background: var(--tma-bg); color: var(--tma-fg); backdrop-filter: blur(22px); box-shadow: 0 28px 70px -18px rgba(0,0,0,.65); overflow: hidden; }
+#tma-box { position: fixed; right: var(--tr, 22px); bottom: calc(var(--tb, 22px) + 72px); z-index: 9001; width: min(390px, calc(100vw - 24px)); height: min(560px, max(260px, calc(100vh - var(--tb, 22px) - 94px))); display: none; flex-direction: column; border-radius: 22px; border: 1px solid var(--tma-line); background: var(--tma-bg); color: var(--tma-fg); backdrop-filter: blur(22px); box-shadow: 0 28px 70px -18px rgba(0,0,0,.65); overflow: hidden; }
 #tma-box.on { display: flex; animation: tma-in .22s ease-out; }
 @keyframes tma-in { from { opacity: 0; transform: translateY(14px) scale(.97); } }
 @media (prefers-reduced-motion: reduce) { #tma-box.on { animation: none; } #tma-fab { transition: none; } .tma-face.float, .tma-face .tma-logo, .tma-face.act .tma-logo { animation: none; } }
@@ -135,7 +136,7 @@ html[data-theme="day"] #tma { --tma-bg: rgba(244,248,244,.96); --tma-fg: #1e2925
 .tma-dots span { display: inline-block; width: 6px; height: 6px; margin-right: 3px; border-radius: 50%; background: var(--tma-mute); animation: tma-b 1s infinite; }
 .tma-dots span:nth-child(2) { animation-delay: .15s; } .tma-dots span:nth-child(3) { animation-delay: .3s; }
 @keyframes tma-b { 0%, 80%, 100% { opacity: .25; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-3px); } }
-#tma-tip { position: fixed; right: 30px; bottom: 108px; z-index: 9002; max-width: 270px; display: none; padding: 10px 30px 10px 13px; border-radius: 16px 16px 4px 16px; border: 1px solid #38bdf8; background: #f4f9ff; color: #16294d; font-size: 13px; line-height: 1.45; cursor: pointer; box-shadow: 0 14px 34px -10px rgba(0,0,0,.55); }
+#tma-tip { position: fixed; right: calc(var(--tr, 22px) + 6px); bottom: calc(var(--tb, 22px) + 72px); z-index: 9002; max-width: 270px; display: none; padding: 10px 30px 10px 13px; border-radius: 16px 16px 4px 16px; border: 1px solid #38bdf8; background: #f4f9ff; color: #16294d; font-size: 13px; line-height: 1.45; cursor: pointer; box-shadow: 0 14px 34px -10px rgba(0,0,0,.55); }
 #tma-tip.on { display: block; animation: tma-in .25s ease-out; }
 #tma-tip small { display: block; margin-bottom: 2px; font-size: 10.5px; font-weight: 700; letter-spacing: .08em; color: #0a6fa8; }
 #tma-tip:hover { background: #fff; }
@@ -435,8 +436,31 @@ ${compact ? '' : `<g transform="translate(128,30)"><circle cx="22" cy="22" r="24
     save(); busy = false; send.disabled = false; input.focus();
   }
 
+  /* kéo nút TOTO đi chỗ khác nếu nó che thứ gì đó; nhớ vị trí; khung chat và bong bóng đi theo */
+  const fab = $('tma-fab');
+  const place = (r, b) => {
+    r = Math.max(6, Math.min(innerWidth - 68, r)); b = Math.max(6, Math.min(innerHeight - 140, b));
+    root.style.setProperty('--tr', r + 'px'); root.style.setProperty('--tb', b + 'px'); return [r, b];
+  };
+  try { const pos = JSON.parse(localStorage.getItem('assistantPos') || 'null'); if (pos) place(pos[0], pos[1]); } catch (e) {}
+  let drag = null, dragged = false;
+  fab.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY, r: parseFloat(getComputedStyle(root).getPropertyValue('--tr')) || 22, b: parseFloat(getComputedStyle(root).getPropertyValue('--tb')) || 22 }; dragged = false; });
+  window.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (!dragged && Math.hypot(dx, dy) < 6) return;
+    if (!dragged) { dragged = true; try { fab.setPointerCapture(e.pointerId); } catch (x) {} hideTip(); }
+    place(drag.r - dx, drag.b - dy);
+  });
+  window.addEventListener('pointerup', () => {
+    if (drag && dragged) { try { localStorage.setItem('assistantPos', JSON.stringify([parseFloat(root.style.getPropertyValue('--tr')), parseFloat(root.style.getPropertyValue('--tb'))])); } catch (e) {} }
+    if (dragged) setTimeout(() => { dragged = false; }, 80);     // cú click ngay sau khi thả chuột đã bị bỏ qua; không để cờ nuốt nhầm lần bấm thật
+    drag = null;
+  });
+  window.addEventListener('resize', () => { const r = parseFloat(root.style.getPropertyValue('--tr')), b = parseFloat(root.style.getPropertyValue('--tb')); if (r) place(r, b); });
+
   const open = (on) => { box.classList.toggle('on', on); if (on) { input.focus(); msgs.scrollTop = msgs.scrollHeight; if (!busy) { setMood('happy'); faceHead.blink(false); calmLater(1500); } } };
-  $('tma-fab').onclick = () => open(!box.classList.contains('on'));
+  $('tma-fab').onclick = () => { if (dragged) { dragged = false; return; } open(!box.classList.contains('on')); };
   $('tma-close').onclick = () => open(false);
   $('tma-clear').onclick = () => { chat = []; save(); render(); };
   $('tma-chips').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) ask(b.textContent); });
