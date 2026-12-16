@@ -3,10 +3,12 @@ import 'package:app_tot/services/api_service.dart';
 import 'package:app_tot/services/assistant_service.dart';
 import 'package:app_tot/widgets/assistant_fab.dart';
 import 'package:app_tot/widgets/toto_face.dart';
+import 'package:app_tot/widgets/receipt_table.dart';
 
 /// Trợ lý ảo: hỏi cách dùng hệ thống, xem tình trạng nhà máy, và đề xuất thao tác (người dùng bấm Xác nhận mới gửi).
 class AssistantScreen extends StatefulWidget {
-  const AssistantScreen({super.key});
+  final String? initialQuestion; // vd. mở từ màn Nhận hàng: tự hỏi "Tôi muốn nhập hàng"
+  const AssistantScreen({super.key, this.initialQuestion});
 
   @override
   State<AssistantScreen> createState() => _AssistantScreenState();
@@ -29,15 +31,16 @@ class _AssistantScreenState extends State<AssistantScreen> {
   bool _busy = false;
   String _status = '';
 
-  static const _chips = ['Hiện giờ xe nào đang chạy?', 'Xe nào pin thấp?', 'Hôm nay có lệnh nào thất bại không?', 'Thêm một AGV mới thế nào?'];
+  static const _chips = ['Nhập hàng', 'Hiện giờ xe nào đang chạy?', 'Xe nào pin thấp?', 'Hôm nay có lệnh nào thất bại không?', 'Thêm một AGV mới thế nào?'];
 
   void _toBottom() => WidgetsBinding.instance.addPostFrameCallback((_) {
         if (_scroll.hasClients) _scroll.animateTo(_scroll.position.maxScrollExtent, duration: const Duration(milliseconds: 200), curve: Curves.easeOut);
       });
 
   Future<void> _send([String? preset]) async {
-    final q = (preset ?? _ctl.text).trim();
-    if (q.isEmpty || _busy) return;
+    final q0 = (preset ?? _ctl.text).trim();
+    if (q0.isEmpty || _busy) return;
+    final q = q0 == 'Nhập hàng' ? 'Tôi muốn nhập hàng' : q0;   // chip gợi ý: TOTO hỏi lại từng thông tin còn thiếu
     final history = _msgs.where((m) => m.role != 'err').toList();
     final h = history.length > 6 ? history.sublist(history.length - 6) : history;
     setState(() {
@@ -92,6 +95,8 @@ class _AssistantScreenState extends State<AssistantScreen> {
   void initState() {
     super.initState();
     AssistantFab.hide();
+    final iq = widget.initialQuestion;
+    if (iq != null) WidgetsBinding.instance.addPostFrameCallback((_) => _send(iq));
   }
 
   @override
@@ -133,7 +138,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
               children: [
                 _bubble(_Msg('assistant',
                     'Xin chào! Mình là TOTO. Mình giải đáp cách dùng hệ thống TOT ACS và xem được tình trạng xe, lệnh, thống kê, thang máy hiện tại. '
-                    'Mình chỉ đề xuất thao tác (về sạc, gửi xe tới Tổ, dừng, hủy lệnh); xe chỉ chạy khi bạn bấm Xác nhận.')),
+                    'Mình chỉ đề xuất thao tác (về sạc, gửi xe tới Tổ, dừng, hủy lệnh); xe chỉ chạy khi bạn bấm Xác nhận. Bạn cũng có thể nhắn \"nhập hàng\" để ghi hàng vừa nhập vào sổ.')),
                 for (final m in _msgs) _bubble(m),
                 if (_busy)
                   Padding(
@@ -286,7 +291,7 @@ class _ProposalCardState extends State<_ProposalCard> {
     try {
       final r = await widget.plan.run();
       final st = r is Map ? r['status'] : null;
-      setState(() => _result = st == 'dispatched' ? 'Đã gửi lệnh, xe bắt đầu chạy.' : (st == 'queued' ? 'Đã đưa vào hàng đợi của xe.' : 'Đã gửi.'));
+      setState(() => _result = widget.plan.doneText ?? (st == 'dispatched' ? 'Đã gửi lệnh, xe bắt đầu chạy.' : (st == 'queued' ? 'Đã đưa vào hàng đợi của xe.' : 'Đã gửi.')));
       widget.face.set(TotoMood.happy);
       widget.face.blink(wink: true);
       widget.face.calmAfter(2500);
@@ -304,7 +309,7 @@ class _ProposalCardState extends State<_ProposalCard> {
   @override
   Widget build(BuildContext context) {
     final p = widget.plan;
-    final color = p.danger ? Colors.red : Colors.orange;
+    final color = p.danger ? Colors.red : (p.receipts != null ? Colors.blue : Colors.orange);
     return Container(
       margin: const EdgeInsets.only(top: 2, bottom: 6),
       padding: const EdgeInsets.all(12),
@@ -314,8 +319,10 @@ class _ProposalCardState extends State<_ProposalCard> {
         const Text('Cần bạn xác nhận', style: TextStyle(fontWeight: FontWeight.bold)),
         const SizedBox(height: 4),
         Text(p.text),
-        const SizedBox(height: 4),
-        Text(p.state, style: TextStyle(fontSize: 12, color: Colors.grey[700])),
+        if (p.receipts != null)
+          for (final t in p.receipts!)
+            ReceiptTable(code: t.code, columns: const ['Cỡ', 'Màu', 'SL', 'Thời gian'], rows: t.rows, total: t.total),
+        if (p.state.isNotEmpty) ...[const SizedBox(height: 4), Text(p.state, style: TextStyle(fontSize: 12, color: Colors.grey[700]))],
         for (final n in p.notes) Padding(padding: const EdgeInsets.only(top: 4), child: Text(n, style: TextStyle(fontSize: 12, color: Colors.orange[900]))),
         const SizedBox(height: 8),
         if (_result != null)
@@ -334,9 +341,9 @@ class _ProposalCardState extends State<_ProposalCard> {
             const SizedBox(width: 8),
             Expanded(
               child: ElevatedButton(
-                style: ElevatedButton.styleFrom(backgroundColor: p.danger ? Colors.red : Colors.orange[700], foregroundColor: Colors.white),
+                style: ElevatedButton.styleFrom(backgroundColor: p.danger ? Colors.red : (p.receipts != null ? Colors.blue[700] : Colors.orange[700]), foregroundColor: Colors.white),
                 onPressed: _sending ? null : _confirm,
-                child: Text(_sending ? 'Đang gửi…' : 'Xác nhận'),
+                child: Text(_sending ? (p.receipts != null ? 'Đang ghi…' : 'Đang gửi…') : (p.receipts != null ? 'Xác nhận ghi sổ' : 'Xác nhận')),
               ),
             ),
           ]),

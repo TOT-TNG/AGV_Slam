@@ -8452,6 +8452,167 @@ async def elevators_catalog_delete(elevator_id: str):
     return {"success": True, "id": elevator_id}
 
 
+# ── Sổ nhập hàng (do trợ lý ảo TOTO ghi, hiển thị ở màn "Nhận hàng" trên app) ─────────
+# Mỗi mã hàng là một bảng; mỗi lần nhập là một dòng (mã hàng, cỡ, màu, số lượng, thời gian nhập, người nhập).
+_goods_receipts_ready = False
+
+
+async def _ensure_goods_receipts(conn):
+    global _goods_receipts_ready
+    if _goods_receipts_ready:
+        return
+    await conn.execute("""
+        CREATE TABLE IF NOT EXISTS goods_receipts (
+            id            BIGSERIAL PRIMARY KEY,
+            item_code     VARCHAR(40) NOT NULL,
+            size          VARCHAR(32) NOT NULL DEFAULT '',
+            color         VARCHAR(48) NOT NULL DEFAULT '',
+            qty           INTEGER NOT NULL CHECK (qty > 0),
+            received_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            operator_name VARCHAR(80) NOT NULL DEFAULT '',
+            operator_id   VARCHAR(64) NOT NULL DEFAULT '',
+            created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )""")
+    await conn.execute("CREATE INDEX IF NOT EXISTS idx_goods_receipts_code_time ON goods_receipts (item_code, received_at)")
+    _goods_receipts_ready = True
+
+
+def _gr_time(v, default_now: bool = True):
+    """ISO 8601 (có múi giờ) -> datetime; trống -> giờ hiện tại. Từ chối thời điểm vô lý (AI/gõ nhầm năm)."""
+    if v is None or str(v).strip() == "":
+        if default_now:
+            return datetime.now(timezone.utc)
+        return None
+    try:
+        t = datetime.fromisoformat(str(v).strip().replace("Z", "+00:00"))
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Thời gian nhập không hợp lệ")
+    if t.tzinfo is None:
+        t = t.replace(tzinfo=timezone(timedelta(hours=7)))
+    now = datetime.now(timezone.utc)
+    if t > now + timedelta(days=1) or t < now - timedelta(days=366 * 5):
+        raise HTTPException(status_code=400, detail="Thời gian nhập quá xa so với hiện tại, hãy kiểm tra lại")
+    return t
+
+
+def _gr_clean(item_code: str, size: str, color: str):
+    code = " ".join(str(item_code).split()).upper()[:40]     # gộp mọi cách viết hoa/thường của một mã vào cùng một bảng
+    if not code:
+        raise HTTPException(status_code=400, detail="Thiếu mã hàng")
+    return code, " ".join(str(size).split())[:32], " ".join(str(color).split())[:48]
+
+
+class GoodsReceiptItem(BaseModel):
+    item_code: str
+    size: str = ""
+    color: str = ""
+    qty: int
+    received_at: str | None = None      # ISO 8601; trống = lúc ghi
+
+
+class GoodsReceiptCreate(BaseModel):
+    items: list[GoodsReceiptItem]
+    operator_name: str = ""
+    operator_id: str = ""
+
+
+class GoodsReceiptUpdate(BaseModel):
+    item_code: str | None = None
+    size: str | None = None
+    color: str | None = None
+    qty: int | None = None
+    received_at: str | None = None
+
+
+def _gr_row(r) -> dict:
+    return {"id": r["id"], "item_code": r["item_code"], "size": r["size"], "color": r["color"], "qty": r["qty"],
+            "received_at": r["received_at"].isoformat(), "operator_name": r["operator_name"]}
+
+
+@app.post("/api/goods-receipts")
+async def goods_receipts_create(req: GoodsReceiptCreate):
+    if not 1 <= len(req.items) <= 50:
+        raise HTTPException(status_code=400, detail="Mỗi lần ghi từ 1 đến 50 dòng")
+    rows = []
+    for it in req.items:
+        if not 1 <= it.qty <= 1_000_000:
+            raise HTTPException(status_code=400, detail="Số lượng phải từ 1 đến 1.000.000")
+        code, size, color = _gr_clean(it.item_code, it.size, it.color)
+        rows.append((code, size, color, it.qty, _gr_time(it.received_at)))
+    who, wid = req.operator_name.strip()[:80], req.operator_id.strip()[:64]
+    async with pool.acquire() as conn:
+        await _ensure_goods_receipts(conn)
+        async with conn.transaction():
+            for code, size, color, qty, t in rows:
+                await conn.execute(
+                    "INSERT INTO goods_receipts (item_code, size, color, qty, received_at, operator_name, operator_id) "
+                    "VALUES ($1,$2,$3,$4,$5,$6,$7)", code, size, color, qty, t, who, wid)
+    print(f"[GOODS] {who or '?'} ghi {len(rows)} dòng nhập hàng: {sorted({r[0] for r in rows})}")
+    return {"success": True, "count": len(rows), "codes": sorted({r[0] for r in rows})}
+
+
+@app.get("/api/goods-receipts")
+async def goods_receipts_list(q: str = "", date_from: str = "", date_to: str = ""):
+    """Các lần nhập, nhóm theo mã hàng (mỗi mã một bảng, có tổng đã nhập)."""
+    where, args = [], []
+    if q.strip():
+        args.append("%" + q.strip().upper().replace("%", "").replace("_", "") + "%")
+        where.append(f"item_code ILIKE ${len(args)}")
+    for col, val, op in (("date_from", date_from, ">="), ("date_to", date_to, "<")):
+        if val.strip():
+            try:
+                d = datetime.fromisoformat(val.strip()[:10])
+            except ValueError:
+                raise HTTPException(status_code=400, detail=f"{col} không hợp lệ")
+            if col == "date_to":
+                d += timedelta(days=1)
+            args.append(d.replace(tzinfo=timezone(timedelta(hours=7))))
+            where.append(f"received_at {op} ${len(args)}")
+    async with pool.acquire() as conn:
+        await _ensure_goods_receipts(conn)
+        rows = await conn.fetch(
+            "SELECT id, item_code, size, color, qty, received_at, operator_name FROM goods_receipts"
+            + (" WHERE " + " AND ".join(where) if where else "") + " ORDER BY received_at ASC, id ASC LIMIT 5000", *args)
+    groups: dict[str, dict] = {}
+    for r in rows:
+        g = groups.setdefault(r["item_code"], {"item_code": r["item_code"], "total": 0, "count": 0, "entries": [], "last": r["received_at"]})
+        g["entries"].append(_gr_row(r)); g["total"] += r["qty"]; g["count"] += 1
+        g["last"] = max(g["last"], r["received_at"])
+    codes = sorted(groups.values(), key=lambda g: g["last"], reverse=True)
+    for g in codes:
+        g["last"] = g["last"].isoformat()
+    return {"codes": codes, "grand_total": sum(g["total"] for g in codes)}
+
+
+@app.put("/api/goods-receipts/{rid}")
+async def goods_receipts_update(rid: int, req: GoodsReceiptUpdate):
+    async with pool.acquire() as conn:
+        await _ensure_goods_receipts(conn)
+        cur = await conn.fetchrow("SELECT * FROM goods_receipts WHERE id=$1", rid)
+        if not cur:
+            raise HTTPException(status_code=404, detail="Không thấy dòng này")
+        code, size, color = _gr_clean(req.item_code if req.item_code is not None else cur["item_code"],
+                                      req.size if req.size is not None else cur["size"],
+                                      req.color if req.color is not None else cur["color"])
+        qty = req.qty if req.qty is not None else cur["qty"]
+        if not 1 <= qty <= 1_000_000:
+            raise HTTPException(status_code=400, detail="Số lượng phải từ 1 đến 1.000.000")
+        t = _gr_time(req.received_at, default_now=False) if req.received_at else cur["received_at"]
+        await conn.execute("UPDATE goods_receipts SET item_code=$1,size=$2,color=$3,qty=$4,received_at=$5 WHERE id=$6",
+                           code, size, color, qty, t, rid)
+    return {"success": True, "id": rid}
+
+
+@app.delete("/api/goods-receipts/{rid}")
+async def goods_receipts_delete(rid: int):
+    async with pool.acquire() as conn:
+        await _ensure_goods_receipts(conn)
+        n = await conn.execute("DELETE FROM goods_receipts WHERE id=$1", rid)
+    if n.endswith(" 0"):
+        raise HTTPException(status_code=404, detail="Không thấy dòng này")
+    return {"success": True, "id": rid}
+
+
 @app.post("/api/execute/gate-command")
 async def execute_gate_command(req: GateCommandRequest):
     """

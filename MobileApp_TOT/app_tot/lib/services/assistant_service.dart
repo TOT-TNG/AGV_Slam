@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:app_tot/services/api_service.dart';
+import 'package:app_tot/widgets/receipt_table.dart';
 
 /// Trợ lý ảo trên app điện thoại. Cùng giao thức với trợ lý ở web nhà máy:
 ///  - Mức 1: hỏi đáp theo tài liệu vận hành (dịch vụ trợ lý trên VPS).
@@ -155,6 +156,7 @@ class AssistantService {
   /// Lệnh được dựng từ các trường đã kiểm tra (xe, node, Tổ), không dùng chữ nào của AI.
   static Future<ActionPlan> plan(Map<String, dynamic> p) async {
     final act = '${p['action']}';
+    if (act == 'goods_receipt') return _receiptPlan(p);
     final id = '${p['agv_id']}'.trim();
     if (!_agvRe.hasMatch(id)) throw const AssistantError('Đề xuất không hợp lệ.');
     final d = await ApiService.rawJson('GET', '/api/execute/agv-list');
@@ -216,6 +218,45 @@ class AssistantService {
     }
     throw const AssistantError('Đề xuất không hợp lệ.');
   }
+
+  /// Đề xuất ghi sổ nhập hàng: dựng lại từng dòng từ các trường đã kiểm tra; mỗi mã hàng một bảng, có dòng tổng.
+  static Future<ActionPlan> _receiptPlan(Map<String, dynamic> p) async {
+    final items = (p['items'] as List? ?? []).whereType<Map>().toList();
+    if (items.isEmpty || items.length > 20) throw const AssistantError('Đề xuất không hợp lệ.');
+    final who = await ApiService.currentOperator;
+    final body = <Map<String, dynamic>>[];
+    final byCode = <String, List<Map<String, dynamic>>>{};
+    for (final it in items) {
+      final code = '${it['item_code'] ?? ''}'.trim();
+      final qty = int.tryParse('${it['qty']}') ?? 0;
+      if (code.isEmpty || code.length > 40 || qty < 1 || qty > 1000000) throw const AssistantError('Đề xuất không hợp lệ.');
+      final w = RegExp(r'^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})$').firstMatch('${it['received_at'] ?? ''}');
+      final t = w == null ? DateTime.now() : DateTime(int.parse(w[1]!), int.parse(w[2]!), int.parse(w[3]!), int.parse(w[4]!), int.parse(w[5]!));
+      final row = {'item_code': code, 'size': '${it['size'] ?? ''}'.trim(), 'color': '${it['color'] ?? ''}'.trim(), 'qty': qty, 'received_at': t.toUtc().toIso8601String(), 't': t};
+      body.add(row);
+      byCode.putIfAbsent(code, () => []).add(row);
+    }
+    final tables = [
+      for (final e in byCode.entries)
+        ReceiptPreview(e.key, [for (final r in e.value) [r['size'] == '' ? '—' : '${r['size']}', r['color'] == '' ? '—' : '${r['color']}', '${r['qty']}', receiptTime(r['t'] as DateTime)]],
+            e.value.fold<int>(0, (a, r) => a + (r['qty'] as int)))
+    ];
+    final total = tables.fold<int>(0, (a, t) => a + t.total);
+    final text = tables.length == 1 ? 'Ghi vào sổ nhập hàng: mã ${tables.first.code}, ${body.length} dòng, tổng $total' : 'Ghi vào sổ nhập hàng: ${tables.length} mã hàng, ${body.length} dòng, tổng $total';
+    return ActionPlan(text, false, '', const [], () => ApiService.rawJson('POST', '/api/goods-receipts', timeout: const Duration(seconds: 15), body: {
+          'items': [for (final r in body) {'item_code': r['item_code'], 'size': r['size'], 'color': r['color'], 'qty': r['qty'], 'received_at': r['received_at']}],
+          'operator_name': who.name,
+          'operator_id': who.id,
+        }),
+        receipts: tables, doneText: 'Đã ghi vào sổ nhập hàng. Xem ở mục Nhận Hàng trên trang chủ.');
+  }
+}
+
+class ReceiptPreview {
+  final String code;
+  final List<List<String>> rows; // cỡ, màu, số lượng, thời gian
+  final int total;
+  const ReceiptPreview(this.code, this.rows, this.total);
 }
 
 class AssistantReply {
@@ -232,7 +273,9 @@ class ActionPlan {
   final String state;
   final List<String> notes;
   final Future<dynamic> Function() run;
-  const ActionPlan(this.text, this.danger, this.state, this.notes, this.run);
+  final List<ReceiptPreview>? receipts; // bảng nhập hàng xem trước (mỗi mã một bảng)
+  final String? doneText;
+  const ActionPlan(this.text, this.danger, this.state, this.notes, this.run, {this.receipts, this.doneText});
 }
 
 class AssistantError implements Exception {

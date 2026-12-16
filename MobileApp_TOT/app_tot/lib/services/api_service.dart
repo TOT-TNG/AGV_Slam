@@ -439,6 +439,9 @@ class ApiService {
       case 'POST':
         r = await http.post(uri, headers: h, body: body == null ? null : jsonEncode(body)).timeout(timeout);
         break;
+      case 'PUT':
+        r = await http.put(uri, headers: h, body: body == null ? null : jsonEncode(body)).timeout(timeout);
+        break;
       case 'DELETE':
         r = await http.delete(uri, headers: h).timeout(timeout);
         break;

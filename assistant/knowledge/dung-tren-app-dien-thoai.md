@@ -17,7 +17,7 @@ Lần đầu dùng, hoặc khi danh sách xe trống / báo "Chưa chọn nhà m
 
 ## Trên app điện thoại: Trang Chủ
 
-Trang Chủ có các ô: **Giao Hàng**, **Nhận Hàng**, **Quản lý AGV**, **Danh sách lệnh**, **Lịch Sử Giao Hàng**, **Cài Đặt**. Thanh dưới cùng có **Trang Chủ**, **Thống Kê**, **Hồ Sơ**. Ở góc trên có chuông **Thông báo** hiện các cảnh báo của hệ thống (xe lỗi, mất kết nối...); bấm **Xác nhận** để đã xem. Chuông báo "Không kết nối được máy chủ" nghĩa là điện thoại không liên lạc được với hệ thống nhà máy.
+Trang Chủ có các ô: **Giao Hàng**, **Nhận Hàng** (sổ nhập hàng), **Quản lý AGV**, **Danh sách lệnh**, **Lịch Sử Giao Hàng**, **Cài Đặt**. Thanh dưới cùng có **Trang Chủ**, **Thống Kê**, **Hồ Sơ**. Ở góc trên có chuông **Thông báo** hiện các cảnh báo của hệ thống (xe lỗi, mất kết nối...); bấm **Xác nhận** để đã xem. Chuông báo "Không kết nối được máy chủ" nghĩa là điện thoại không liên lạc được với hệ thống nhà máy.
 
 ## Trên app điện thoại: Quản lý AGV (xem xe và gửi lệnh)
 
@@ -62,7 +62,17 @@ Chọn **Thống Kê** ở thanh dưới: xem thời gian hoạt động và s�
 
 **Giao Hàng**: danh sách đơn hàng cần cấp (tìm theo mã hàng, mẫu, kích cỡ, tổ; lọc theo tổ). Chạm vào một đơn để xem chi tiết, nhập **Số lượng cấp**, chọn **Kiểu cấp hàng**, **Chọn AGV** rồi **Lưu Dữ Liệu**. Số lượng cấp phải từ 1 đến số còn lại của đơn.
 **Lịch Sử Giao Hàng**: xem các đơn đã cấp trong ngày hoặc trong một khoảng thời gian (**Lọc dữ liệu**), chạm vào đơn để xem chi tiết, **Xuất Excel** để lưu file.
-Ô **Nhận Hàng** hiện báo "Tính năng không khả dụng" vì thuộc hệ thống cũ.
+## Trên app điện thoại: Nhận Hàng (sổ nhập hàng) và nhập hàng bằng TOTO
+
+Ô **Nhận Hàng** là sổ các lần nhập hàng. Mỗi **mã hàng** là một bảng, gồm các cột **Cỡ**, **Màu**, **SL** (số lượng), **Thời gian**, **Người nhập**; cuối bảng có dòng **Tổng đã nhập**. Ô tìm kiếm để tìm theo mã hàng, nút lịch để lọc theo ngày; kéo xuống để tải lại. Chạm vào một dòng để **Sửa** (mã hàng, cỡ, màu, số lượng) hoặc **Xóa** dòng nhập nhầm.
+
+Cách nhập hàng:
+1. Mở TOTO (biểu tượng nổi ở góc màn hình), bấm gợi ý **Nhập hàng**, hoặc ở màn **Nhận Hàng** bấm nút **Nhập hàng**. Hoặc nhắn thẳng, ví dụ: "nhập hàng mã AB12 cỡ L màu đen 200 cái, lúc 14h".
+2. TOTO hỏi lại những thông tin còn thiếu: mã hàng và số lượng là bắt buộc; cỡ, màu có thể bỏ trống; không nói thời gian thì lấy giờ hiện tại. Một tin có thể nhập nhiều dòng (nhiều cỡ, màu hoặc mã hàng).
+3. TOTO tổng hợp thành bảng theo từng mã hàng, có dòng tổng. Kiểm tra rồi bấm **Xác nhận ghi sổ**; chưa bấm thì chưa ghi gì. Mã hàng viết hoa thường khác nhau vẫn gom vào cùng một bảng.
+4. Mở ô **Nhận Hàng** để xem kết quả. Tên người nhập lấy từ tài khoản đang đăng nhập.
+
+Sổ nhập hàng chỉ xem được trên app điện thoại, và chỉ nhập được qua TOTO trên app.
 
 ## Trên app điện thoại: Trợ lý ảo
 

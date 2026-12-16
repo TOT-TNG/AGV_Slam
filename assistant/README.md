@@ -78,3 +78,7 @@ Xem phần đầu `assistant.py`: `GEMINI_API_KEY`, `GEMINI_MODEL` (đổi khi G
 - Sau khoảng 20 giây mở trang, TOTO hiện một bong bóng chào ("Xin chào! TOTO có thể giúp gì cho bạn không?"); các lần sau cách 2,5–4 phút hiện một **câu hỏi gợi ý** theo trang đang mở (danh sách `TIPS` trong `assistant.js`). Bấm vào bong bóng = hỏi TOTO đúng câu đó; bấm × để đóng.
 - Hạn chế làm phiền: tối đa 6 bong bóng mỗi phiên, đóng 2 lần thì không hiện nữa, không hiện khi khung chat đang mở hoặc TOTO đang trả lời, tự ẩn sau 16 giây.
 - Chỉ nên đưa vào `TIPS` những câu mà tài liệu trong `knowledge/` trả lời được (hoặc câu hỏi về tình trạng thật).
+
+## Sổ nhập hàng (chỉ app điện thoại)
+- Công cụ `propose_goods_receipt` chỉ bật khi `client=mobile` và `can_actions`. AI chỉ ĐỀ XUẤT các dòng (mã hàng, cỡ, màu, số lượng, thời gian); app dựng lại bảng từ các trường đã kiểm tra (`_clean_receipt`), người dùng bấm "Xác nhận ghi sổ" thì app mới gọi `POST /api/goods-receipts` trên server nhà máy.
+- Dữ liệu nằm trong bảng `goods_receipts` của server nhà máy (tạo tự động khi dùng lần đầu); màn "Nhận Hàng" của app đọc qua `GET /api/goods-receipts` (nhóm theo mã hàng, có tổng).
