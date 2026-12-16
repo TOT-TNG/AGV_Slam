@@ -428,6 +428,28 @@ class ApiService {
   static Future<void> overridePosition(String agvId, String nodeId) =>
       _postJson('/api/execute/override-position', {'agv_id': agvId, 'node_id': nodeId});
 
+  /// Gọi API tuỳ ý (trợ lý ảo): GET/POST/DELETE, trả về JSON đã giải mã. Lỗi → ApiException (kèm detail của server).
+  static Future<dynamic> rawJson(String method, String path,
+      {Object? body, Duration timeout = const Duration(seconds: 10)}) async {
+    final base = await baseUrl;
+    final uri = Uri.parse('$base$path');
+    final h = await _headers(json: body != null);
+    final http.Response r;
+    switch (method) {
+      case 'POST':
+        r = await http.post(uri, headers: h, body: body == null ? null : jsonEncode(body)).timeout(timeout);
+        break;
+      case 'DELETE':
+        r = await http.delete(uri, headers: h).timeout(timeout);
+        break;
+      default:
+        r = await http.get(uri, headers: h).timeout(timeout);
+    }
+    _assertOk(r);
+    if (r.body.isEmpty) return <String, dynamic>{};
+    return jsonDecode(utf8.decode(r.bodyBytes));
+  }
+
   static void _assertOk(http.Response r) {
     if (r.statusCode < 200 || r.statusCode >= 300) {
       String detail = '';

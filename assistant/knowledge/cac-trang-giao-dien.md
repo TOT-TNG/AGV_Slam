@@ -49,4 +49,4 @@ Câu hỏi thường gặp theo nhóm, ô tìm kiếm, bảng giải thích tr�
 
 ## Trợ lý ảo
 
-Nút chat ở góc phải dưới các trang. Hỏi cách dùng hệ thống, hoặc hỏi về tình trạng hiện tại ("xe nào đang chạy", "xe nào pin thấp", "hôm nay lệnh nào thất bại", "thang máy đang ở đâu"). Trợ lý chỉ xem, không điều khiển được xe: không gửi hay hủy lệnh. Muốn làm việc đó, thao tác ở trang tương ứng (Bản đồ theo dõi, Thực hiện tác vụ).
+Nút chat ở góc phải dưới các trang. Hỏi cách dùng hệ thống, hoặc hỏi về tình trạng hiện tại ("xe nào đang chạy", "xe nào pin thấp", "hôm nay lệnh nào thất bại", "thang máy đang ở đâu"). Trợ lý không tự điều khiển xe. Khi bạn yêu cầu rõ ràng (ví dụ "gửi AGV04 tới Tổ 3 lấy hàng", "cho AGV01 về sạc", "cho AGV02 đi tới node 12", "dừng khẩn AGV01", "hủy hết lệnh của AGV01"), trợ lý chỉ đề xuất và hiện một thẻ **Xác nhận**; xe chỉ chạy khi bạn bấm **Xác nhận**, bấm **Bỏ qua** thì không gửi gì. Các thao tác phức tạp hơn (tạo lệnh nhiều bước, sửa bản đồ) làm ở trang tương ứng.

@@ -10,10 +10,10 @@
 
   const T = {
     vi: { title: 'Trợ lý TOT ACS', sub: 'Hỏi cách dùng hệ thống', ph: 'Nhập câu hỏi…', send: 'Gửi', open: 'Mở trợ lý', close: 'Đóng', clear: 'Cuộc trò chuyện mới',
-      hello: 'Xin chào! Mình giải đáp cách dùng hệ thống TOT ACS và xem được tình trạng xe, lệnh, thống kê, thang máy hiện tại để giải thích. Mình chỉ xem, không điều khiển được xe.',
+      hello: 'Xin chào! Mình giải đáp cách dùng hệ thống TOT ACS và xem được tình trạng xe, lệnh, thống kê, thang máy hiện tại để giải thích. Mình chỉ đề xuất thao tác điều khiển (đi tới node, về sạc, dừng, hủy lệnh); xe chỉ chạy khi bạn bấm Xác nhận.',
       thinking: 'Đang tìm trong tài liệu…', source: 'Nguồn', live: 'dữ liệu trực tiếp từ nhà máy', net: 'Không kết nối được trợ lý. Kiểm tra máy đang mở web có ra internet không; nếu vẫn lỗi, báo quản trị viên kiểm tra dịch vụ trợ lý trên VPS.', err: 'Có lỗi, thử lại sau.', hint: 'Gợi ý' },
     en: { title: 'TOT ACS Assistant', sub: 'Ask how to use the system', ph: 'Type your question…', send: 'Send', open: 'Open assistant', close: 'Close', clear: 'New conversation',
-      hello: 'Hi! I answer questions about using TOT ACS and can look at the current state of vehicles, commands, statistics and elevators to explain things. I only look; I cannot control vehicles.',
+      hello: 'Hi! I answer questions about using TOT ACS and can look at the current state of vehicles, commands, statistics and elevators to explain things. I can only propose control actions (go to node, charge, stop, cancel); a vehicle moves only after you press Confirm.',
       thinking: 'Searching the documentation…', source: 'Sources', live: 'live factory data', net: 'Cannot reach the assistant. Check that this computer has internet; if it still fails, ask the administrator to check the assistant service on the VPS.', err: 'Something went wrong, try again later.', hint: 'Suggestions' },
   };
   const SUGGEST = {
@@ -113,6 +113,17 @@ html[data-theme="day"] #tma { --tma-bg: rgba(244,248,244,.96); --tma-fg: #1e2925
 .tma-m ol, .tma-m ul { margin: 4px 0 6px; padding-left: 20px; }
 .tma-m code { background: rgba(127,127,127,.22); padding: 1px 5px; border-radius: 5px; font-family: Consolas, monospace; font-size: 12px; }
 .tma-src { margin-top: 7px; padding-top: 6px; border-top: 1px dashed var(--tma-line); font-size: 11px; color: var(--tma-mute); }
+.tma-card { align-self: flex-start; max-width: 92%; padding: 11px 12px; border-radius: 14px; border: 1px solid rgba(245,158,11,.55); background: rgba(245,158,11,.12); font-size: 13px; line-height: 1.5; }
+.tma-card.danger { border-color: rgba(239,68,68,.6); background: rgba(239,68,68,.12); }
+.tma-card b.t { display: block; margin-bottom: 4px; }
+.tma-card .st { margin-top: 5px; font-size: 12px; color: var(--tma-mute); }
+.tma-card .warn { margin-top: 5px; font-size: 12px; color: #f59e0b; }
+.tma-card .row { display: flex; gap: 8px; margin-top: 9px; }
+.tma-card button { flex: 1; padding: 7px 10px; border-radius: 10px; border: 1px solid var(--tma-line); background: transparent; color: var(--tma-fg); font: inherit; font-weight: 600; cursor: pointer; }
+.tma-card button.go { background: #f59e0b; border-color: #f59e0b; color: #1a1205; }
+.tma-card.danger button.go { background: #ef4444; border-color: #ef4444; color: #fff; }
+.tma-card button:disabled { opacity: .5; cursor: default; }
+.tma-card .res { margin-top: 8px; font-weight: 600; }
 .tma-dots span { display: inline-block; width: 6px; height: 6px; margin-right: 3px; border-radius: 50%; background: var(--tma-mute); animation: tma-b 1s infinite; }
 .tma-dots span:nth-child(2) { animation-delay: .15s; } .tma-dots span:nth-child(3) { animation-delay: .3s; }
 @keyframes tma-b { 0%, 80%, 100% { opacity: .25; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-3px); } }
@@ -188,6 +199,86 @@ html[data-theme="day"] #tma { --tma-bg: rgba(244,248,244,.96); --tma-fg: #1e2925
     $('tma-fab').title = $('tma-fab').ariaLabel = L().open; $('tma-close').title = L().close; $('tma-clear').title = L().clear; send.title = L().send;
   }
 
+  /* ── Mức 3: thao tác điều khiển — AI chỉ ĐỀ XUẤT, người dùng bấm Xác nhận thì mới gửi ──────────────────
+     Lệnh gửi đi được dựng lại ở đây từ các trường đã kiểm tra (xe, node), không dùng chữ nào của AI. */
+  const OPERATOR = 'Trợ lý ảo';
+  const ACT = {
+    go_to:      { danger: false, vi: (p) => `Cho ${p.agv_id} đi tới node ${p.dest_node} rồi dừng`, en: (p) => `Send ${p.agv_id} to node ${p.dest_node} and stop`,
+                  run: (p) => postJson('/api/execute/dispatch', { agv_id: p.agv_id, command: 'go_to', dest_node: p.dest_node, session_label: 'Lệnh từ trợ lý ảo', mission: 'point', operator_name: OPERATOR }) },
+    go_charge:  { danger: false, vi: (p) => `Cho ${p.agv_id} về trạm sạc`, en: (p) => `Send ${p.agv_id} to the charging station`,
+                  run: (p) => postJson('/api/execute/dispatch', { agv_id: p.agv_id, command: 'go_charge', session_label: 'Lệnh từ trợ lý ảo', operator_name: OPERATOR }) },
+    stop:       { danger: true, vi: (p) => `DỪNG KHẨN CẤP ${p.agv_id}`, en: (p) => `EMERGENCY STOP ${p.agv_id}`,
+                  run: (p) => postJson('/api/execute/dispatch', { agv_id: p.agv_id, command: 'stop', dest_node: null, operator_name: OPERATOR }) },
+    cancel_all: { danger: true, vi: (p) => `Hủy lệnh đang chạy và toàn bộ hàng chờ của ${p.agv_id}`, en: (p) => `Cancel the running command and the whole queue of ${p.agv_id}`,
+                  run: (p) => postJson('/api/execute/cancel-all/' + encodeURIComponent(p.agv_id) + '?by=' + encodeURIComponent(OPERATOR), null, 'DELETE') },
+  };
+  async function postJson(path, body, method) {
+    const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), 10000);
+    try {
+      const r = await fetch(FACTORY_API + path, { method: method || 'POST', signal: ctl.signal, headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+      let d = {}; try { d = await r.json(); } catch (e) {}
+      if (!r.ok) throw new Error(typeof d.detail === 'string' ? d.detail : 'HTTP ' + r.status);
+      return d;
+    } finally { clearTimeout(timer); }
+  }
+  // Gửi xe phục vụ Tổ N: làm đúng như nút gửi ở Bản đồ theo dõi (xe rơ-moóc/đầu kéo → chu trình đủ của Tổ; xe khác → tới node của Tổ rồi dừng)
+  async function teamPlan(p, agv) {
+    const d = await getJson('/api/execute/team-nodes?map_id=' + encodeURIComponent(agv.map_id || ''));
+    const t = (d.teams || []).find((x) => Number(x.team) === Number(p.team));
+    if (!t) return null;
+    const carry = agv.op_mode === 'carry_hook' || agv.op_mode === 'carry_fixed';
+    const tow = !carry && (agv.agv_type_raw === 'trailer' || agv.agv_type_raw === 'tow');
+    const node = String(t.node_id);
+    if (tow) return { danger: false,
+      vi: `Gửi ${p.agv_id} phục vụ Tổ ${p.team}: thả hàng rỗng, lấy hàng đầy tại Tổ ${p.team} (chờ bạn xác nhận trên web khi gắn xong), đem tới điểm thả cố định rồi về trạm sạc`,
+      en: `Send ${p.agv_id} to serve Team ${p.team}: drop the empty cart, pick up the full one at Team ${p.team} (waits for your confirmation on the web), take it to the fixed drop point, then return to charge`,
+      run: () => postJson('/api/execute/trailer-roundtrip', { agv_id: p.agv_id, team: Number(p.team) }) };
+    return { danger: false, vi: `Cho ${p.agv_id} đi tới node ${node} (Tổ ${p.team}) rồi dừng`, en: `Send ${p.agv_id} to node ${node} (Team ${p.team}) and stop`,
+      run: () => postJson('/api/execute/dispatch', { agv_id: p.agv_id, command: 'go_to', dest_node: node, session_label: 'Lệnh từ trợ lý ảo', mission: 'point', operator_name: OPERATOR }) };
+  }
+  const CARD = {
+    vi: { title: 'Cần bạn xác nhận', ok: 'Xác nhận', no: 'Bỏ qua', sending: 'Đang gửi…', cancelled: 'Đã bỏ qua, chưa gửi gì.', expired: 'Đề xuất đã hết hạn, hãy hỏi lại.',
+          nov: (id) => `Không thấy xe "${id}" trong hệ thống nên không đề xuất được.`, notean: (n) => `Không tìm thấy Tổ ${n} trên bản đồ của xe này nên không đề xuất được.`, off: 'Xe đang OFFLINE: lệnh sẽ nằm trong hàng đợi tới khi xe online lại (riêng dừng khẩn có thể không tới được xe).',
+          busy: (n, c) => `Xe đang bận (${c ? 'đang chạy 1 lệnh, ' : ''}${n} lệnh chờ).`, now: (a) => `Hiện tại: ${a}.`,
+          done: { dispatched: 'Đã gửi lệnh, xe bắt đầu chạy.', queued: 'Đã đưa vào hàng đợi của xe.' }, doneGeneric: 'Đã gửi.', fail: 'Không gửi được: ' },
+    en: { title: 'Needs your confirmation', ok: 'Confirm', no: 'Dismiss', sending: 'Sending…', cancelled: 'Dismissed, nothing was sent.', expired: 'This proposal expired, ask again.',
+          nov: (id) => `Vehicle "${id}" was not found, so nothing can be proposed.`, notean: (n) => `Team ${n} was not found on this vehicle's map, so nothing can be proposed.`, off: 'The vehicle is OFFLINE: the command waits in its queue until it is back online (an emergency stop may not reach it).',
+          busy: (n, c) => `The vehicle is busy (${c ? 'running 1 command, ' : ''}${n} queued).`, now: (a) => `Currently: ${a}.`,
+          done: { dispatched: 'Command sent, the vehicle is moving.', queued: 'Added to the vehicle queue.' }, doneGeneric: 'Sent.', fail: 'Could not send: ' },
+  };
+  async function proposalCard(p) {
+    let a = ACT[p && p.action]; const c = CARD[lang];
+    const isTeam = p && p.action === 'send_to_team';
+    if ((!a && !isTeam) || !/^[A-Za-z0-9_-]{1,32}$/.test(p.agv_id || '') || (p.action === 'go_to' && !/^[0-9]{1,6}$/.test(p.dest_node || '')) || (isTeam && !/^[0-9]{1,3}$/.test(String(p.team)))) return;
+    let agv = null;
+    try { agv = ((await getJson('/api/execute/agv-list')).agvs || []).find((x) => x.agv_id === p.agv_id) || null; } catch (e) {}
+    if (!agv) { add('err', '<p>' + esc(c.nov(p.agv_id)) + '</p>'); return; }
+    if (isTeam) {
+      try { a = await teamPlan(p, agv); } catch (e) { a = null; }
+      if (!a) { add('err', '<p>' + esc(c.notean(p.team)) + '</p>'); return; }
+      const tv = a.vi, te = a.en; a = { ...a, vi: () => tv, en: () => te };
+    }
+    const notes = [];
+    if (agv.connection !== 'ONLINE') notes.push(c.off);
+    else if (agv.is_busy || agv.running_cmd || agv.queue_size) notes.push(c.busy(agv.queue_size || 0, !!agv.running_cmd));
+    const d = document.createElement('div');
+    d.className = 'tma-card' + (a.danger ? ' danger' : '');
+    d.innerHTML = `<b class="t">${esc(c.title)}</b><div>${esc(a[lang](p))}</div>` +
+      `<div class="st">${esc(agv.agv_id)} · ${esc(agv.connection || '?')}${agv.current_node != null ? ' · node ' + esc(String(agv.current_node)) : ''}${typeof agv.battery === 'number' ? ' · ' + esc(String(agv.battery)) + '%' : ''}</div>` +
+      notes.map((n) => `<div class="warn">${esc(n)}</div>`).join('') +
+      `<div class="row"><button class="no">${esc(c.no)}</button><button class="go">${esc(c.ok)}</button></div>`;
+    msgs.appendChild(d); msgs.scrollTop = msgs.scrollHeight;
+    const go = d.querySelector('.go'), no = d.querySelector('.no'), born = Date.now();
+    const finish = (text) => { go.disabled = no.disabled = true; const r = document.createElement('div'); r.className = 'res'; r.textContent = text; d.appendChild(r); msgs.scrollTop = msgs.scrollHeight; };
+    no.onclick = () => finish(c.cancelled);
+    go.onclick = async () => {
+      if (Date.now() - born > 5 * 60 * 1000) { finish(c.expired); return; }      // lệnh cũ không được bấm lại sau khi tình hình đã đổi
+      go.disabled = no.disabled = true; go.textContent = c.sending;
+      try { const r = await a.run(p); finish((r && c.done[r.status]) || c.doneGeneric); }
+      catch (e) { finish(c.fail + (e && e.message ? e.message : e)); }
+    };
+  }
+
   let busy = false;
   const post = async (payload) => {
     const r = await fetch(URL_BASE + '/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
@@ -207,7 +298,7 @@ html[data-theme="day"] #tma { --tma-bg: rgba(244,248,244,.96); --tma-fg: #1e2925
     const status = (t) => { wait.querySelector('small').textContent = t; msgs.scrollTop = msgs.scrollHeight; };
     const now = iso(new Date()) + ' ' + pad(new Date().getHours()) + ':' + pad(new Date().getMinutes());
     try {
-      let payload = { question, lang, history, can_tools: true, now }, body = await post(payload), used = [];
+      let payload = { question, lang, history, can_tools: true, can_actions: true, now }, body = await post(payload), used = [];
       for (let i = 0; i < 4 && body.tool_calls; i++) {                  // the assistant asked to look at live data
         const calls = body.tool_calls;
         status(calls.map((c) => (TOOLS[c.name] || {})[lang]).filter(Boolean)[0] || L().thinking);
@@ -226,6 +317,7 @@ html[data-theme="day"] #tma { --tma-bg: rgba(244,248,244,.96); --tma-fg: #1e2925
       const src = (body.sources && body.sources.length) || live ? `<div class="tma-src">${L().source}: ${(body.sources || []).map((s2) => esc(s2.title)).join(' · ')}${live}</div>` : '';
       chat.push({ role: 'assistant', text: body.answer, sources: body.sources || [], live: !!used.length });
       add('bot', md(body.answer), src);
+      if (body.proposal) await proposalCard(body.proposal);
     } catch (e) {
       wait.remove();
       const msg = e && e.api ? e.message : L().net;

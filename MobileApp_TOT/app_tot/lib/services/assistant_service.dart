@@ -1,0 +1,238 @@
+import 'dart:convert';
+import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:app_tot/services/api_service.dart';
+
+/// Trợ lý ảo trên app điện thoại. Cùng giao thức với trợ lý ở web nhà máy:
+///  - Mức 1: hỏi đáp theo tài liệu vận hành (dịch vụ trợ lý trên VPS).
+///  - Mức 2: dịch vụ yêu cầu "xem X" → app tự gọi API chỉ-đọc của nhà máy (qua gateway, như mọi màn hình khác) rồi gửi kết quả lên.
+///  - Mức 3: dịch vụ chỉ ĐỀ XUẤT thao tác; app hiện thẻ xác nhận, người dùng bấm Xác nhận thì mới gửi lệnh.
+class AssistantService {
+  static const String defaultUrl = String.fromEnvironment('ASSISTANT_URL', defaultValue: 'https://iot.tot360.com.vn/assistant');
+  static const String _urlPref = 'assistant_url';
+  /// Đặt false để tắt đề xuất thao tác (trợ lý chỉ hỏi đáp + xem số liệu).
+  static const bool actionsEnabled = true;
+
+  static Future<String> get url async {
+    final p = await SharedPreferences.getInstance();
+    final v = (p.getString(_urlPref) ?? defaultUrl).trim();
+    return v.replaceAll(RegExp(r'/+$'), '');
+  }
+
+  // ── Công cụ chỉ-đọc ────────────────────────────────────────────────────────────────────────────
+  static String _pad(int n) => n.toString().padLeft(2, '0');
+  static String _day(DateTime d) => '${d.year}-${_pad(d.month)}-${_pad(d.day)}';
+  static String? _stamp(dynamic t) {
+    if (t is! num || t == 0) return null;
+    final d = DateTime.fromMillisecondsSinceEpoch((t * 1000).round());
+    return '${_day(d)} ${_pad(d.hour)}:${_pad(d.minute)}:${_pad(d.second)}';
+  }
+
+  static final RegExp _agvRe = RegExp(r'^[A-Za-z0-9_-]{1,32}$');
+  static String _agv(Map a) {
+    final v = '${a['agv_id'] ?? ''}'.trim();
+    if (!_agvRe.hasMatch(v)) throw Exception('agv_id không hợp lệ');
+    return v;
+  }
+
+  static const Map<String, String> toolLabels = {
+    'get_fleet_status': 'Đang xem trạng thái các xe…',
+    'get_agv_queue': 'Đang xem hàng đợi lệnh…',
+    'get_recent_commands': 'Đang xem lịch sử lệnh…',
+    'get_task_stats': 'Đang xem thống kê…',
+    'get_elevators': 'Đang xem thang máy…',
+  };
+
+  /// Chạy một công cụ chỉ-đọc. Không gửi địa chỉ IP/cổng hay tên người thao tác lên dịch vụ trợ lý.
+  static Future<dynamic> runTool(String name, Map args) async {
+    switch (name) {
+      case 'get_fleet_status':
+        final d = await ApiService.rawJson('GET', '/api/execute/agv-list');
+        return (d['agvs'] as List? ?? []).map((a) => {
+              'agv_id': a['agv_id'], 'loai_xe': a['agv_type'], 'ket_noi': a['connection'], 'node_hien_tai': a['current_node'],
+              'pin_phan_tram': a['battery'], 'pin_thap': a['battery_low'] == true, 'dang_chay': a['driving'] == true,
+              'dang_ban': a['is_busy'] == true, 'tam_dung': a['paused'] == true, 'so_lenh_cho': a['queue_size'],
+              'lenh_dang_chay': a['running_cmd'],
+              'canh_bao': a['alert'] == null ? null : {'loai': a['alert']['kind'], 'noi_dung': a['alert']['message']},
+              'che_do': a['op_mode'],
+            }).toList();
+      case 'get_agv_queue':
+        return await ApiService.rawJson('GET', '/api/execute/queue-status/${Uri.encodeComponent(_agv(args))}');
+      case 'get_recent_commands':
+        final limit = (int.tryParse('${args['limit'] ?? ''}') ?? 10).clamp(1, 20).toInt();
+        final want = (args['agv_id'] ?? '').toString().trim().isEmpty ? null : _agv(args);
+        final d = await ApiService.rawJson('GET', '/api/execute/history?limit=${want != null ? 200 : limit}');
+        return (d['history'] as List? ?? [])
+            .where((h) => want == null || h['agv_id'] == want)
+            .take(limit)
+            .map((h) => {
+                  'agv_id': h['agv_id'], 'lenh': h['command_label'] ?? h['command'], 'diem_den': h['dest_node'], 'trang_thai': h['status'],
+                  'giao_luc': _stamp(h['queued_at']), 'bat_dau': _stamp(h['started_at']), 'xong_luc': _stamp(h['completed_at']), 'ghi_chu': h['notes'],
+                }).toList();
+      case 'get_task_stats':
+        final p = '${args['period'] ?? 'month'}';
+        final String path;
+        if (p == 'today') {
+          final t = _day(DateTime.now());
+          path = '/api/statistics/tasks?period=custom&date_from=$t&date_to=$t';
+        } else if (const ['week', 'month', 'quarter', 'year'].contains(p)) {
+          path = '/api/statistics/tasks?period=$p';
+        } else {
+          throw Exception('period không hợp lệ');
+        }
+        final d = await ApiService.rawJson('GET', path);
+        return {'tu_ngay': d['date_from'], 'den_ngay': d['date_to'], 'tong_quan': d['summary'], 'theo_trang_thai': d['by_status'], 'theo_xe': d['by_agv']};
+      case 'get_elevators':
+        final d = await ApiService.rawJson('GET', '/api/execute/elevators');
+        return (d['elevators'] as List? ?? []).map((e) => {
+              'id': e['id'], 'ten': e['name'], 'trang_thai': e['state'], 'tang': e['floor'], 'pha': e['phase'], 'so_xe_cho': (e['queue'] as List? ?? []).length,
+            }).toList();
+    }
+    throw Exception('công cụ không có');
+  }
+
+  static String _trim(dynamic v) {
+    var t = jsonEncode(v);
+    if (t.length > 7000) t = '${t.substring(0, 7000)}…(đã cắt bớt)';
+    return t;
+  }
+
+  // ── Hỏi trợ lý ─────────────────────────────────────────────────────────────────────────────────
+  static Future<Map<String, dynamic>> _post(Map<String, dynamic> payload) async {
+    final base = await url;
+    http.Response r;
+    try {
+      r = await http
+          .post(Uri.parse('$base/ask'), headers: {'Content-Type': 'application/json'}, body: jsonEncode(payload))
+          .timeout(const Duration(seconds: 60));
+    } catch (_) {
+      throw const AssistantNetworkError();
+    }
+    Map<String, dynamic> body = {};
+    try {
+      body = jsonDecode(utf8.decode(r.bodyBytes)) as Map<String, dynamic>;
+    } catch (_) {}
+    if (r.statusCode != 200) {
+      final d = body['detail'];
+      throw AssistantError(d is String && d.isNotEmpty ? d : 'Có lỗi, thử lại sau.');
+    }
+    return body;
+  }
+
+  /// [history]: các lượt trước {role: user|assistant, text}. [onStatus]: báo công cụ đang chạy.
+  static Future<AssistantReply> ask(String question, List<Map<String, String>> history, {void Function(String)? onStatus}) async {
+    final n = DateTime.now();
+    final payload = <String, dynamic>{
+      'question': question, 'lang': 'vi', 'client': 'mobile', 'history': history,
+      'can_tools': true, 'can_actions': actionsEnabled, 'now': '${_day(n)} ${_pad(n.hour)}:${_pad(n.minute)}',
+    };
+    var body = await _post(payload);
+    var used = 0;
+    for (var i = 0; i < 4 && body['tool_calls'] is List; i++) {
+      final calls = (body['tool_calls'] as List).cast<Map>();
+      onStatus?.call(toolLabels[calls.first['name']] ?? 'Đang xem dữ liệu…');
+      used += calls.length;
+      final results = <Map<String, dynamic>>[];
+      for (final c in calls) {
+        try {
+          results.add({'result': _trim(await runTool('${c['name']}', (c['args'] as Map?) ?? {}))});
+        } catch (e) {
+          results.add({'error': 'Không lấy được dữ liệu nhà máy: ${e is ApiException ? e.message : e}'});
+        }
+      }
+      body = await _post({...payload, 'state': body['state'], 'tool_results': results});
+    }
+    final answer = '${body['answer'] ?? ''}'.trim();
+    if (answer.isEmpty) throw const AssistantError('Có lỗi, thử lại sau.');
+    final src = (body['sources'] as List? ?? []).map((s) => '${(s as Map)['title']}').toList();
+    final prop = body['proposal'] is Map ? Map<String, dynamic>.from(body['proposal'] as Map) : null;
+    return AssistantReply(answer, src, used > 0, prop);
+  }
+
+  // ── Mức 3: thẻ xác nhận ────────────────────────────────────────────────────────────────────────
+  /// Dựng kế hoạch từ đề xuất (đã kiểm tra lại ở đây). Trả null + [error] nếu không đề xuất được.
+  /// Lệnh được dựng từ các trường đã kiểm tra (xe, node, Tổ), không dùng chữ nào của AI.
+  static Future<ActionPlan> plan(Map<String, dynamic> p) async {
+    final act = '${p['action']}';
+    final id = '${p['agv_id']}'.trim();
+    if (!_agvRe.hasMatch(id)) throw const AssistantError('Đề xuất không hợp lệ.');
+    final d = await ApiService.rawJson('GET', '/api/execute/agv-list');
+    final agv = (d['agvs'] as List? ?? []).cast<Map>().firstWhere((a) => a['agv_id'] == id, orElse: () => <dynamic, dynamic>{});
+    if (agv.isEmpty) throw AssistantError('Không thấy xe "$id" trong hệ thống nên không đề xuất được.');
+    final who = await ApiService.currentOperator;
+    final operator = who.name.isEmpty ? 'Trợ lý ảo' : '${who.name} (qua trợ lý ảo)';
+    final notes = <String>[];
+    if (agv['connection'] != 'ONLINE') {
+      notes.add('Xe đang OFFLINE: lệnh sẽ nằm trong hàng đợi tới khi xe online lại (riêng dừng khẩn có thể không tới được xe).');
+    } else if (agv['is_busy'] == true || agv['running_cmd'] != null || (agv['queue_size'] ?? 0) != 0) {
+      notes.add('Xe đang bận (${agv['running_cmd'] != null ? 'đang chạy 1 lệnh, ' : ''}${agv['queue_size'] ?? 0} lệnh chờ).');
+    }
+    final state = '$id · ${agv['connection'] ?? '?'}${agv['current_node'] != null ? ' · node ${agv['current_node']}' : ''}${agv['battery'] is num ? ' · ${agv['battery']}%' : ''}';
+    Map<String, dynamic> dispatch(Map<String, dynamic> extra) =>
+        {'agv_id': id, 'session_label': 'Lệnh từ trợ lý ảo', 'operator_name': operator, if (who.id.isNotEmpty) 'operator_id': who.id, ...extra};
+
+    switch (act) {
+      case 'go_to':
+        final node = '${p['dest_node']}';
+        if (!RegExp(r'^[0-9]{1,6}$').hasMatch(node)) throw const AssistantError('Đề xuất không hợp lệ.');
+        return ActionPlan('Cho $id đi tới node $node rồi dừng', false, state, notes,
+            () => ApiService.rawJson('POST', '/api/execute/dispatch', body: dispatch({'command': 'go_to', 'dest_node': node, 'mission': 'point'}), timeout: const Duration(seconds: 15)));
+      case 'go_charge':
+        return ActionPlan('Cho $id về trạm sạc', false, state, notes,
+            () => ApiService.rawJson('POST', '/api/execute/dispatch', body: dispatch({'command': 'go_charge'}), timeout: const Duration(seconds: 15)));
+      case 'stop':
+        return ActionPlan('DỪNG KHẨN CẤP $id', true, state, notes,
+            () => ApiService.rawJson('POST', '/api/execute/dispatch', body: dispatch({'command': 'stop', 'dest_node': null}), timeout: const Duration(seconds: 15)));
+      case 'cancel_all':
+        return ActionPlan('Hủy lệnh đang chạy và toàn bộ hàng chờ của $id', true, state, notes,
+            () => ApiService.rawJson('DELETE', '/api/execute/cancel-all/${Uri.encodeComponent(id)}?by=${Uri.encodeComponent(operator)}'));
+      case 'send_to_team':
+        final team = int.tryParse('${p['team']}') ?? 0;
+        if (team < 1 || team > 999) throw const AssistantError('Đề xuất không hợp lệ.');
+        final teams = await ApiService.rawJson('GET', '/api/execute/team-nodes?map_id=${Uri.encodeComponent('${agv['map_id'] ?? ''}')}');
+        final t = (teams['teams'] as List? ?? []).cast<Map>().firstWhere((x) => '${x['team']}' == '$team', orElse: () => <dynamic, dynamic>{});
+        if (t.isEmpty) throw AssistantError('Không tìm thấy Tổ $team trên bản đồ của xe này nên không đề xuất được.');
+        final carry = agv['op_mode'] == 'carry_hook' || agv['op_mode'] == 'carry_fixed';
+        final tow = !carry && (agv['agv_type_raw'] == 'trailer' || agv['agv_type_raw'] == 'tow');
+        if (tow) {
+          return ActionPlan(
+              'Gửi $id phục vụ Tổ $team: thả hàng rỗng, lấy hàng đầy tại Tổ $team (chờ bạn xác nhận trên web khi gắn xong), đem tới điểm thả cố định rồi về trạm sạc',
+              false, state, notes,
+              () => ApiService.rawJson('POST', '/api/execute/trailer-roundtrip', body: {'agv_id': id, 'team': team}, timeout: const Duration(seconds: 15)));
+        }
+        final node = '${t['node_id']}';
+        return ActionPlan('Cho $id đi tới node $node (Tổ $team) rồi dừng', false, state, notes,
+            () => ApiService.rawJson('POST', '/api/execute/dispatch', body: dispatch({'command': 'go_to', 'dest_node': node, 'mission': 'point'}), timeout: const Duration(seconds: 15)));
+    }
+    throw const AssistantError('Đề xuất không hợp lệ.');
+  }
+}
+
+class AssistantReply {
+  final String answer;
+  final List<String> sources;
+  final bool usedLive;
+  final Map<String, dynamic>? proposal;
+  const AssistantReply(this.answer, this.sources, this.usedLive, this.proposal);
+}
+
+class ActionPlan {
+  final String text;
+  final bool danger;
+  final String state;
+  final List<String> notes;
+  final Future<dynamic> Function() run;
+  const ActionPlan(this.text, this.danger, this.state, this.notes, this.run);
+}
+
+class AssistantError implements Exception {
+  final String message;
+  const AssistantError(this.message);
+  @override
+  String toString() => message;
+}
+
+class AssistantNetworkError extends AssistantError {
+  const AssistantNetworkError()
+      : super('Không kết nối được trợ lý. Kiểm tra điện thoại có internet không; nếu vẫn lỗi, báo quản trị viên kiểm tra dịch vụ trợ lý.');
+}

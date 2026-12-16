@@ -1,6 +1,6 @@
 # Trợ lý ảo TOT ACS (Mức 1: tra cứu tài liệu)
 
-Dịch vụ nhỏ chạy trên VPS cạnh `cloud_gateway`. Nó chỉ đọc các file `.md` vận hành viết riêng trong `assistant/knowledge/` (và các file nào bạn ghi thêm vào `knowledge.txt`, hiện để trống), tìm đoạn liên quan rồi nhờ Gemini diễn đạt câu trả lời. Từ Mức 2, nó còn xem được tình trạng thật của nhà máy (xe, hàng đợi, lịch sử lệnh, thống kê, thang máy) qua các công cụ **chỉ-đọc**. Nó **không** điều khiển xe.
+Dịch vụ nhỏ chạy trên VPS cạnh `cloud_gateway`. Nó chỉ đọc các file `.md` vận hành viết riêng trong `assistant/knowledge/` (và các file nào bạn ghi thêm vào `knowledge.txt`, hiện để trống), tìm đoạn liên quan rồi nhờ Gemini diễn đạt câu trả lời. Từ Mức 2, nó còn xem được tình trạng thật của nhà máy (xe, hàng đợi, lịch sử lệnh, thống kê, thang máy) qua các công cụ **chỉ-đọc**. Từ Mức 3, nó có thể **đề xuất** thao tác; xe chỉ chạy khi người dùng bấm Xác nhận.
 
 ## Cập nhật kiến thức
 Sửa/ thêm file `.md`, commit, rồi trên VPS: `cd ~/AGV_Slam && git pull`. Trợ lý tự nạp lại (không cần khởi động lại).
@@ -54,3 +54,16 @@ Xem phần đầu `assistant.py`: `GEMINI_API_KEY`, `GEMINI_MODEL` (đổi khi G
 - Dữ liệu gửi lên bị lược: bỏ địa chỉ IP/cổng và tên người thao tác; mỗi kết quả tối đa ~7000 ký tự; tối đa 3 vòng gọi công cụ cho một câu hỏi.
 - Dữ liệu này (tên xe, node, pin, cảnh báo, ghi chú lệnh) được gửi tới Google khi trợ lý trả lời. Bậc miễn phí có thể dùng nó để cải thiện sản phẩm; nếu không chấp nhận, chuyển sang bậc trả phí hoặc tắt Mức 2 bằng cách đặt `can_tools: false` trong `assistant.js`.
 - App điện thoại chưa có (cần cài đặt công cụ tương tự phía Flutter, gọi qua gateway).
+
+## Mức 3: đề xuất thao tác (người dùng xác nhận)
+- AI **không** tự điều khiển. Khi người dùng yêu cầu rõ ràng ("cho AGV01 về sạc"), AI gọi `propose_action`; máy chủ trợ lý chỉ trả về một đề xuất đã kiểm tra (`action`, `agv_id`, `dest_node`). Trình duyệt hiện **thẻ xác nhận** (kèm trạng thái xe và cảnh báo offline/bận) và chỉ gửi lệnh khi bấm **Xác nhận**.
+- 5 thao tác: `send_to_team` (gửi xe tới Tổ N, làm đúng như nút gửi ở Bản đồ theo dõi: xe rơ-moóc/đầu kéo chạy chu trình đủ qua `trailer-roundtrip`, xe khác đi tới node của Tổ rồi dừng; thẻ ghi rõ xe sẽ làm gì), `go_to` (đi tới node rồi dừng), `go_charge` (về sạc), `stop` (dừng khẩn, thẻ màu đỏ), `cancel_all` (hủy lệnh đang chạy + hàng chờ, thẻ màu đỏ). Không có thao tác nào khác (không sửa bản đồ, không xóa xe, không đổi cấu hình, không gom nhiều Tổ).
+- Lệnh thật được dựng lại ở `assistant.js` từ các trường đã kiểm tra (tên xe `[A-Za-z0-9_-]`, node là số), không dùng chữ nào của AI. Gọi đúng các API mà trang Bản đồ theo dõi đang dùng; lịch sử lệnh ghi người gửi là "Trợ lý ảo".
+- Thẻ hết hạn sau 5 phút, bấm một lần. Máy chủ ghi nhật ký mỗi đề xuất (`journalctl -u agv-assistant | grep "Đề xuất"`).
+- Tắt Mức 3: đặt `can_actions: false` trong `assistant.js` (AI sẽ quay lại chỉ xem và chỉ dẫn).
+- Lưu ý: ai mở được trang web nhà máy đều có thể dùng nút chat, giống như họ vốn đã dùng được trang Bản đồ theo dõi. Hệ thống hiện chưa có phân quyền theo người dùng cho trợ lý.
+
+## App điện thoại
+- Màn hình **Trợ lý ảo** trong app (`MobileApp_TOT/app_tot/lib/assistant_screen.dart`, `services/assistant_service.dart`): cùng dịch vụ và cùng giao thức với web. Công cụ xem dữ liệu và thẻ xác nhận chạy trong app, gọi API nhà máy qua gateway như các màn hình khác. Địa chỉ dịch vụ mặc định `https://iot.tot360.com.vn/assistant`, đổi lúc build bằng `--dart-define=ASSISTANT_URL=...`. Tắt đề xuất thao tác: `AssistantService.actionsEnabled = false`.
+- Request có thêm `client`: `web` (mặc định) hoặc `mobile`. Với `mobile`, trợ lý được dặn hướng dẫn theo thao tác trên app và tài liệu `knowledge/dung-tren-app-dien-thoai.md` được ưu tiên; với `web` tài liệu đó bị giảm điểm.
+- Khi app điện thoại đổi giao diện/chức năng, cập nhật `knowledge/dung-tren-app-dien-thoai.md` (chỉ ghi những gì có thật trên màn hình).

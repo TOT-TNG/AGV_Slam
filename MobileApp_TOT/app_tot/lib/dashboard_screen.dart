@@ -10,6 +10,7 @@ import 'package:app_tot/history_screen.dart';
 import 'package:app_tot/agv_screen.dart';
 import 'package:app_tot/agv_activity_stats_screen.dart'; // Thêm import cho màn hình thống kê
 import 'package:app_tot/task-queue_screen.dart';
+import 'package:app_tot/assistant_screen.dart';
 import 'package:app_tot/services/alert_service.dart';
 import 'package:app_tot/services/factory_info.dart';
 import 'package:app_tot/widgets/alert_bell.dart';
@@ -216,6 +217,20 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         context,
                         MaterialPageRoute(
                           builder: (context) => const HistoryScreen(),
+                        ),
+                      );
+                    },
+                  ),
+                  _buildGridItem(
+                    context,
+                    Icons.smart_toy_outlined,
+                    'Trợ lý ảo',
+                    Colors.teal,
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => const AssistantScreen(),
                         ),
                       );
                     },
