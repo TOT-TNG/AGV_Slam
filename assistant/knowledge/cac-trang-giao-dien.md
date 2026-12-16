@@ -1,0 +1,52 @@
+# Các trang của giao diện web (bản mới, dạng kính)
+
+Menu bên trái gồm các mục dưới đây. Góc trên bên phải mọi trang có nút đổi **ngôn ngữ** (VI/EN) và công tắc **sáng/tối**. Bấm **Ctrl + K** để tìm nhanh.
+
+## Trang chủ
+
+Tổng quan hệ thống: sáu ô chỉ số (tổng nhiệm vụ, hoàn thành, thất bại, đã hủy, đang chạy, thời gian trung bình mỗi lệnh), biểu đồ nhiệm vụ theo ngày (chọn Tháng này / 7 ngày / Năm này), vòng phân bố trạng thái và thẻ trạng thái từng AGV (online/offline, vị trí node, pin). Dữ liệu tự làm mới mỗi 10 giây. Nếu tháng này chưa có nhiệm vụ nào, số liệu hiển thị của cả năm.
+
+## Bản đồ
+
+### Tạo bản đồ
+Trình chỉnh sửa bản đồ. Đặt **node**, nối bằng **đường** (có hướng một chiều/hai chiều, đường cong), cấu hình loại node (trạm sạc, chờ, giao hàng, thang máy...), nhiều **tầng** trong một bản đồ. Công cụ **Khu vực** (phím K) vẽ hình khối có chữ để đánh dấu vùng (chữ nhật, tròn, đa giác); khu vực chỉ để hiển thị và luôn nằm dưới đường và node nên không che node. Chọn nhiều khu vực bằng **Ctrl + bấm**, sau đó bấm chuột phải để **căn ngang / căn dọc** (theo khu vực chọn đầu tiên), hoặc đưa lên trên cùng / xuống dưới cùng. Với node: chọn nhiều node rồi bấm chuột phải để căn ngang/dọc. Nhớ **Lưu** trước khi rời trang. Muốn thấy khu vực trên bản đồ theo dõi và trên ứng dụng điện thoại, bản đồ phải được lưu sau khi vẽ.
+
+### Bản đồ theo dõi
+Xem xe di chuyển theo thời gian thực. Bấm vào **icon xe** để xem đường đi, trạng thái chi tiết (pin, vị trí, lệnh đang chạy) và gửi xe tới điểm, đi sạc, về khu chờ, dừng hoặc tiếp tục. Chọn bản đồ ở thanh trên; bản đồ nhiều tầng có thể xem từng tầng hoặc lưới nhiều tầng. Cảnh báo đỏ trên xe là lỗi hệ thống tự phát hiện.
+
+## Quản lý tác vụ
+
+- **Tạo tác vụ**: dựng quy trình (workflow) từ các bước (Đi đến điểm, Sạc pin, Về khu chờ, Chờ tại chỗ). Quy trình không chứa điểm đến; điểm đến chọn khi giao lệnh thật.
+- **Danh sách tác vụ**: các quy trình đã lưu; tìm kiếm, sửa tên, xóa (có hộp xác nhận).
+- **Thực hiện tác vụ**: chọn xe, chọn quy trình, xác nhận và gửi lệnh.
+- **Mô phỏng Fleet**: chạy đội xe ảo để thử nghiệm, tách riêng khỏi hệ thống thật nên không ảnh hưởng dữ liệu thật.
+
+## Quản lý AGV
+
+Thêm xe mới, đổi tên, chọn loại xe và chế độ vận hành, xóa xe không còn dùng (có hộp xác nhận). Tên xe mới được đặt tự động theo số thứ tự.
+
+## Thang máy & Cửa
+
+Theo dõi trạng thái từng thang và cửa, thông điệp gần nhất; khai báo thang trong danh mục để chọn khi vẽ bản đồ.
+
+## Nhật ký
+
+- **Lịch sử hoạt động**: từng lệnh đã chạy với xe thực hiện, điểm đến, thời gian giao/hoàn thành, trạng thái, người gửi. Lọc bằng nút trạng thái và ô tìm kiếm.
+- **Logs**: nhật ký hệ thống để tìm nguyên nhân sự cố.
+
+## Cài đặt
+
+- **Tích hợp hệ thống**: kết nối WMS/ERP/MES (khóa API, callback, ánh xạ trường dữ liệu).
+- **Kết nối Broker**: chọn kết nối cục bộ hay đám mây, kiểm tra kết nối, đặt tên nhà máy.
+
+## Thống kê
+
+Chọn khoảng thời gian (tuần, tháng, quý, năm, tùy chỉnh) và AGV: nhiệm vụ hoàn thành, thất bại/hủy, thời gian trung bình, điểm đến phổ biến.
+
+## Trợ giúp
+
+Câu hỏi thường gặp theo nhóm, ô tìm kiếm, bảng giải thích trạng thái.
+
+## Trợ lý ảo
+
+Nút chat ở góc phải dưới các trang. Hỏi cách dùng hệ thống, hoặc hỏi về tình trạng hiện tại ("xe nào đang chạy", "xe nào pin thấp", "hôm nay lệnh nào thất bại", "thang máy đang ở đâu"). Trợ lý chỉ xem, không điều khiển được xe: không gửi hay hủy lệnh. Muốn làm việc đó, thao tác ở trang tương ứng (Bản đồ theo dõi, Thực hiện tác vụ).

@@ -1,0 +1,5 @@
+# Trợ lý CHỈ đọc các file .md viết riêng cho người vận hành trong thư mục assistant/knowledge/.
+# Tài liệu thiết kế / giao thức / kiến trúc / cơ sở dữ liệu là tài liệu mật: KHÔNG liệt kê ở đây.
+#
+# Cần đưa thêm một tài liệu có sẵn trong repo vào kho? Ghi đường dẫn (tính từ thư mục gốc repo) ở dòng dưới,
+# mỗi file một dòng. Chỉ thêm tài liệu dành cho người vận hành, không có mật khẩu/khóa/thông tin thiết kế.

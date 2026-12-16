@@ -1,0 +1,83 @@
+# Câu hỏi thường gặp (trang Trợ giúp)
+
+Nguồn: trang **Trợ giúp** của giao diện web.
+
+## Bắt đầu — Giao diện, ngôn ngữ, tìm kiếm
+
+### Đổi ngôn ngữ hoặc giao diện sáng/tối ở đâu?
+
+Dùng nút **ngôn ngữ** (VI / EN) và công tắc **sáng / tối** ở góc trên bên phải của mọi trang. Lựa chọn được nhớ cho lần mở sau.
+
+### Tìm nhanh một tác vụ, AGV hay node thế nào?
+
+Bấm vào ô tìm kiếm hoặc nhấn **Ctrl** + **K**. Gõ vài chữ, hệ thống gợi ý những mục có thật trong trang (tên tác vụ, AGV, node…). Chọn một gợi ý để lọc ngay.
+
+## Bản đồ — Vẽ node, đường, vùng
+
+### Tạo bản đồ và thêm node, đường đi như thế nào?
+
+
+- Vào **Bản đồ → Tạo bản đồ**.
+- Chọn công cụ node để đặt điểm, công cụ đường để nối hai node.
+- Chọn một node để cấu hình: loại (trạm sạc, chờ, giao hàng…), tổ, hành động khi tới nơi.
+- Lưu bản đồ trước khi rời trang.
+
+### Làm sao cấm một loại xe đi vào một khu vực?
+
+Trong cấu hình node, chọn **loại AGV được phép**. Xe không thuộc loại đó sẽ bị cấm cứng khỏi node này khi hệ thống tìm đường.
+
+## Tác vụ — Tạo, giao và theo dõi lệnh
+
+### Tạo một quy trình (workflow) tác vụ như thế nào?
+
+
+- Vào **Quản lý tác vụ → Tạo tác vụ**.
+- Bấm các hành động ở thư viện bên trái (Đi đến điểm, Sạc pin, Về khu chờ, Chờ tại chỗ) hoặc dùng một bộ mẫu nhanh.
+- Bấm từng bước để chỉnh tốc độ, thời gian chờ, ghi chú và mức ưu tiên.
+- Đặt tên rồi bấm **Lưu quy trình**. Quy trình xuất hiện ở **Danh sách tác vụ**.
+
+### Quy trình đã lưu có chứa điểm đến không?
+
+Không. Quy trình chỉ lưu các bước và thông số; điểm đến được chọn khi bạn giao lệnh thật cho một AGV. Nhờ vậy cùng một quy trình dùng lại cho nhiều xe và nhiều bản đồ.
+
+### Giao lệnh trực tiếp cho một xe thế nào?
+
+Mở **Bản đồ theo dõi**, bấm vào **icon xe** trên bản đồ để xem đường đi và trạng thái chi tiết (pin, vị trí, lệnh đang chạy), rồi gửi xe tới một điểm hoặc một tổ.
+
+## AGV — Xe, hàng đợi, lỗi
+
+### Xe đang offline thì lệnh đã giao có mất không?
+
+Không. Lệnh được giữ trong hàng đợi (lưu cả khi khởi động lại hệ thống). Khi xe online trở lại, nó tiếp tục làm nốt các lệnh còn lại.
+
+### Trên bản đồ xe hiện cảnh báo đỏ, tôi làm gì?
+
+Đó là lỗi hệ thống tự phát hiện (ví dụ mã lỗi từ xe, kẹt đường, va chạm). Bấm vào xe để đọc nội dung cảnh báo, xử lý ngoài hiện trường rồi đưa xe về trạng thái bình thường. Chi tiết nằm ở **Nhật ký → Logs**.
+
+### Làm sao thêm hoặc sửa thông tin một AGV?
+
+Vào **Quản lý AGV**. Tại đây bạn thêm xe mới, đổi tên, chọn loại xe và chế độ vận hành, hoặc xóa xe không còn dùng (có hộp xác nhận trước khi xóa).
+
+## Thang máy & Cửa — Đi nhiều tầng, cổng
+
+### Xe đi sang tầng khác bằng thang máy như thế nào?
+
+Hệ thống tự điều phối: xe tới cửa thang, gọi thang, vào khi thang sẵn sàng rồi ra ở tầng đích. Trạng thái từng thang và cửa theo dõi tại **Thang máy & Cửa**.
+
+### Thang máy báo lỗi, xe bị kẹt giữa đường?
+
+Mở **Thang máy & Cửa** để xem thang đang ở trạng thái nào và thông điệp gần nhất. Xử lý thang trước; sau khi thang hoạt động lại, xe sẽ tiếp tục hành trình mà không cần giao lại lệnh.
+
+## Nhật ký & Thống kê — Lịch sử, biểu đồ, báo cáo
+
+### Xem lại lịch sử các lệnh đã chạy ở đâu?
+
+**Nhật ký → Lịch sử hoạt động** liệt kê từng lệnh với xe thực hiện, điểm đến, thời gian giao/hoàn thành, trạng thái và người gửi lệnh. Dùng các nút trạng thái và ô tìm kiếm để lọc.
+
+### Đọc biểu đồ trong trang Thống kê thế nào?
+
+Chọn khoảng thời gian (Tuần, Tháng, Quý, Năm hoặc tùy chỉnh) và, nếu cần, một AGV. Biểu đồ cột cho số nhiệm vụ hoàn thành, đường cho thất bại/hủy; vòng tròn cho tỉ lệ trạng thái. Rê chuột vào khối để xem chi tiết.
+
+### Thử nghiệm mà không ảnh hưởng hệ thống thật?
+
+Dùng **Quản lý tác vụ → Mô phỏng Fleet**. Mô phỏng chạy tách riêng khỏi hệ thống thật nên không ghi vào dữ liệu thật. Cần chuẩn bị môi trường mô phỏng riêng; hỏi quản trị viên nếu chưa có.
