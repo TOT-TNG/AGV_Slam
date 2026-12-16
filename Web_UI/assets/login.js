@@ -371,18 +371,6 @@
                 window.location.assign(HOME);
             }
 
-            // the home page is rendered by a Dash callback, so wait until its sidebar exists
-            function waitForSidebar(timeout) {
-                return new Promise((resolve) => {
-                    const t0 = Date.now();
-                    (function check() {
-                        const side = document.querySelector('.sidebar');
-                        if (side || Date.now() - t0 > timeout) resolve(side);
-                        else setTimeout(check, 40);
-                    })();
-                });
-            }
-
             async function rollTransition() {
                 if (reduced || !card.animate) { openHome(); return; }
 
@@ -431,9 +419,6 @@
                         run(wheel, [{ opacity: 0, transform: 'scale(1.6)' }, { opacity: 1, transform: 'scale(1)' }], 300, 'ease-out', 320),
                     ]);
 
-                    openHome();
-                    navigated = true;
-
                     // 2. it rolls to the left; whole turns so the logo lands upright
                     const turns = Math.max(1, Math.round((fromX - toX) / (2 * Math.PI * R)));
                     const rollEase = 'cubic-bezier(.55,.05,.35,1)';
@@ -442,31 +427,14 @@
                         run(wheel, [{ opacity: 1, transform: 'rotate(0deg)' }, { opacity: 1, transform: `rotate(${-360 * turns}deg)` }], 760, rollEase),
                     ]);
 
-                    // keep turning if the server is still building the home page
-                    const idle = wheel.animate([{ opacity: 1, transform: 'rotate(0deg)' }, { opacity: 1, transform: 'rotate(-360deg)' }],
-                                               { duration: 1100, iterations: Infinity });
-                    const side = await waitForSidebar(8000);
-                    idle.cancel();
-                    if (!side) return;
-
-                    // 3. it opens up into the side menu
-                    const width = side.getBoundingClientRect().width;
-                    const color = currentTheme === 'day' ? '#1b2a48' : getComputedStyle(cover).getPropertyValue('--right-bg-1').trim();
-                    await Promise.all([
-                        run(roll, [{ ...arrived, backgroundColor: color }, { ...box(0, 0, width, window.innerHeight, 0), backgroundColor: color }], 520, 'cubic-bezier(.75,0,.2,1)'),
-                        run(wheel, [{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(.4)' }], 260, 'ease-in'),
-                    ]);
-
-                    document.body.classList.add('tot-enter');
-                    setTimeout(() => document.body.classList.remove('tot-enter'), 1200);
-                    await Promise.all([
-                        run(cover, [{ opacity: 1 }, { opacity: 0 }], 300, 'ease'),
-                        run(roll, [{ opacity: 1 }, { opacity: 0 }], 300, 'ease'),
-                    ]);
+                    // 3. the home page picks it up from here: same wheel, same spot, and opens it into the side menu
+                    try { sessionStorage.setItem('totRoll', JSON.stringify({ cy, t: Date.now() })); } catch (e) {}
+                    navigated = true;
+                    openHome();
+                    await new Promise((resolve) => setTimeout(resolve, 6000));   // the page unloads before this ends; keeps the wheel on screen meanwhile
                 } finally {
-                    if (!navigated) openHome();
-                    cover.remove();
-                    roll.remove();
+                    if (!navigated) { openHome(); }
+                    if (!navigated) { cover.remove(); roll.remove(); }
                 }
             }
 

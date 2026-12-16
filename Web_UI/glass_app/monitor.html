@@ -2,6 +2,14 @@
 <html class="dark" lang="vi">
 <head>
 <meta charset="utf-8"/>
+<script>
+(function () {
+  const q = new URLSearchParams(location.search);
+  const kept = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+  if (!q.has('lang')) { q.set('lang', kept('glassLang') === 'en' ? 'en' : 'vi'); if (!q.has('view')) q.set('view', 'monitor'); try { history.replaceState(null, '', '?' + q); } catch (e) {} }
+  document.documentElement.dataset.theme = (q.get('theme') || kept('glassTheme')) === 'day' ? 'day' : 'night';
+})();
+</script>
 <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
 <title id="page-title">Thực hiện nhiệm vụ</title>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet"/>

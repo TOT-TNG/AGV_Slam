@@ -6422,7 +6422,6 @@ setTimeout(()=>{ panX=wrap.clientWidth/2; panY=wrap.clientHeight/2; applyTransfo
   const fitAll = fitView;
   fitView = () => { fitAll(); applyTransform(); };   // leave room for the floating tool dock
   $('btn-fit').onclick = fitView;
-  setTimeout(() => { $('map-select').value = 'demo'; loadMap('demo'); }, 150);
 })();
 </script>
 
@@ -6774,6 +6773,12 @@ setTimeout(()=>{ panX=wrap.clientWidth/2; panY=wrap.clientHeight/2; applyTransfo
 .zbtns { display: flex; gap: 6px; }
 .zitem { display: flex; align-items: center; gap: 10px; width: 100%; margin-bottom: 6px; padding: 9px 11px; border: 0; border-radius: 12px; background: var(--inset-bg); color: var(--text-heading); font-weight: 600; font-size: 13px; text-align: left; cursor: pointer; }
 .zitem i { width: 14px; height: 14px; border-radius: 4px; flex: none; }
+.zgrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.zgrid.two { grid-template-columns: 1fr 1fr; }
+.zgrid button { height: 34px; border: 0; border-radius: 10px; background: var(--inset-bg); color: var(--text-heading); font-weight: 600; font-size: 12px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+.zgrid button:hover:not(:disabled) { background: var(--teal-gradient); color: #fff; }
+.zgrid button:disabled { opacity: .35; cursor: not-allowed; }
+.zgrid svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .znote { padding: 10px 12px; border-radius: 12px; background: var(--inset-bg); font-size: 12px; font-weight: 500; line-height: 1.6; color: var(--text-body); }
 </style>
 <script id="zones">
@@ -6786,7 +6791,7 @@ setTimeout(()=>{ panX=wrap.clientWidth/2; panY=wrap.clientHeight/2; applyTransfo
   const KINDS = [['rect', T('Chữ nhật', 'Rectangle'), '<rect x="3" y="5" width="18" height="14" rx="2"/>'],
     ['ellipse', T('Tròn', 'Ellipse'), '<ellipse cx="12" cy="12" rx="9" ry="8"/>'],
     ['poly', T('Đa giác', 'Polygon'), '<path d="M4 6h10l6 6-3 7H4z"/>']];
-  let kind = 'rect', selZone = null, draft = null, drag = null, clip = null, lastPt = null, lastColor = COLORS[0];
+  let multi = new Set(); let kind = 'rect', selZone = null, draft = null, drag = null, clip = null, lastPt = null, lastColor = COLORS[0];
 
   state.zones = state.zones || [];
   const make = (tag, attrs, parent) => { const el = document.createElementNS(NS, tag); for (const k in attrs) el.setAttribute(k, attrs[k]); if (parent) parent.appendChild(el); return el; };
@@ -6797,6 +6802,7 @@ setTimeout(()=>{ panX=wrap.clientWidth/2; panY=wrap.clientHeight/2; applyTransfo
   const zid = () => 'z' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   const inFloor = () => (state.zones || []).filter(nodeInCurFloor);
   const current = () => inFloor().find((z) => z.id === selZone) || null;
+  const sel = () => inFloor().filter((z) => multi.has(z.id));
   const copy = (o) => JSON.parse(JSON.stringify(o));
 
   window.zoneBounds = (z) => {
@@ -6839,8 +6845,9 @@ setTimeout(()=>{ panX=wrap.clientWidth/2; panY=wrap.clientHeight/2; applyTransfo
     if (activeTool !== 'zone') return;
     const r = 5.5 / zoom, line = { fill: 'none', stroke: '#0ea5e9', 'stroke-width': 1.5, 'vector-effect': 'non-scaling-stroke', 'stroke-dasharray': '5 4', 'pointer-events': 'none' };
     const handle = (x, y, name, i, cursor, size) => { const c = make('circle', { cx: x, cy: y, r: size || r, 'data-handle': name, 'data-i': i }, ui); if (cursor) c.style.cursor = cursor; };
-    const z = current();
-    if (z && !draft) {
+    const z = current(), grp = sel();
+    if (grp.length > 1 && !draft) grp.forEach((o) => outline(o, line, ui));
+    if (z && !draft && grp.length < 2) {
       outline(z, line, ui);
       if (z.shape === 'poly') {
         z.points.forEach((p, i) => {
@@ -6860,8 +6867,15 @@ setTimeout(()=>{ panX=wrap.clientWidth/2; panY=wrap.clientHeight/2; applyTransfo
     } else if (draft) outline(draft, line, ui);
   }
 
+  function toggle(id) {
+    if (multi.has(id)) { multi.delete(id); selZone = multi.size ? [...multi].pop() : null; }
+    else { multi.add(id); selZone = id; }
+    selNodes.clear(); selEdges.clear();
+    renderAll(); updateProps();
+  }
   function select(id) {
     selZone = id;
+    multi = new Set(id ? [id] : []);
     selNodes.clear(); selEdges.clear();
     renderAll(); updateProps();
   }
@@ -6873,9 +6887,11 @@ setTimeout(()=>{ panX=wrap.clientWidth/2; panY=wrap.clientHeight/2; applyTransfo
     const box = $id('zn-text'); if (box) box.focus();
   }
   async function remove() {
-    if (!current() || !await glassDelete(['Xóa khu vực này?','Delete this zone?'], ['Có thể hoàn tác bằng Ctrl+Z.','You can undo this with Ctrl+Z.'])) return;
+    const g = sel();
+    if (!g.length || !await glassDelete(g.length > 1 ? [`Xóa ${g.length} khu vực?`, `Delete ${g.length} zones?`] : ['Xóa khu vực này?','Delete this zone?'], ['Có thể hoàn tác bằng Ctrl+Z.','You can undo this with Ctrl+Z.'])) return;
     saveSnapshot();
-    state.zones = state.zones.filter((z) => z.id !== selZone);
+    const gone = new Set(g.map((o) => o.id));
+    state.zones = state.zones.filter((z) => !gone.has(z.id));
     select(null);
   }
   function paste(at) {
@@ -6888,12 +6904,35 @@ setTimeout(()=>{ panX=wrap.clientWidth/2; panY=wrap.clientHeight/2; applyTransfo
     select(z.id);
   }
   const duplicate = () => { const z = current(); if (z) { clip = copy(z); paste(null); } };
+  // zones live in a layer UNDER the edges and nodes, so no order below can ever cover a node
   function order(toFront) {
-    const z = current(); if (!z) return;
+    const g = sel(); if (!g.length) return;
     saveSnapshot();
-    state.zones = state.zones.filter((o) => o !== z);
-    if (toFront) state.zones.push(z); else state.zones.unshift(z);
+    const ids = new Set(g.map((o) => o.id));
+    const rest = state.zones.filter((o) => !ids.has(o.id)), mine = state.zones.filter((o) => ids.has(o.id));
+    state.zones = toFront ? rest.concat(mine) : mine.concat(rest);
     renderAll();
+  }
+  function step(dir) {
+    const g = sel(); if (!g.length) return;
+    saveSnapshot();
+    const ids = new Set(g.map((o) => o.id)), arr = inFloor().slice();
+    if (dir > 0) { for (let i = arr.length - 2; i >= 0; i--) if (ids.has(arr[i].id) && !ids.has(arr[i + 1].id)) [arr[i], arr[i + 1]] = [arr[i + 1], arr[i]]; }
+    else { for (let i = 1; i < arr.length; i++) if (ids.has(arr[i].id) && !ids.has(arr[i - 1].id)) [arr[i], arr[i - 1]] = [arr[i - 1], arr[i]]; }
+    state.zones = state.zones.filter((z) => !nodeInCurFloor(z)).concat(arr);
+    renderAll();
+  }
+  // like nodes: Căn ngang = same row, Căn dọc = same column, using the first zone picked as the reference
+  function arrange(mode) {
+    const g = sel(); if (g.length < 2) return;
+    const ref = state.zones.find((z) => z.id === [...multi][0]) || g[0], rb = zoneBounds(ref);
+    saveSnapshot();
+    g.forEach((z) => {
+      if (z === ref) return;
+      const b = zoneBounds(z);
+      if (mode === 'h') shift(z, 0, rb.y + rb.h / 2 - (b.y + b.h / 2)); else shift(z, rb.x + rb.w / 2 - (b.x + b.w / 2), 0);
+    });
+    renderAll(); updateProps();
   }
   function finishPoly() {
     const d = draft; draft = null;
@@ -6926,8 +6965,10 @@ setTimeout(()=>{ panX=wrap.clientWidth/2; panY=wrap.clientHeight/2; applyTransfo
     }
     const hit = !ev.shiftKey && under(ev, '[data-zid]');
     if (hit) {
-      if (selZone !== hit.dataset.zid) select(hit.dataset.zid);
-      drag = { type: 'move', from: p, orig: copy(current()), moved: false };
+      const id = hit.dataset.zid;
+      if (ev.ctrlKey || ev.metaKey) return toggle(id);
+      if (!multi.has(id)) select(id); else selZone = id;
+      drag = { type: 'move', from: p, origs: new Map(sel().map((o) => [o.id, copy(o)])), moved: false };
       return;
     }
     if (selZone) { select(null); if (kind === 'poly') return; }   // this click only deselects
@@ -6948,7 +6989,8 @@ setTimeout(()=>{ panX=wrap.clientWidth/2; panY=wrap.clientHeight/2; applyTransfo
     if (!z) return;
     if (drag.type === 'move') {
       if (!drag.moved) { if (Math.hypot(p.x - drag.from.x, p.y - drag.from.y) * zoom < 4) return; saveSnapshot(); drag.moved = true; }
-      Object.assign(z, copy(drag.orig)); shift(z, snap(p.x - drag.from.x), snap(p.y - drag.from.y));
+      const dx = snap(p.x - drag.from.x), dy = snap(p.y - drag.from.y);
+      for (const o of sel()) { Object.assign(o, copy(drag.origs.get(o.id))); shift(o, dx, dy); }
     } else if (drag.type === 'vertex') z.points[drag.i] = [x, y];
     else {
       const b = drag.b, d = drag.dir;
@@ -6989,11 +7031,15 @@ setTimeout(()=>{ panX=wrap.clientWidth/2; panY=wrap.clientHeight/2; applyTransfo
     const h = under(ev, '[data-handle="vertex"]'), z0 = current();
     if (h && z0 && z0.points.length > 3) { saveSnapshot(); z0.points.splice(+h.dataset.i, 1); return renderZones(); }
     const hit = under(ev, '[data-zid]');
-    if (hit) select(hit.dataset.zid);
+    if (hit && !multi.has(hit.dataset.zid)) select(hit.dataset.zid);
     const where = worldPt(ev.clientX, ev.clientY);
-    const items = hit
+    const many = hit && sel().length > 1;
+    const items = many
+      ? [[T('↔ Căn ngang', 'Align horizontally'), () => arrange('h')], [T('↕ Căn dọc', 'Align vertically'), () => arrange('v')],
+        [T('Đưa lên trên cùng', 'Bring to front'), () => order(true)], [T('Đưa xuống dưới cùng', 'Send to back'), () => order(false)], [T('Xóa khu vực', 'Delete zones'), remove, 'danger']]
+      : hit
       ? [[T('Sửa chữ', 'Edit text'), () => $id('zn-text').focus()], [T('Nhân đôi', 'Duplicate'), duplicate], [T('Sao chép', 'Copy'), () => { clip = copy(current()); }],
-        [T('Đưa lên trên', 'Bring to front'), () => order(true)], [T('Đưa xuống dưới', 'Send to back'), () => order(false)], [T('Xóa khu vực', 'Delete zone'), remove, 'danger']]
+        [T('Đưa lên trên cùng', 'Bring to front'), () => order(true)], [T('Lên một lớp', 'Forward'), () => step(1)], [T('Xuống một lớp', 'Backward'), () => step(-1)], [T('Đưa xuống dưới cùng', 'Send to back'), () => order(false)], [T('Xóa khu vực', 'Delete zone'), remove, 'danger']]
       : clip ? [[T('Dán vào đây', 'Paste here'), () => paste(where)]] : [];
     if (!items.length) return;
     const menu = $id('zone-menu');
@@ -7020,12 +7066,14 @@ setTimeout(()=>{ panX=wrap.clientWidth/2; panY=wrap.clientHeight/2; applyTransfo
     else if (ctrl && k.toLowerCase() === 'd') duplicate();
     else if (ctrl && k.toLowerCase() === 'a') { /* nodes are not selectable with this tool */ }
     else if (k === 'Delete' || k === 'Backspace') { if (draft) { draft.points.pop(); if (!draft.points.length) draft = null; renderUi(); } else remove(); }
+    else if (k === ']' ) order(true)
+    else if (k === '[') order(false)
     else if (k === 'Escape') { if (draft) { draft = null; drag = null; renderZones(); } else select(null); }
     else if (k === 'Enter') { if (draft) finishPoly(); else if (z) $id('zn-text').focus(); }
     else if (z && k.startsWith('Arrow')) {
       if (!ev.repeat) saveSnapshot();
       const s = ev.shiftKey ? 20 : 2;
-      shift(z, k === 'ArrowLeft' ? -s : k === 'ArrowRight' ? s : 0, k === 'ArrowUp' ? -s : k === 'ArrowDown' ? s : 0);
+      for (const o of sel()) shift(o, k === 'ArrowLeft' ? -s : k === 'ArrowRight' ? s : 0, k === 'ArrowUp' ? -s : k === 'ArrowDown' ? s : 0);
       renderZones();
     } else used = false;
     if (used) { ev.preventDefault(); ev.stopImmediatePropagation(); }
@@ -7060,8 +7108,23 @@ setTimeout(()=>{ panX=wrap.clientWidth/2; panY=wrap.clientHeight/2; applyTransfo
   panel.id = 'props-zone'; panel.hidden = true;
   $id('props-legend').before(panel);
   const seg = (key, opts, z) => `<div class="zseg" data-key="${key}">${opts.map(([v, l]) => `<button type="button" data-v="${v}" class="${String(z[key]) === String(v) ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+  function arrangeHtml(n) {
+    return `<div class="zfield"><span>${T('Thứ tự lớp', 'Layer order')}</span>
+        <div class="zgrid two"><button type="button" data-ord="front">${T('Lên trên cùng', 'Bring to front')}</button><button type="button" data-ord="back">${T('Xuống dưới cùng', 'Send to back')}</button>
+        <button type="button" data-ord="up">${T('Lên một lớp', 'Forward')}</button><button type="button" data-ord="down">${T('Xuống một lớp', 'Backward')}</button></div>
+        <small style="display:block;margin-top:6px;color:var(--text-muted);font-size:11.5px">${T('Node và đường luôn nằm trên khu vực, không bao giờ bị che.', 'Nodes and edges always sit above zones and are never covered.')}</small></div>`;
+  }
+  function bindArrange() {
+    panel.querySelectorAll('[data-ord]').forEach((b) => { b.onclick = () => { const o = b.dataset.ord; if (o === 'front') order(true); else if (o === 'back') order(false); else step(o === 'up' ? 1 : -1); }; });
+  }
   function zonePanel() {
     const z = current();
+    if (z && sel().length > 1) {
+      panel.innerHTML = `<div class="znote">${T('Đã chọn', 'Selected')} <b>${sel().length}</b> ${T('khu vực. Kéo để di chuyển cùng lúc; Ctrl+bấm để thêm/bớt; chuột phải để căn ngang/dọc.', 'zones. Drag to move them together; Ctrl+click to add or remove; right-click to align.')}</div><div style="height:14px"></div>`
+        + arrangeHtml(sel().length) + `<div class="zbtns"><button type="button" class="props-btn danger" id="zn-del">${T('Xóa', 'Delete')} ${sel().length}</button></div>`;
+      bindArrange(); $id('zn-del').onclick = remove;
+      return;
+    }
     if (!z) {
       const list = inFloor();
       panel.innerHTML = `<div class="znote">${T('Chọn hình ở góc phải bản đồ rồi vẽ. Bấm vào khu vực để sửa chữ, màu, kích thước. Ở công cụ Chọn, bấm đúp vào khu vực để sửa.', 'Pick a shape at the top right of the map and draw. Click a zone to edit it. With the select tool, double-click a zone to edit it.')}</div>`
@@ -7071,7 +7134,7 @@ setTimeout(()=>{ panX=wrap.clientWidth/2; panY=wrap.clientHeight/2; applyTransfo
         b.type = 'button'; b.className = 'zitem';
         b.innerHTML = `<i style="background:${o.color}"></i>`;
         b.append(o.text.split('\n')[0] || T('(chưa đặt tên)', '(no name)'));
-        b.onclick = () => select(o.id);
+        b.onclick = (e) => (e.ctrlKey || e.metaKey ? toggle(o.id) : select(o.id));
         panel.appendChild(b);
       });
       return;
@@ -7083,6 +7146,7 @@ setTimeout(()=>{ panX=wrap.clientWidth/2; panY=wrap.clientHeight/2; applyTransfo
       <div class="zfield"><span>${T('Màu', 'Colour')}</span><div class="zsw">${COLORS.map((c) => `<button type="button" data-c="${c}" style="background:${c}" class="${c === z.color ? 'on' : ''}" title="${c}"></button>`).join('')}<label title="${T('Màu khác', 'Other colour')}"><input type="color" id="zn-color" value="${z.color}"></label></div></div>
       <div class="zfield"><span>${T('Kiểu hình', 'Style')}</span>${seg('style', [['fill', T('Nền mờ', 'Filled')], ['dashed', T('Viền đứt', 'Dashed')], ['text', T('Chỉ chữ', 'Text only')]], z)}</div>
       <div class="zfield" ${z.style === 'fill' ? '' : 'hidden'}><span>${T('Độ đậm nền', 'Fill strength')}</span><input type="range" id="zn-fill" min="0.05" max="0.6" step="0.01" value="${z.fill}"></div>
+      ${arrangeHtml(1)}
       <div class="zbtns"><button type="button" class="props-btn" id="zn-dup">${T('Nhân đôi', 'Duplicate')}</button><button type="button" class="props-btn danger" id="zn-del">${T('Xóa', 'Delete')}</button></div>`;
     // one undo step per editing session of a control, however many keystrokes
     const live = (el, key, read) => {
@@ -7098,6 +7162,7 @@ setTimeout(()=>{ panX=wrap.clientWidth/2; panY=wrap.clientHeight/2; applyTransfo
     const change = (key, v) => { const t = current(); if (!t) return; saveSnapshot(); t[key] = v; if (key === 'color') lastColor = v; renderZones(); zonePanel(); };
     panel.querySelectorAll('.zseg button').forEach((b) => { b.onclick = () => { const key = b.parentElement.dataset.key; change(key, key === 'size' ? +b.dataset.v : b.dataset.v); }; });
     panel.querySelectorAll('.zsw button').forEach((b) => { b.onclick = () => change('color', b.dataset.c); });
+    bindArrange();
     $id('zn-dup').onclick = duplicate;
     $id('zn-del').onclick = remove;
   }
@@ -7106,7 +7171,7 @@ setTimeout(()=>{ panX=wrap.clientWidth/2; panY=wrap.clientHeight/2; applyTransfo
   setTool = function (t) {
     baseSetTool(t);
     draft = null; drag = null;
-    if (t !== 'zone') { selZone = null; $id('props-legend').style.display = ''; }
+    if (t !== 'zone') { selZone = null; multi = new Set(); $id('props-legend').style.display = ''; }
     else { selNodes.clear(); selEdges.clear(); $id('sb-tool').textContent = T('Công cụ: Khu vực', 'Tool: Zone'); $id('canvas-wrap').style.cursor = 'crosshair'; }
     showBar(); renderAll(); updateProps();
   };
@@ -7121,7 +7186,7 @@ setTimeout(()=>{ panX=wrap.clientWidth/2; panY=wrap.clientHeight/2; applyTransfo
     ['btn-apply', 'btn-delete-sel'].forEach((i) => { $id(i).style.display = 'none'; });
     const z = current();
     $id('props-title').textContent = T('Khu vực', 'Zone');
-    $id('props-sub').textContent = z ? (z.text.split('\n')[0] || T('(chưa đặt tên)', '(no name)')) : T('Hình khối đánh dấu khu vực', 'Shapes that mark areas');
+    $id('props-sub').textContent = sel().length > 1 ? `${sel().length} ${T('khu vực', 'zones')}` : z ? (z.text.split('\n')[0] || T('(chưa đặt tên)', '(no name)')) : T('Hình khối đánh dấu khu vực', 'Shapes that mark areas');
     $id('props-header').style.setProperty('--dot', z ? z.color : 'var(--teal-mid)');
     zonePanel();
   };

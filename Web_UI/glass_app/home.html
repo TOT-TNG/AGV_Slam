@@ -1528,6 +1528,60 @@
 <link rel="stylesheet" href="/app/glass_night.css">
 <link rel="stylesheet" href="/app/glass_lang.css">
 <script>window.TMLINK = { 'Tạo tác vụ': '/app/taskcreate.html', 'Danh sách tác vụ': '/app/tasklist.html', 'Thực hiện tác vụ': '/app/monitor.html', 'Mô phỏng Fleet': '/app/simfleet.html' };</script>
+<script>
+/* arriving from the login screen: the wheel that rolled left is still on screen; open it into the side menu */
+(function () {
+  let d = null;
+  try { d = JSON.parse(sessionStorage.getItem('totRoll') || 'null'); sessionStorage.removeItem('totRoll'); } catch (e) {}
+  if (!d || Date.now() - d.t > 20000 || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
+  let day = false;
+  try { day = (new URLSearchParams(location.search).get('theme') || localStorage.getItem('glassTheme')) === 'day'; } catch (e) {}
+  const css = document.createElement('style');
+  css.textContent = 'html,body{overflow:hidden!important}#totov{position:fixed;inset:0;z-index:99999;background-color:' + (day ? '#e0f2fe' : '#050b18') + ';background-image:' + (day ? 'linear-gradient(135deg,#dbeafe,#f1f5f9)' : 'radial-gradient(circle at 18% 20%,rgba(6,182,212,.16),transparent 48%),radial-gradient(circle at 84% 82%,rgba(37,99,235,.18),transparent 48%)') + '}'
+    + '#totov .w{position:absolute;left:40px;top:' + (d.cy - 75) + 'px;width:150px;height:150px;border-radius:50%;box-sizing:border-box;border:13px solid #101828;background:' + (day ? '#fff' : '#0e1e3a') + ';display:flex;align-items:center;justify-content:center;box-shadow:0 24px 60px -18px rgba(0,0,0,.55)}'
+    + '#totov .w::before{content:"";position:absolute;inset:8px;border-radius:50%;border:4px dashed ' + (day ? '#2563eb' : '#22d3ee') + '}'
+    + '#totov .w img{width:62px;height:62px;border-radius:16px;background:#fff;padding:6px;object-fit:contain}';
+  const ov = document.createElement('div');
+  ov.id = 'totov'; ov.innerHTML = '<div class="w"><img src="/assets/icon.png" alt=""></div>';
+  document.documentElement.append(css, ov);
+  document.documentElement.style.overflow = 'hidden';      // the cards start 22px low; no scrollbar flicker
+  const done = () => { ov.remove(); css.remove(); document.documentElement.style.overflow = ''; };
+  const open = () => {
+    const side = document.getElementById('sidebar'), main = document.querySelector('main'), w = ov.firstChild;
+    if (!side || !main) return done();
+    const R = side.getBoundingClientRect(), E = 'cubic-bezier(.2,.8,.2,1)';
+    const go = (el, fr, o) => el.animate(fr, Object.assign({ fill: 'both' }, o));
+    const T1 = 520;                                    // the wheel has grown into the side menu
+    // 1. the wheel opens up into the side menu
+    const wheelBg = day ? '#ffffff' : '#0e1e3a', panelBg = day ? '#bcd3cd' : '#1b3366';
+    const panel = document.createElement('div');
+    panel.style.cssText = 'position:absolute;overflow:hidden;box-shadow:0 24px 60px -18px rgba(0,0,0,.55)';
+    ov.insertBefore(panel, w);
+    go(panel, [{ left: '40px', top: (d.cy - 75) + 'px', width: '150px', height: '150px', borderRadius: '75px', backgroundColor: wheelBg },
+               { left: R.left + 'px', top: R.top + 'px', width: R.width + 'px', height: R.height + 'px', borderRadius: '28px', backgroundColor: panelBg }],
+       { duration: T1, easing: 'cubic-bezier(.75,0,.2,1)' });
+    go(w, [{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(.4)' }], { duration: 260, easing: 'ease-in' });
+    // 2. the real page waits behind it, then appears piece by piece
+    const hold = (el, fr, o) => go(el, fr, Object.assign({ easing: E }, o));
+    hold(side, [{ opacity: 0 }, { opacity: 1 }], { duration: 300, delay: T1 });
+    const items = [...side.querySelectorAll('.brand-header, .nav-group-label, .nav-item:not([data-parent]), .sidebar-bottom')];
+    items.forEach((el, i) => hold(el, [{ opacity: 0, transform: 'translateX(-16px)' }, { opacity: 1, transform: 'none' }], { duration: 400, delay: T1 + 40 + i * 35 }));
+    const bar = main.querySelector('header');
+    if (bar) hold(bar, [{ opacity: 0, transform: 'translateY(-100%)' }, { opacity: 1, transform: 'none' }], { duration: 450, delay: T1 + 120 });
+    const cards = [];
+    [...main.children].forEach((c) => { if (c === bar) return; (getComputedStyle(c).display === 'grid' ? [...c.children] : [c]).forEach((x) => cards.push(x)); });
+    cards.forEach((el, i) => hold(el, [{ opacity: 0, transform: 'translateY(22px)' }, { opacity: 1, transform: 'none' }], { duration: 550, delay: T1 + 300 + i * 90 }));
+    // the cover and the panel dissolve over the page that is building up underneath
+    go(panel, [{ opacity: 1 }, { opacity: 0 }], { duration: 300, delay: T1, easing: 'ease' });
+    ov.style.transition = 'opacity 320ms ease ' + T1 + 'ms';
+    requestAnimationFrame(() => { ov.style.opacity = '0'; });
+    setTimeout(done, T1 + 300 + cards.length * 90 + 700);
+  };
+  const start = () => requestAnimationFrame(() => requestAnimationFrame(open));
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+  setTimeout(done, 5000);
+})();
+</script>
 </head>
 <body>
     <div class="backdrop" aria-hidden="true"></div>
@@ -2600,5 +2654,54 @@
     </script>
 <script src="/app/glass_i18n.js"></script>
 <script src="/app/glass_lang.js"></script>
+<script>
+/* the charts draw themselves in: only when their data actually changes (not on every 10 s refresh) */
+(function () {
+  const RM = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const intro = () => !!document.getElementById('totov');            // wait for the login hand-over to finish
+  const later = (fn) => { if (!intro()) return fn(); const t = setInterval(() => { if (!intro()) { clearInterval(t); fn(); } }, 80); };
+  const play = (el, fr, o) => { if (!el) return; const a = el.animate(fr, Object.assign({ fill: 'backwards' }, o)); if (intro()) { a.pause(); later(() => a.play()); } };
+  const EASE = 'cubic-bezier(.3,.7,.2,1)';
+  const baseArea = renderAreaChart, baseRing = renderRing, baseSync = syncMetricsUI;
+  let aSig = '', rSig = '', kSig = '';
+
+  renderAreaChart = function (key) {
+    const sig = key + JSON.stringify(CHART_DATASETS[key] || '');
+    const same = sig === aSig; aSig = sig;
+    baseArea(key);
+    if (same || RM) return;
+    play(document.getElementById('chart-grid-layer'), [{ opacity: 0 }, { opacity: 1 }], { duration: 500 });
+    ['chart-paths-layer', 'chart-nodes-layer'].forEach((id) => play(document.getElementById(id), [{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0 0 0)' }], { duration: 1100, easing: EASE, delay: 120 }));
+  };
+
+  renderRing = function () {
+    const sig = JSON.stringify(RING.map(([k]) => state[k] || 0)) + state.total;
+    const same = sig === rSig; rSig = sig;
+    baseRing();
+    if (same || RM) return;
+    document.querySelectorAll('#ring .arc').forEach((c, i) => {
+      const dash = c.getAttribute('stroke-dasharray'), cap = dash.split(' ')[1];
+      play(c, [{ strokeDasharray: '0.01 ' + cap }, { strokeDasharray: dash }], { duration: 900, delay: 150 + i * 110, easing: EASE });
+    });
+    play(document.querySelector('.ring-inner'), [{ opacity: 0 }, { opacity: 1 }], { duration: 500 });
+    const val = document.getElementById('ring-val'), end = parseFloat(val.textContent) || 0;
+    if (end) { val.textContent = '0%'; later(() => { const t0 = performance.now(); (function tick(now) { const p = Math.min(1, (now - t0) / 1000); val.textContent = (Math.round(end * (1 - Math.pow(1 - p, 3)) * 10) / 10) + '%'; if (p < 1) requestAnimationFrame(tick); else focusRing(ringFocus); })(t0); }); }
+  };
+
+  syncMetricsUI = function () {
+    baseSync();
+    const ids = ['kpi-total', 'kpi-done', 'kpi-failed', 'kpi-cancelled', 'kpi-running'];
+    const sig = ids.map((i) => document.getElementById(i).textContent).join('|');
+    const same = sig === kSig; kSig = sig;
+    if (same || RM) return;
+    ids.forEach((id) => {
+      const el = document.getElementById(id), v = +el.textContent;
+      if (!/^\d+$/.test(el.textContent) || !v) return;
+      el.textContent = '0';
+      later(() => { const t0 = performance.now(); (function tick(now) { const p = Math.min(1, (now - t0) / 900); el.textContent = Math.round(v * (1 - Math.pow(1 - p, 3))); if (p < 1) requestAnimationFrame(tick); else el.textContent = v; })(t0); });
+    });
+  };
+})();
+</script>
 </body>
 </html>

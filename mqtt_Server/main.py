@@ -1586,6 +1586,9 @@ async def lifespan(app: FastAPI):
                 await _conn.execute(
                     "ALTER TABLE agv_maps ADD COLUMN IF NOT EXISTS elevators JSONB"
                 )
+                await _conn.execute(
+                    "ALTER TABLE agv_maps ADD COLUMN IF NOT EXISTS zones JSONB"
+                )
                 for _t_fl in ("agv_map_points", "agv_map_roads", "agv_map_benziers"):
                     await _conn.execute(
                         f"ALTER TABLE {_t_fl} ADD COLUMN IF NOT EXISTS floor_id TEXT DEFAULT ''"
@@ -2559,7 +2562,7 @@ async def get_map_detail(map_id: str):
     async with pool.acquire() as conn:
         # Lấy thông tin map
         map_info = await conn.fetchrow("""
-            SELECT id, name, origin_x, origin_y, origin_theta, image_path, floors, elevators
+            SELECT id, name, origin_x, origin_y, origin_theta, image_path, floors, elevators, zones
             FROM agv_maps
             WHERE id = $1
         """, map_id)
@@ -2612,6 +2615,7 @@ async def get_map_detail(map_id: str):
             "image_path": f"/maps/{map_info['id']}.png" if map_info['image_path'] else None,
             "floors": _floors_for_response(map_info),
             "elevators": _elevators_for_response(map_info),
+            "zones": _zones_for_response(map_info),
             "robot_points": [
                 {
                     "floor_id": p["floor_id"],
@@ -2683,12 +2687,13 @@ async def copy_map(map_id: str, request: Request):
 
             await conn.execute("""
                 INSERT INTO agv_maps (id, name, origin_x, origin_y, origin_theta,
-                                       resolution, image_path, modify_time, layer, floors, elevators)
-                VALUES ($1, $2, $3, $4, $5, $6, $7, NOW(), $8, $9::jsonb, $10::jsonb)
+                                       resolution, image_path, modify_time, layer, floors, elevators, zones)
+                VALUES ($1, $2, $3, $4, $5, $6, $7, NOW(), $8, $9::jsonb, $10::jsonb, $11::jsonb)
             """, new_map_id, final_name, src["origin_x"], src["origin_y"],
                 src["origin_theta"], src["resolution"], new_image_path, src["layer"],
                 json.dumps(new_floors, ensure_ascii=False) if new_floors else None,
-                json.dumps(_elevators_for_response(src), ensure_ascii=False) if src["elevators"] else None)
+                json.dumps(_elevators_for_response(src), ensure_ascii=False) if src["elevators"] else None,
+                json.dumps(_zones_for_response(src), ensure_ascii=False) if src["zones"] else None)
 
             await conn.execute("""
                 INSERT INTO agv_map_points
@@ -3071,6 +3076,8 @@ async def _ensure_map_schema(conn) -> None:
     # Danh sách thang máy của map: [{id,name,note}] — node loại 'elevator' (action.elevator_id)
     # cùng id trên các tầng khác nhau = cùng 1 thang.
     await conn.execute("ALTER TABLE agv_maps ADD COLUMN IF NOT EXISTS elevators JSONB")
+    # Khu vực (hình khối có chữ vẽ trong editor, chỉ để hiển thị): [{id,floor,shape,points,text,color,...}]
+    await conn.execute("ALTER TABLE agv_maps ADD COLUMN IF NOT EXISTS zones JSONB")
     for _t_fl in ("agv_map_points", "agv_map_roads", "agv_map_benziers"):
         await conn.execute(f"ALTER TABLE {_t_fl} ADD COLUMN IF NOT EXISTS floor_id TEXT DEFAULT ''")
 
@@ -3146,6 +3153,51 @@ def _clean_elevators(raw) -> list:
             "note": str(e.get("note") or "")[:300],
         })
     return out
+
+
+def _clean_zones(raw) -> list:
+    """Chuẩn hoá khu vực từ editor — chỉ giữ trường hiển thị, cắt độ dài, bỏ hình hỏng."""
+    out = []
+    for z in (raw or [])[:500]:
+        if not isinstance(z, dict):
+            continue
+        pts = []
+        for p in (z.get("points") or [])[:200]:
+            try:
+                pts.append([float(p[0]), float(p[1])])
+            except (TypeError, ValueError, IndexError):
+                pass
+        shape = z.get("shape") if z.get("shape") in ("rect", "ellipse", "poly") else "rect"
+        if len(pts) < (3 if shape == "poly" else 2):
+            continue
+        try:
+            fill = float(z.get("fill", 0.16))
+            size = float(z.get("text_size") or 0)
+        except (TypeError, ValueError):
+            fill, size = 0.16, 0.0
+        out.append({
+            "id": str(z.get("id") or f"z{len(out) + 1}")[:40],
+            "floor": str(z.get("floor") or "")[:40],
+            "shape": shape,
+            "points": pts,
+            "text": str(z.get("text") or "")[:200],
+            "color": str(z.get("color") or "#3b82f6")[:9],
+            "style": z.get("style") if z.get("style") in ("fill", "dashed", "text") else "fill",
+            "fill": max(0.0, min(1.0, fill)),
+            "text_size": max(0.0, min(1000.0, size)),
+            "text_pos": z.get("text_pos") if z.get("text_pos") in ("top", "mid", "bottom") else "mid",
+        })
+    return out
+
+
+def _zones_for_response(map_row) -> list:
+    raw = map_row["zones"] if "zones" in map_row.keys() else None
+    if isinstance(raw, str):
+        try:
+            raw = json.loads(raw)
+        except ValueError:
+            raw = None
+    return raw or []
 
 
 def _elevators_for_response(map_row) -> list:
@@ -3316,6 +3368,10 @@ async def _do_upload_map(payload: dict):
     elevators_json = (json.dumps(_clean_elevators(payload.get("elevators")), ensure_ascii=False)
                       if "elevators" in payload else None)
 
+    # Khu vực: chỉ ghi khi editor gửi (có key)
+    zones_json = (json.dumps(_clean_zones(payload.get("zones")), ensure_ascii=False)
+                  if "zones" in payload else None)
+
     def _fl_of(item) -> str:
         fid = str(item.get("floor") or "")
         return fid if fid in floor_ids else first_floor_id
@@ -3327,8 +3383,8 @@ async def _do_upload_map(payload: dict):
         async with conn.transaction():
             # Upsert map
             await conn.execute("""
-                INSERT INTO agv_maps (id, name, origin_x, origin_y, origin_theta, image_path, modify_time, layer, floors, elevators)
-                VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb,$10::jsonb)
+                INSERT INTO agv_maps (id, name, origin_x, origin_y, origin_theta, image_path, modify_time, layer, floors, elevators, zones)
+                VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb,$10::jsonb,$11::jsonb)
                 ON CONFLICT (id) DO UPDATE SET
                     name=EXCLUDED.name,
                     origin_x=EXCLUDED.origin_x,
@@ -3339,9 +3395,10 @@ async def _do_upload_map(payload: dict):
                     layer=EXCLUDED.layer,
                     floors=COALESCE(EXCLUDED.floors, agv_maps.floors),
                     elevators=COALESCE(EXCLUDED.elevators, agv_maps.elevators),
+                    zones=COALESCE(EXCLUDED.zones, agv_maps.zones),
                     updated_at=NOW()
             """, map_id, map_name, origin_x, origin_y, origin_theta, image_path, modify_time, layer,
-                json.dumps(floors_list, ensure_ascii=False) if floors_list else None, elevators_json)
+                json.dumps(floors_list, ensure_ascii=False) if floors_list else None, elevators_json, zones_json)
 
             # Xóa dữ liệu cũ
             # ĐÃ THÊM BẢNG agv_map_benziers VÀO ĐÂY
