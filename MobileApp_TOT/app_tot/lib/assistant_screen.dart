@@ -40,8 +40,21 @@ class _AssistantScreenState extends State<AssistantScreen> {
   Future<void> _send([String? preset]) async {
     final q0 = (preset ?? _ctl.text).trim();
     if (q0.isEmpty || _busy) return;
-    final q = q0 == 'Nhập hàng' ? 'Tôi muốn nhập hàng' : q0;   // chip gợi ý: TOTO hỏi lại từng thông tin còn thiếu
-    final history = _msgs.where((m) => m.role != 'err').toList();
+    final q = q0 == 'Nhập hàng' ? 'Tôi muốn nhập hàng' : q0;
+    // Chỉ nói "nhập hàng" (chưa kèm thông tin): hiện form có sẵn các ô để điền, không cần hỏi AI
+    if (RegExp(r'^(tôi |mình |em |cho tôi |cho mình )?(muốn |cần |xin )?nhập hàng[.!]?$', caseSensitive: false).hasMatch(q.trim())) {
+      setState(() {
+        _msgs.add(_Msg('user', q));
+        _msgs.add(_Msg('form', ''));
+        _ctl.clear();
+      });
+      _face.set(TotoMood.happy);
+      _face.blink(wink: true);
+      _face.calmAfter(2200);
+      _toBottom();
+      return;
+    }
+    final history = _msgs.where((m) => m.role != 'err' && m.role != 'form').toList();
     final h = history.length > 6 ? history.sublist(history.length - 6) : history;
     setState(() {
       _msgs.add(_Msg('user', q));
@@ -89,6 +102,23 @@ class _AssistantScreenState extends State<AssistantScreen> {
     }
     if (mounted) setState(() => _busy = false);
     _toBottom();
+  }
+
+  /// Form nhập hàng -> cùng thẻ xác nhận có bảng như khi nhắn tự do. Trả về thông báo lỗi nếu chưa dựng được.
+  Future<String?> _submitForm(List<Map<String, dynamic>> items) async {
+    try {
+      final plan = await AssistantService.plan({'action': 'goods_receipt', 'items': items});
+      if (!mounted) return null;
+      setState(() => _msgs.add(_Msg('assistant', 'Mình đã tổng hợp bảng nhập hàng bên dưới. Hãy kiểm tra kỹ rồi bấm Xác nhận ghi sổ.', plan: plan)));
+      _face.set(TotoMood.serious);
+      _face.talk(1800);
+      _toBottom();
+      return null;
+    } on AssistantError catch (e) {
+      return e.message;
+    } catch (_) {
+      return 'Không tổng hợp được, thử lại.';
+    }
   }
 
   @override
@@ -139,7 +169,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
                 _bubble(_Msg('assistant',
                     'Xin chào! Mình là TOTO. Mình giải đáp cách dùng hệ thống TOT ACS và xem được tình trạng xe, lệnh, thống kê, thang máy hiện tại. '
                     'Mình chỉ đề xuất thao tác (về sạc, gửi xe tới Tổ, dừng, hủy lệnh); xe chỉ chạy khi bạn bấm Xác nhận. Bạn cũng có thể nhắn \"nhập hàng\" để ghi hàng vừa nhập vào sổ.')),
-                for (final m in _msgs) _bubble(m),
+                for (final m in _msgs) m.role == 'form' ? _ReceiptForm(key: ObjectKey(m), onSubmit: _submitForm) : _bubble(m),
                 if (_busy)
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 6),
@@ -347,6 +377,178 @@ class _ProposalCardState extends State<_ProposalCard> {
               ),
             ),
           ]),
+      ]),
+    );
+  }
+}
+
+/// Form nhập hàng có sẵn các đầu mục: người dùng chỉ điền phần chính.
+class _FormRow {
+  final code = TextEditingController();
+  final size = TextEditingController();
+  final color = TextEditingController();
+  final qty = TextEditingController();
+  DateTime? at; // null = bây giờ
+  void dispose() {
+    code.dispose();
+    size.dispose();
+    color.dispose();
+    qty.dispose();
+  }
+}
+
+class _ReceiptForm extends StatefulWidget {
+  final Future<String?> Function(List<Map<String, dynamic>> items) onSubmit;
+  const _ReceiptForm({super.key, required this.onSubmit});
+
+  @override
+  State<_ReceiptForm> createState() => _ReceiptFormState();
+}
+
+class _ReceiptFormState extends State<_ReceiptForm> {
+  final _rows = <_FormRow>[_FormRow()];
+  bool _closed = false, _busy = false, _cancelled = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    for (final r in _rows) {
+      r.dispose();
+    }
+    super.dispose();
+  }
+
+  String _two(int n) => n.toString().padLeft(2, '0');
+
+  Future<void> _pickTime(_FormRow r) async {
+    final base = r.at ?? DateTime.now();
+    final d = await showDatePicker(context: context, initialDate: base, firstDate: DateTime(base.year - 1), lastDate: DateTime.now().add(const Duration(days: 1)));
+    if (d == null || !mounted) return;
+    final t = await showTimePicker(context: context, initialTime: TimeOfDay.fromDateTime(base));
+    if (t == null || !mounted) return;
+    setState(() => r.at = DateTime(d.year, d.month, d.day, t.hour, t.minute));
+  }
+
+  Future<void> _submit() async {
+    final items = <Map<String, dynamic>>[];
+    for (var i = 0; i < _rows.length; i++) {
+      final r = _rows[i];
+      final qty = int.tryParse(r.qty.text.trim());
+      if (r.code.text.trim().isEmpty) return setState(() => _error = 'Dòng ${i + 1}: nhập mã hàng.');
+      if (qty == null || qty < 1) return setState(() => _error = 'Dòng ${i + 1}: số lượng phải là số lớn hơn 0.');
+      final a = r.at;
+      items.add({
+        'item_code': r.code.text.trim().toUpperCase(),
+        'size': r.size.text.trim(),
+        'color': r.color.text.trim(),
+        'qty': qty,
+        'received_at': a == null ? '' : '${a.year}-${_two(a.month)}-${_two(a.day)} ${_two(a.hour)}:${_two(a.minute)}',
+      });
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final err = await widget.onSubmit(items);
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      if (err == null) {
+        _closed = true;
+      } else {
+        _error = err;
+      }
+    });
+  }
+
+  InputDecoration _dec(String label, {bool req = false}) => InputDecoration(
+        labelText: req ? '$label *' : label,
+        isDense: true,
+        border: const OutlineInputBorder(),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final w = MediaQuery.of(context).size.width * 0.94;
+    if (_closed) {
+      return Container(
+        margin: const EdgeInsets.symmetric(vertical: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(color: Colors.blue[50], borderRadius: BorderRadius.circular(12)),
+        child: Text(_cancelled ? 'Đã hủy form nhập hàng.' : 'Đã điền form nhập hàng (${_rows.length} dòng). Kiểm tra bảng bên dưới.', style: TextStyle(color: Colors.blue[900], fontSize: 13)),
+      );
+    }
+    return Container(
+      margin: const EdgeInsets.symmetric(vertical: 4),
+      padding: const EdgeInsets.all(12),
+      constraints: BoxConstraints(maxWidth: w),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: Colors.blue.shade200)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('Nhập hàng: điền thông tin', style: TextStyle(fontWeight: FontWeight.bold)),
+        Text('Mã hàng và số lượng là bắt buộc; cỡ, màu có thể bỏ trống.', style: TextStyle(fontSize: 12, color: Colors.grey[700])),
+        for (var i = 0; i < _rows.length; i++) ...[
+          const SizedBox(height: 10),
+          Row(children: [
+            Text('Dòng ${i + 1}', style: TextStyle(fontWeight: FontWeight.w600, color: Colors.blue[800], fontSize: 13)),
+            const Spacer(),
+            if (_rows.length > 1)
+              InkWell(
+                onTap: _busy ? null : () => setState(() => _rows.removeAt(i).dispose()),
+                child: Padding(padding: const EdgeInsets.all(4), child: Icon(Icons.close, size: 18, color: Colors.grey[600])),
+              ),
+          ]),
+          const SizedBox(height: 6),
+          TextField(controller: _rows[i].code, textCapitalization: TextCapitalization.characters, decoration: _dec('Mã hàng', req: true)),
+          const SizedBox(height: 8),
+          Row(children: [
+            Expanded(child: TextField(controller: _rows[i].size, decoration: _dec('Cỡ'))),
+            const SizedBox(width: 8),
+            Expanded(child: TextField(controller: _rows[i].color, decoration: _dec('Màu'))),
+          ]),
+          const SizedBox(height: 8),
+          Row(children: [
+            Expanded(child: TextField(controller: _rows[i].qty, keyboardType: TextInputType.number, decoration: _dec('Số lượng', req: true))),
+            const SizedBox(width: 8),
+            Expanded(
+              child: OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(42)),
+                onPressed: _busy ? null : () => _pickTime(_rows[i]),
+                icon: const Icon(Icons.schedule, size: 16),
+                label: Text(_rows[i].at == null ? 'Bây giờ' : '${_two(_rows[i].at!.day)}/${_two(_rows[i].at!.month)} ${_two(_rows[i].at!.hour)}:${_two(_rows[i].at!.minute)}', style: const TextStyle(fontSize: 12.5)),
+              ),
+            ),
+          ]),
+        ],
+        const SizedBox(height: 6),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            onPressed: _busy || _rows.length >= 20
+                ? null
+                : () => setState(() {
+                      final last = _rows.last, n = _FormRow();
+                      n.code.text = last.code.text; // thường cùng mã hàng, khác cỡ/màu
+                      n.at = last.at;
+                      _rows.add(n);
+                    }),
+            icon: const Icon(Icons.add, size: 18),
+            label: const Text('Thêm dòng'),
+          ),
+        ),
+        if (_error != null) Padding(padding: const EdgeInsets.only(bottom: 6), child: Text(_error!, style: const TextStyle(color: Colors.red, fontSize: 12.5))),
+        Row(children: [
+          Expanded(child: OutlinedButton(onPressed: _busy ? null : () => setState(() { _closed = true; _cancelled = true; }), child: const Text('Hủy'))),
+          const SizedBox(width: 8),
+          Expanded(
+            flex: 2,
+            child: ElevatedButton(
+              style: ElevatedButton.styleFrom(backgroundColor: Colors.blue[700], foregroundColor: Colors.white),
+              onPressed: _busy ? null : _submit,
+              child: Text(_busy ? 'Đang tổng hợp…' : 'Tổng hợp bảng'),
+            ),
+          ),
+        ]),
       ]),
     );
   }

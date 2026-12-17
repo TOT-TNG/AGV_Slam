@@ -67,9 +67,9 @@ Chọn **Thống Kê** ở thanh dưới: xem thời gian hoạt động và s�
 Ô **Nhận Hàng** là sổ các lần nhập hàng. Mỗi **mã hàng** là một bảng, gồm các cột **Cỡ**, **Màu**, **SL** (số lượng), **Thời gian**, **Người nhập**; cuối bảng có dòng **Tổng đã nhập**. Ô tìm kiếm để tìm theo mã hàng, nút lịch để lọc theo ngày; kéo xuống để tải lại. Chạm vào một dòng để **Sửa** (mã hàng, cỡ, màu, số lượng) hoặc **Xóa** dòng nhập nhầm.
 
 Cách nhập hàng:
-1. Mở TOTO (biểu tượng nổi ở góc màn hình), bấm gợi ý **Nhập hàng**, hoặc ở màn **Nhận Hàng** bấm nút **Nhập hàng**. Hoặc nhắn thẳng, ví dụ: "nhập hàng mã AB12 cỡ L màu đen 200 cái, lúc 14h".
-2. TOTO hỏi lại những thông tin còn thiếu: mã hàng và số lượng là bắt buộc; cỡ, màu có thể bỏ trống; không nói thời gian thì lấy giờ hiện tại. Một tin có thể nhập nhiều dòng (nhiều cỡ, màu hoặc mã hàng).
-3. TOTO tổng hợp thành bảng theo từng mã hàng, có dòng tổng. Kiểm tra rồi bấm **Xác nhận ghi sổ**; chưa bấm thì chưa ghi gì. Mã hàng viết hoa thường khác nhau vẫn gom vào cùng một bảng.
+1. Mở TOTO (biểu tượng nổi ở góc màn hình), bấm gợi ý **Nhập hàng**, hoặc ở màn **Nhận Hàng** bấm nút **Nhập hàng**. TOTO hiện một form có sẵn các ô **Mã hàng**, **Cỡ**, **Màu**, **Số lượng**, **Thời gian** (mặc định là "Bây giờ", chạm để chọn ngày giờ khác).
+2. Điền thông tin: mã hàng và số lượng là bắt buộc; cỡ, màu có thể bỏ trống. Bấm **Thêm dòng** để nhập nhiều cỡ, màu hoặc mã hàng trong một lần (dòng mới tự lấy sẵn mã hàng của dòng trước). Bấm **Tổng hợp bảng**.
+3. Cũng có thể nhắn tự do thay vì dùng form, ví dụ: "nhập hàng mã AB12 cỡ L màu đen 200 cái, lúc 14h"; khi thiếu thông tin TOTO sẽ hỏi lại. TOTO tổng hợp thành bảng theo từng mã hàng, có dòng tổng. Kiểm tra rồi bấm **Xác nhận ghi sổ**; chưa bấm thì chưa ghi gì. Mã hàng viết hoa thường khác nhau vẫn gom vào cùng một bảng.
 4. Mở ô **Nhận Hàng** để xem kết quả. Tên người nhập lấy từ tài khoản đang đăng nhập.
 
 Sổ nhập hàng chỉ xem được trên app điện thoại, và chỉ nhập được qua TOTO trên app.
