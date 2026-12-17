@@ -504,22 +504,28 @@ ${compact ? '' : `<g transform="translate(128,30)"><circle cx="22" cy="22" r="24
   };
   const tip = $('tma-tip'), tipT = $('tma-tip-t');
   let tipKind = null, tipHide = null;
-  const tipState = () => { try { return JSON.parse(sessionStorage.getItem('assistantTips') || '{}'); } catch (e) { return {}; } };
-  const tipSave = (o) => { try { sessionStorage.setItem('assistantTips', JSON.stringify(o)); } catch (e) {} };
+  /* Giới hạn theo THỜI GIAN, dùng chung giữa các trang (localStorage), để không cạn sau vài lần chuyển trang:
+     cách nhau tối thiểu 2,5 phút, tối đa 12 bong bóng mỗi ngày, đóng × hai lần liên tiếp thì nghỉ 2 giờ (không phải tắt hẳn). */
+  const TIP_GAP = 150000, TIP_DAILY = 12, TIP_PAUSE = 2 * 3600 * 1000;
+  const today = () => iso(new Date());
+  const tipState = () => { try { const o = JSON.parse(localStorage.getItem('assistantTipsV2') || '{}'); if (o.day !== today()) { o.day = today(); o.n = 0; } return o; } catch (e) { return { day: today(), n: 0 }; } };
+  const tipSave = (o) => { try { localStorage.setItem('assistantTipsV2', JSON.stringify(o)); } catch (e) {} };
   function hideTip() { tip.classList.remove('on', 'err'); $('tma-fab').classList.remove('alert'); clearTimeout(tipHide); }
+  /* trả về: true = đã hiện; 'later' = chưa hợp lúc (khung chat mở, đang trả lời, tab ẩn, vừa có bong bóng khác) thử lại sớm; false = hết lượt (nghỉ/đủ hôm nay) */
   function showTip() {
-    const st = tipState();
-    if (tip.classList.contains('err')) return false;                   // đang hiện cảnh báo lỗi: không chen gợi ý vào
-    if (box.classList.contains('on') || busy || document.hidden || (st.shown || 0) >= 6 || (st.closed || 0) >= 2) return false;
+    const st = tipState(), now = Date.now();
+    if (now < (st.pauseUntil || 0) || (st.n || 0) >= TIP_DAILY) return false;
+    if (tip.classList.contains('err') || tip.classList.contains('on') || box.classList.contains('on') || busy || document.hidden) return 'later';
+    if (now - (st.last || 0) < TIP_GAP) return 'later';
     let text;
-    if (!st.helloDone) { text = TIPS[lang].hello; tipKind = 'hello'; st.helloDone = 1; }
+    if (st.helloDay !== today()) { text = TIPS[lang].hello; tipKind = 'hello'; st.helloDay = today(); }
     else {
       const pool = (TIPS[lang][page] || []).concat(TIPS[lang].def), seen = st.seen || [];
       const fresh = pool.filter((x) => !seen.includes(x));
       text = (fresh.length ? fresh : pool)[Math.floor(Math.random() * (fresh.length ? fresh.length : pool.length))];
       tipKind = 'q'; st.seen = seen.concat(text).slice(-20);
     }
-    st.shown = (st.shown || 0) + 1; tipSave(st);
+    st.n = (st.n || 0) + 1; st.last = now; tipSave(st);
     tip.querySelector('small').textContent = 'TOTO'; tipT.textContent = text; tip.classList.add('on');
     setMood('happy'); faceFab.blink(true); faceFab.talk(1100); calmLater(2600);
     clearTimeout(tipHide); tipHide = setTimeout(hideTip, 16000);
@@ -527,15 +533,22 @@ ${compact ? '' : `<g transform="translate(128,30)"><circle cx="22" cy="22" r="24
   }
   tip.addEventListener('click', (e) => {
     hideTip();
-    if (e.target.id === 'tma-tip-x') { if (tipKind !== 'alert') { const st = tipState(); st.closed = (st.closed || 0) + 1; tipSave(st); } return; }
+    if (e.target.id === 'tma-tip-x') {
+      if (tipKind !== 'alert') { const st = tipState(); st.closed = (st.closed || 0) + 1; if (st.closed >= 2) { st.pauseUntil = Date.now() + TIP_PAUSE; st.closed = 0; } tipSave(st); }
+      return;
+    }
+    if (tipKind !== 'alert') { const st = tipState(); st.closed = 0; tipSave(st); }       // bấm vào = đang cần, xóa đếm "đóng liên tiếp"
     open(true);
     if (tipKind === 'q') ask(tipT.textContent);
     if (tipKind === 'alert' && tip.dataset.q) ask(tip.dataset.q);        // bấm vào cảnh báo = hỏi TOTO xe lỗi gì, nên làm gì                      // bấm vào gợi ý = hỏi TOTO câu đó
   });
   tip.addEventListener('keydown', (e) => { if (e.key === 'Enter') tip.click(); });
-  (function schedule(first) {                                         // lần đầu sau ~20 giây, các lần sau cách 2,5–4 phút
-    setTimeout(() => { showTip(); schedule(false); }, first ? 20000 : 150000 + Math.random() * 90000);
-  })(true);
+  (function schedule(delay) {                                         // lần đầu sau ~20 giây (nếu đã đủ cách lần trước), rồi mỗi 2,5–4 phút; chưa hợp lúc thì thử lại sau 30 giây
+    setTimeout(() => {
+      const r = showTip();
+      schedule(r === 'later' ? 30000 : 150000 + Math.random() * 90000);
+    }, delay);
+  })(Math.max(20000, (tipState().last || 0) + TIP_GAP - Date.now()));
   $('tma-fab').addEventListener('click', hideTip);
 
   /* ── Xe báo lỗi về server -> TOTO hiện bong bóng cảnh báo (đọc trường "alert" của danh sách xe; không gửi gì lên dịch vụ trợ lý cho tới khi người dùng bấm hỏi) ── */

@@ -9,3 +9,5 @@ build/
 mqtt_Server/logs/
 *.log
 mqtt_Server/deploy/service_*.log.*
+# sao lưu cơ sở dữ liệu nhà máy: file cấu hình có mật khẩu, không đưa lên git
+mqtt_Server/deploy/db_backup/backup_config.psd1
