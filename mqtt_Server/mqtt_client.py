@@ -1716,7 +1716,19 @@ def send_agv_to_special_target(agv_id: str, target_type: str, _require_locate: b
                             and str(_st_trust.position_confirmed_tag) == str(current_node) and not _at_charger)
             # Người vận hành đã chọn vị trí/hướng xuất phát (app mobile): tin lựa chọn đó, KHÔNG chạy dò vị trí (deba)
             _manual_chosen = bool(_st_trust is not None and _lah_trust.peek_manual_start(agv_id) is not None)
-            if not _trusted and not _manual_chosen:
+            # Xe đang bị VẬT CẢN (firmware báo OBSTACLE, hoặc đang chờ vật cản tự hết): KHÔNG dò vị trí bằng "deba". Lệnh "deba"
+            # chạy mù (không qua traffic/obstacle engine) và chọn hướng chỉ theo chiều lúc vào — có thể đi tiếp tới hết đường thay
+            # vì quay ra (2026-12-17, node 7: xe lùi vào, báo vật cản trước khi báo tới nơi, bấm xác nhận → "deba lui" thay vì
+            # tiến ra). Gặp vật cản thì cứ theo plan: dừng chờ, hết vật cản thì đi tiếp theo logic chọn hướng thường.
+            _fw_err_now = (getattr(_st_trust, "firmware_errors", None) or []) if _st_trust is not None else []
+            _obstacle_now = bool(_st_trust is not None and (
+                any(isinstance(_e, dict) and _e.get("errorType") in ("OBSTACLE", lidar_rules.BLOCKED_ERROR)
+                    for _e in _fw_err_now)
+                or getattr(_st_trust, "obstacle_since", None) is not None))
+            if _obstacle_now and not _trusted and not _manual_chosen:
+                print(f"[SPECIAL] {agv_id}: đang có vật cản (node {current_node}) — BỎ dò vị trí (deba), "
+                      f"về trạm thẳng theo plan (dừng chờ vật cản, hết thì đi tiếp)")
+            if not _trusted and not _manual_chosen and not _obstacle_now:
                 _start_locate_then_charge(agv_id)
                 return {
                     "success": True, "agv_id": agv_id,

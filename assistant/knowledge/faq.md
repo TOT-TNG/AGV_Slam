@@ -68,6 +68,23 @@ Hệ thống tự điều phối: xe tới cửa thang, gọi thang, vào khi th
 
 Mở **Thang máy & Cửa** để xem thang đang ở trạng thái nào và thông điệp gần nhất. Xử lý thang trước; sau khi thang hoạt động lại, xe sẽ tiếp tục hành trình mà không cần giao lại lệnh.
 
+### Làm sao thử thang máy và cửa tự động mà không cần cho xe chạy thật?
+
+Vào **Thang máy & Cửa**, chọn thang (hoặc cửa) trong danh mục bên trái. Có các cách thử, từ đơn giản đến đầy đủ:
+
+- **Thử cửa tự động:** ở khung **Cửa tự động**, bấm **MỞ cửa** hoặc **ĐÓNG cửa**. Không cần xe đang chờ; dùng khi bảo trì hoặc kiểm tra cửa.
+- **Đưa thang tới một tầng:** bấm chọn tầng rồi bấm **Chọn tầng trước / Đưa tới tầng**. Thang tự đóng cửa, chạy tới tầng đó, mở cửa và giữ mở chờ xe. Nút **Chỉ gọi tầng** chỉ gọi thang, không giữ cửa.
+- **Giữ cửa thang:** bấm **Giữ cửa mở** (chọn thời gian tối đa từ 1 đến 60 phút, hết giờ tự đóng). Bấm **Thả & đóng cửa** hoặc **Đóng nhanh cửa ngay** để đóng.
+- **Giả lập người bấm nút gọi ngoài sảnh:** ở khung bộ gọi, chọn tầng và bấm nút gọi; nút tự nhả sau thời gian bạn chọn.
+- **Chạy thử trọn một chuyến xe đi thang (mục Nâng cao):** chọn tầng xe gọi thang, tầng xe đi tới, số giây xe vào/ra cabin, rồi bấm **Chạy thử 1 chuyến**. Hệ thống giả lập đúng quy trình: gọi thang, mở cửa, xe vào, đóng cửa, chạy tới tầng đến, mở cửa, xe ra, đóng cửa. Có ba cách biết thang "đã tới":
+  - **Cảm biến tầng** (như xe thật): kiểm tra được cả cảm biến. Nếu cảm biến chưa nối, bài test dừng sau khoảng 12 giây và báo lỗi.
+  - **Tự nhìn thang rồi bấm "Thang đã tới":** hệ thống gửi đủ lệnh và dừng chờ bạn ở mỗi chặng. Kiểm tra được lệnh và cửa, không kiểm tra được cảm biến.
+  - **Tự tính theo thời gian:** chỉ để chạy thử chuỗi lệnh, hoàn toàn không kiểm tra thang có thật sự tới hay không.
+  Kết quả hiện từng bước; bước đỏ là bước lỗi. Bấm **Hủy** để dừng bài test.
+- **Khôi phục khi thang lạ:** bấm **Reset master** (hoặc **Reset bộ gọi này**) để đưa bộ điều khiển về trạng thái ban đầu.
+
+Lưu ý an toàn: trước khi thử, bảo đảm không có xe đang chạy lệnh đi thang, và không có người hoặc hàng trong cabin. Thử xong nhớ **thả cửa** nếu đã giữ cửa mở.
+
 ## Nhật ký & Thống kê — Lịch sử, biểu đồ, báo cáo
 
 ### Xem lại lịch sử các lệnh đã chạy ở đâu?
