@@ -43,6 +43,7 @@ class AssistantService {
     'get_recent_commands': 'Đang xem lịch sử lệnh…',
     'get_task_stats': 'Đang xem thống kê…',
     'get_elevators': 'Đang xem thang máy…',
+    'get_goods_receipts': 'Đang xem sổ nhập hàng…',
   };
 
   /// Chạy một công cụ chỉ-đọc. Không gửi địa chỉ IP/cổng hay tên người thao tác lên dịch vụ trợ lý.
@@ -84,6 +85,19 @@ class AssistantService {
         }
         final d = await ApiService.rawJson('GET', path);
         return {'tu_ngay': d['date_from'], 'den_ngay': d['date_to'], 'tong_quan': d['summary'], 'theo_trang_thai': d['by_status'], 'theo_xe': d['by_agv']};
+      case 'get_goods_receipts':
+        final q = '${args['q'] ?? ''}'.trim();
+        final d = await ApiService.rawJson('GET', '/api/goods-receipts${q.isEmpty ? '' : '?q=${Uri.encodeQueryComponent(q)}'}');
+        return {
+          'tong_tat_ca': d['grand_total'],
+          'ma_hang': [
+            for (final c in (d['codes'] as List? ?? []).take(30).cast<Map>())
+              {
+                'ma_hang': c['item_code'], 'tong_da_nhap': c['total'],
+                'cac_dong': [for (final e in (c['entries'] as List).cast<Map>().reversed.take(25)) {'co': e['size'], 'mau': e['color'], 'so_luong': e['qty'], 'luc_nhap': _stamp(e['received_at']), 'nguoi_nhap': e['operator_name']}],
+              }
+          ],
+        };
       case 'get_elevators':
         final d = await ApiService.rawJson('GET', '/api/execute/elevators');
         return (d['elevators'] as List? ?? []).map((e) => {

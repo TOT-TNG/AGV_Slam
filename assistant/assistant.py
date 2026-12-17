@@ -230,7 +230,8 @@ RULE_ACTIONS = ("- Bạn có thể ĐỀ XUẤT thao tác điều khiển bằng
 RULE_RECEIPT = ("- Ngoài ra người dùng có thể NHẮN thông tin hàng vừa nhập để ghi vào sổ nhập hàng (màn \"Nhận hàng\" của app): mã hàng, cỡ, màu, số lượng, thời gian nhập. "
                 "Khi họ muốn nhập hàng (hoặc chỉ nói \"nhập hàng\"), hãy thu thập đủ: mã hàng (bắt buộc), số lượng (bắt buộc), cỡ, màu, thời gian nhập (mặc định là bây giờ). "
                 "Thiếu mã hàng hoặc số lượng thì hỏi lại; chưa nói cỡ hoặc màu thì hỏi một lần (họ nói \"không có\" thì để trống). Một tin có thể có nhiều dòng (nhiều cỡ, màu hay mã). "
-                "Khi đã đủ thì gọi propose_goods_receipt. Bạn KHÔNG tự ghi: người dùng sẽ thấy bảng tổng hợp và phải bấm Xác nhận. Thời gian nhập đổi theo \"Thời điểm hiện tại của người dùng\" sang dạng YYYY-MM-DD HH:MM; để trống nếu là bây giờ. Không bịa mã hàng hay số lượng.\n"
+                "Khi đã đủ mã hàng và số lượng thì GỌI propose_goods_receipt NGAY, đừng hỏi lại bằng chữ \"bạn có muốn ghi không\" (thẻ xác nhận sẽ hỏi). Người dùng nhắn \"ok/đúng rồi\" sau khi bạn liệt kê thông tin thì cũng gọi công cụ ngay. TUYỆT ĐỐI không nói \"đã ghi/đã lưu/đã nhận\" khi chưa gọi propose_goods_receipt: nếu chưa gọi thì chưa có gì được ghi. Bạn KHÔNG tự ghi: người dùng sẽ thấy bảng tổng hợp và phải bấm Xác nhận. Thời gian nhập đổi theo \"Thời điểm hiện tại của người dùng\" sang dạng YYYY-MM-DD HH:MM; để trống nếu là bây giờ. Không bịa mã hàng hay số lượng.\n"
+                "- Bạn không nhớ gì giữa các cuộc trò chuyện; những gì đã nhập nằm trong sổ nhập hàng. Khi người dùng hỏi đã nhập gì, tổng của một mã là bao nhiêu, bao giờ nhập: gọi công cụ get_goods_receipts rồi trả lời từ kết quả (không có thì nói sổ trống), đừng nói là không nhớ.\n"
                 "- Sau khi gọi propose_goods_receipt, viết một câu ngắn nhờ người dùng kiểm tra bảng rồi bấm Xác nhận; đừng nói là đã ghi.\n")
 
 
@@ -286,6 +287,11 @@ RECEIPT = {"name": "propose_goods_receipt",
                    "received_at": {"type": "string", "description": "Thời gian nhập dạng YYYY-MM-DD HH:MM theo giờ của người dùng; để trống nếu là bây giờ"}},
                    "required": ["item_code", "qty"]}}},
                "required": ["items"]}}
+RECEIPT_READ = {"name": "get_goods_receipts", "description": "Xem sổ nhập hàng đã ghi: theo từng mã hàng có các dòng (cỡ, màu, số lượng, thời gian, người nhập) và tổng đã nhập. Chỉ đọc.",
+                "parameters": {"type": "object", "properties": {"q": {"type": "string", "description": "Lọc theo mã hàng (tùy chọn)"}}}}
+RECEIPT_NUDGE = ("(Hệ thống) Bạn vừa nói đã ghi/nhận nhưng CHƯA gọi propose_goods_receipt nên chưa có gì được ghi. "
+                 "Nếu đã có mã hàng và số lượng thì gọi propose_goods_receipt NGAY bây giờ; nếu còn thiếu thì chỉ hỏi đúng phần thiếu, không nói là đã ghi.")
+RE_CLAIM = re.compile(r"\bda (ghi|luu|nhan|nhap|them|cap nhat|tong hop|xong)\b")
 RE_AGV = re.compile(r"^[A-Za-z0-9_-]{1,32}$")
 RE_WHEN = re.compile(r"^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}$")
 RE_CTRL = re.compile(r"[\x00-\x1f\x7f<>]")
@@ -384,6 +390,13 @@ async def _echo(system: str, contents: list, tools: bool) -> dict:
         text = "(chế độ thử) Dữ liệu công cụ trả về:\n\n" + "\n".join(f"- {r['name']}: {str(r['response'])[:300]}" for r in results)
         return {"role": "model", "parts": [{"text": text}]}
     q = _fold(last.get("text", ""))
+    if isinstance(tools, list) and any(d["name"] == "propose_goods_receipt" for d in tools[0]["functionDeclarations"]):
+        if last.get("text", "").startswith("(Hệ thống) Bạn vừa nói"):      # thử lưới an toàn: lần nhắc -> gọi công cụ
+            return {"role": "model", "parts": [{"functionCall": {"name": "propose_goods_receipt", "args": {"items": [{"item_code": "NV1", "size": "M", "color": "xanh", "qty": 30}]}}}]}
+        if "ghi nhan gia" in q:                                              # thử: nói đã ghi mà không gọi công cụ
+            return {"role": "model", "parts": [{"text": "Mình đã ghi nhận thông tin nhập hàng của bạn."}]}
+        if "da nhap gi" in q or "tong ma" in q:
+            return {"role": "model", "parts": [{"functionCall": {"name": "get_goods_receipts", "args": {}}}]}
     if isinstance(tools, list) and any(d["name"] == "propose_goods_receipt" for d in tools[0]["functionDeclarations"]) and "nhap hang" in q:
         raw = last.get("text", "")
         code = re.search(r"m[aã] (?:h[aà]ng )?(\w+)", raw, re.I)
@@ -465,7 +478,7 @@ async def ask(req: Ask, request: Request):
     tools = bool(req.can_tools) and PROVIDER in ("gemini", "echo")
     actions = tools and bool(req.can_actions)
     receipts = actions and mobile        # sổ nhập hàng chỉ nhập qua app điện thoại
-    tool_defs = [{"functionDeclarations": TOOLS[0]["functionDeclarations"] + ([PROPOSE] if actions else []) + ([RECEIPT] if receipts else [])}]
+    tool_defs = [{"functionDeclarations": TOOLS[0]["functionDeclarations"] + ([PROPOSE] if actions else []) + ([RECEIPT, RECEIPT_READ] if receipts else [])}]
     now_line = f"\n- Thời điểm hiện tại của người dùng: {re.sub(r'[^0-9A-Za-z:+ T.-]', '', req.now)}." if req.now else ""
     system = SYSTEM.format(lang_name="English" if lang == "en" else "tiếng Việt", and_data=" và kết quả công cụ" if tools else "",
                            client_line=CLIENT_LINE[mobile],
@@ -488,7 +501,16 @@ async def ask(req: Ask, request: Request):
         rounds = 0
 
     call = _gemini if PROVIDER == "gemini" else _echo
+    names = TOOL_NAMES | ({"get_goods_receipts"} if receipts else set())
     content = await call(system, contents, tool_defs if tools and rounds < MAX_TOOL_ROUNDS else False)
+
+    # Lưới an toàn: mô hình nói "đã ghi/đã nhận" về việc nhập hàng mà không gọi công cụ -> không có thẻ xác nhận, không ghi gì. Nhắc một lần.
+    def _has_call(c): return any(isinstance(p, dict) and "functionCall" in p for p in c["parts"])
+    said = _fold("".join(p.get("text", "") for p in content["parts"] if isinstance(p, dict) and not p.get("thought")))
+    if (receipts and rounds < MAX_TOOL_ROUNDS and not _has_call(content) and RE_CLAIM.search(said)
+            and re.search(r"nhap hang|ma hang|so luong", _fold(" ".join([question] + [h["text"] for h in history[-4:]])))):
+        log.info("Nhập hàng: mô hình nói đã ghi nhưng không gọi công cụ, nhắc lại một lần")
+        content = await call(system, contents + [content, {"role": "user", "parts": [{"text": RECEIPT_NUDGE}]}], tool_defs)
 
     allparts = [p["functionCall"] for p in content["parts"] if isinstance(p, dict) and "functionCall" in p]
     proposal, bad_receipt = None, False
@@ -503,9 +525,9 @@ async def ask(req: Ask, request: Request):
                 bad_receipt = proposal is None
                 log.info("Đề xuất nhập hàng: %s", proposal)
                 break
-    fcalls = [c for c in allparts if c.get("name") in TOOL_NAMES][:4] if not proposal else []
+    fcalls = [c for c in allparts if c.get("name") in names][:4] if not proposal else []
     if fcalls and tools and rounds < MAX_TOOL_ROUNDS:
-        content = {**content, "parts": [p for p in content["parts"] if isinstance(p, dict) and ("functionCall" not in p or p["functionCall"].get("name") in TOOL_NAMES)][: 8]}
+        content = {**content, "parts": [p for p in content["parts"] if isinstance(p, dict) and ("functionCall" not in p or p["functionCall"].get("name") in names)][: 8]}
         return {"tool_calls": [{"name": c["name"], "args": c.get("args") or {}} for c in fcalls], "state": contents + [content]}
 
     answer = "".join(p.get("text", "") for p in content["parts"] if isinstance(p, dict) and not p.get("thought")).strip()

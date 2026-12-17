@@ -9332,7 +9332,7 @@ async def statistics_tasks(
                 _dest_params = base_params + base_params
                 cur.execute(f"""
                     SELECT team, COUNT(*) AS cnt FROM (
-                        SELECT (mp.action->>'team')::int AS team
+                        SELECT NULLIF(BTRIM(mp.action->>'team'), '') AS team
                         FROM agv_task_executions te
                         JOIN agv_map_points mp ON mp.name_id = te.dest_node
                         WHERE DATE(te.queued_at) BETWEEN %s AND %s
@@ -9342,7 +9342,7 @@ async def statistics_tasks(
 
                         UNION ALL
 
-                        SELECT team_elem::int AS team
+                        SELECT NULLIF(BTRIM(team_elem), '') AS team
                         FROM agv_task_executions te
                         JOIN agv_map_points mp ON mp.name_id = te.dest_node
                         CROSS JOIN LATERAL jsonb_array_elements_text(mp.action->'trailer_drop_teams') AS team_elem
@@ -9351,9 +9351,17 @@ async def statistics_tasks(
                           AND mp.action->>'locationType' = 'DROPOFF'
                           AND mp.action->>'trailer_role' = 'drop'
                     ) x
+                    WHERE team IS NOT NULL
                     GROUP BY team ORDER BY cnt DESC LIMIT 10
                 """, _dest_params)
-                top_destinations = [{"node": r[0], "count": int(r[1])} for r in cur.fetchall()]
+                # Tổ thường là số, nhưng người dùng có thể đặt tên chữ (vd "cb"): không ép kiểu số trong SQL
+                # (trước đây "invalid input syntax for type integer" làm hỏng cả trang Thống kê).
+                # Gộp "03" và "3" thành một; Tổ chữ giữ nguyên để hiển thị "Tổ cb".
+                _teams: dict = {}
+                for r in cur.fetchall():
+                    k = int(r[0]) if str(r[0]).isdigit() else str(r[0])
+                    _teams[k] = _teams.get(k, 0) + int(r[1])
+                top_destinations = [{"node": k, "count": v} for k, v in sorted(_teams.items(), key=lambda kv: -kv[1])[:10]]
 
                 return {
                     "period": period,
