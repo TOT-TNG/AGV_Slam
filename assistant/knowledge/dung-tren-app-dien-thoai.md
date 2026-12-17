@@ -74,6 +74,8 @@ Cách nhập hàng:
 
 Sổ nhập hàng chỉ xem được trên app điện thoại, và chỉ nhập được qua TOTO trên app.
 
+**Dữ liệu sổ nhập hàng được lưu bao lâu?** Lưu **lâu dài, không có thời hạn và không tự xóa**: dù để bao nhiêu tháng, bảng và các dòng đã ghi vẫn còn nguyên cho đến khi chính người dùng xóa (xóa một dòng, hoặc bấm biểu tượng thùng rác để xóa cả bảng của một mã hàng). Tắt máy, khởi động lại hay cập nhật hệ thống không làm mất sổ. Chỉ khi bấm **Xác nhận ghi sổ** thì dữ liệu mới được ghi vào sổ; thông tin mới nhắn hoặc điền form mà chưa xác nhận thì chưa được lưu (thẻ xác nhận hết hạn sau 5 phút). Ngoài ra hệ thống còn **sao lưu dữ liệu nhà máy mỗi ngày** sang nơi lưu riêng và giữ các bản sao trong khoảng 2 tháng gần nhất, nên nếu máy nhà máy hỏng vẫn khôi phục lại được sổ (việc khôi phục do người quản trị hệ thống thực hiện, có thể mất phần ghi sau lần sao lưu gần nhất). Muốn giữ bản cho mục đích riêng thì nên ghi chép thêm ngoài hệ thống.
+
 ## Trên app điện thoại: Trợ lý ảo
 
 Trợ lý ảo tên **TOTO**: biểu tượng khuôn mặt robot nhỏ nổi ở góc màn hình (hiện trên mọi màn hình sau khi đăng nhập; giữ và kéo để dời chỗ nếu che nút): chạm vào để hỏi cách dùng hệ thống, hỏi tình trạng xe hiện tại ("xe nào đang chạy", "xe nào pin thấp"). Trợ lý có thể đề xuất việc như gửi xe tới Tổ, về sạc, dừng, hủy lệnh nhưng luôn hiện thẻ **Xác nhận**; xe chỉ chạy khi bạn bấm **Xác nhận**, bấm **Bỏ qua** thì không gửi gì.
