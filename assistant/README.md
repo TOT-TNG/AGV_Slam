@@ -87,3 +87,7 @@ Xem phần đầu `assistant.py`: `GEMINI_API_KEY`, `GEMINI_MODEL` (đổi khi G
 - Cả hai nền tảng dùng chung một kho tài liệu. Mỗi đoạn gửi cho mô hình được gắn nhãn nền tảng ("WEB" hoặc "APP ĐIỆN THOẠI"); `CLIENT_LINE` dặn mô hình trả lời theo nền tảng người dùng đang dùng trước, nhưng vẫn nói cách làm trên nền tảng kia, và nói rõ việc nào chỉ làm được trên một nền tảng.
 - Tìm kiếm ưu tiên nhẹ nền tảng đang dùng; câu hỏi nói rõ "trên app"/"trên web" thì theo câu hỏi; luôn cố giữ ít nhất một đoạn của mỗi nền tảng nếu đủ liên quan (`KnowledgeBase.search`).
 - Thêm tài liệu mới: nếu việc đó chỉ có ở một nền tảng, hãy có một đoạn ở phía kia nói rõ "chỉ có trên …" (ví dụ mục sổ nhập hàng trong `faq.md`).
+
+## Bong bóng báo lỗi xe (web và app)
+- Trình duyệt (assistant.js) và app (assistant_fab.dart) đọc trường `alert` của `GET /api/execute/agv-list` mỗi 10 giây (chỉ khi trang/app đang mở); không cần sửa server, và không gửi gì lên dịch vụ trợ lý cho tới khi người dùng bấm vào bong bóng để hỏi.
+- Mỗi lần lỗi (`agv|kind|since`) chỉ báo một lần mỗi phiên; mất kết nối (OFFLINE) chỉ báo khi xe đang online rồi mất, cách nhau tối thiểu 10 phút mỗi xe.

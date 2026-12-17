@@ -261,7 +261,10 @@ class _MapPainter extends CustomPainter {
     if (nodes.isEmpty) return;
 
     // Khu vực (hình khối vẽ trong trình chỉnh sửa): cùng toạ độ thế giới với node, chỉ để hiển thị
-    final zones = List<Map<String, dynamic>>.from(map['zones'] ?? []).where(onFloor).toList();
+    // Khối lưu tầng ở trường 'floor' (node/đường thì 'floor_id'); thiếu cả hai thì xếp vào tầng đầu như node
+    final zones = List<Map<String, dynamic>>.from(map['zones'] ?? [])
+        .where((z) => floorId == null || floorOf(z['floor'] ?? z['floor_id']) == floorId)
+        .toList();
     List<Offset> zonePts(Map z) =>
         [for (final q in (z['points'] as List? ?? const [])) _world((q as List)[0], q[1])];
 

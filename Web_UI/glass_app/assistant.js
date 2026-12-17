@@ -140,6 +140,12 @@ html[data-theme="day"] #tma { --tma-bg: rgba(244,248,244,.96); --tma-fg: #1e2925
 #tma-tip.on { display: block; animation: tma-in .25s ease-out; }
 #tma-tip small { display: block; margin-bottom: 2px; font-size: 10.5px; font-weight: 700; letter-spacing: .08em; color: #0a6fa8; }
 #tma-tip:hover { background: #fff; }
+#tma-tip.err { border-color: #ef4444; background: #fff1f0; color: #5c1111; box-shadow: 0 14px 34px -10px rgba(239,68,68,.6); max-width: 300px; }
+#tma-tip.err small { color: #c01818; }
+#tma-tip.err em { display: block; margin-top: 3px; font-style: normal; font-size: 11px; color: #9a3412; }
+#tma-fab.alert { animation: tma-alert 1.1s ease-in-out 4; }
+@keyframes tma-alert { 0%, 100% { transform: scale(1); box-shadow: 0 10px 30px -8px rgba(0,0,0,.6), 0 0 0 0 rgba(239,68,68,.7); } 50% { transform: scale(1.08); box-shadow: 0 10px 30px -8px rgba(0,0,0,.6), 0 0 0 12px rgba(239,68,68,0); } }
+@media (prefers-reduced-motion: reduce) { #tma-fab.alert { animation: none; } }
 #tma-tip i { position: absolute; top: 6px; right: 7px; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: 14px; line-height: 1; color: #5b6b8c; }
 #tma-tip i:hover { background: rgba(22,41,77,.1); }
 @media (prefers-reduced-motion: reduce) { #tma-tip.on { animation: none; } }
@@ -500,9 +506,10 @@ ${compact ? '' : `<g transform="translate(128,30)"><circle cx="22" cy="22" r="24
   let tipKind = null, tipHide = null;
   const tipState = () => { try { return JSON.parse(sessionStorage.getItem('assistantTips') || '{}'); } catch (e) { return {}; } };
   const tipSave = (o) => { try { sessionStorage.setItem('assistantTips', JSON.stringify(o)); } catch (e) {} };
-  function hideTip() { tip.classList.remove('on'); clearTimeout(tipHide); }
+  function hideTip() { tip.classList.remove('on', 'err'); $('tma-fab').classList.remove('alert'); clearTimeout(tipHide); }
   function showTip() {
     const st = tipState();
+    if (tip.classList.contains('err')) return false;                   // đang hiện cảnh báo lỗi: không chen gợi ý vào
     if (box.classList.contains('on') || busy || document.hidden || (st.shown || 0) >= 6 || (st.closed || 0) >= 2) return false;
     let text;
     if (!st.helloDone) { text = TIPS[lang].hello; tipKind = 'hello'; st.helloDone = 1; }
@@ -513,22 +520,71 @@ ${compact ? '' : `<g transform="translate(128,30)"><circle cx="22" cy="22" r="24
       tipKind = 'q'; st.seen = seen.concat(text).slice(-20);
     }
     st.shown = (st.shown || 0) + 1; tipSave(st);
-    tipT.textContent = text; tip.classList.add('on');
+    tip.querySelector('small').textContent = 'TOTO'; tipT.textContent = text; tip.classList.add('on');
     setMood('happy'); faceFab.blink(true); faceFab.talk(1100); calmLater(2600);
     clearTimeout(tipHide); tipHide = setTimeout(hideTip, 16000);
     return true;
   }
   tip.addEventListener('click', (e) => {
     hideTip();
-    if (e.target.id === 'tma-tip-x') { const st = tipState(); st.closed = (st.closed || 0) + 1; tipSave(st); return; }
+    if (e.target.id === 'tma-tip-x') { if (tipKind !== 'alert') { const st = tipState(); st.closed = (st.closed || 0) + 1; tipSave(st); } return; }
     open(true);
-    if (tipKind === 'q') ask(tipT.textContent);                      // bấm vào gợi ý = hỏi TOTO câu đó
+    if (tipKind === 'q') ask(tipT.textContent);
+    if (tipKind === 'alert' && tip.dataset.q) ask(tip.dataset.q);        // bấm vào cảnh báo = hỏi TOTO xe lỗi gì, nên làm gì                      // bấm vào gợi ý = hỏi TOTO câu đó
   });
   tip.addEventListener('keydown', (e) => { if (e.key === 'Enter') tip.click(); });
   (function schedule(first) {                                         // lần đầu sau ~20 giây, các lần sau cách 2,5–4 phút
     setTimeout(() => { showTip(); schedule(false); }, first ? 20000 : 150000 + Math.random() * 90000);
   })(true);
   $('tma-fab').addEventListener('click', hideTip);
+
+  /* ── Xe báo lỗi về server -> TOTO hiện bong bóng cảnh báo (đọc trường "alert" của danh sách xe; không gửi gì lên dịch vụ trợ lý cho tới khi người dùng bấm hỏi) ── */
+  const AL = {
+    vi: { title: 'TOTO · XE BÁO LỖI', off: 'Mất kết nối', more: (n) => ` (và ${n} xe khác)`, cta: 'Bấm để hỏi TOTO nên làm gì', q1: (id) => `${id} đang báo lỗi gì và tôi nên làm gì?`, qn: 'Các xe đang báo lỗi là gì và tôi nên làm gì?', note: (id, m) => `⚠ ${id} báo lỗi: ${m}` },
+    en: { title: 'TOTO · VEHICLE ERROR', off: 'Connection lost', more: (n) => ` (and ${n} more)`, cta: 'Click to ask TOTO what to do', q1: (id) => `What error is ${id} reporting and what should I do?`, qn: 'What errors are the vehicles reporting and what should I do?', note: (id, m) => `⚠ ${id} error: ${m}` },
+  };
+  const prevOnline = new Set(), lastOff = {};
+  const alertsSeen = () => { try { return new Set(JSON.parse(sessionStorage.getItem('assistantAlertsSeen') || '[]')); } catch (e) { return new Set(); } };
+  function announce(list) {
+    const A = AL[lang], first = list[0];
+    const text = (first.id + ': ' + String(first.msg).slice(0, 110)) + (list.length > 1 ? A.more(list.length - 1) : '');
+    if (box.classList.contains('on')) {                                // khung chat đang mở: ghi thẳng vào chat (không gửi cho AI)
+      for (const a of list) add('err', '<p>' + esc(A.note(a.id, String(a.msg).slice(0, 160))) + '</p>');
+      return;
+    }
+    tipKind = 'alert'; tip.dataset.q = list.length > 1 ? A.qn : A.q1(first.id);
+    tip.querySelector('small').textContent = A.title;
+    tipT.innerHTML = esc(text) + '<em>' + esc(A.cta) + '</em>';
+    tip.classList.add('err', 'on'); $('tma-fab').classList.add('alert');
+    setMood('serious'); faceFab.blink(false); faceFab.talk(1400); calmLater(5000);
+    clearTimeout(tipHide); tipHide = setTimeout(hideTip, 45000);
+  }
+  async function pollAlerts() {
+    if (document.hidden) return;
+    let d; try { d = await getJson('/api/execute/agv-list'); } catch (e) { return; }
+    const seen = alertsSeen(), fresh = [];
+    for (const a of (d && d.agvs) || []) {
+      const id = String(a.agv_id || '');
+      if (!/^[A-Za-z0-9_-]{1,32}$/.test(id)) continue;
+      if (a.connection === 'ONLINE') prevOnline.add(id);
+      const al = a.alert;
+      if (!al) continue;
+      if (al.kind === 'OFFLINE') {                                      // chỉ báo khi xe đang online rồi MẤT kết nối trong lúc mở trang (xe vốn offline thì không báo)
+        if (!prevOnline.has(id) || Date.now() - (lastOff[id] || 0) < 600000) continue;
+        prevOnline.delete(id); lastOff[id] = Date.now();
+        fresh.push({ id, msg: AL[lang].off });
+        continue;
+      }
+      const key = id + '|' + al.kind + '|' + al.since;                  // "since" xác định một lần xảy ra lỗi: báo đúng một lần
+      if (seen.has(key)) continue;
+      seen.add(key); fresh.push({ id, msg: al.message || al.kind });
+    }
+    if (fresh.length) {
+      try { sessionStorage.setItem('assistantAlertsSeen', JSON.stringify([...seen].slice(-200))); } catch (e) {}
+      announce(fresh);
+    }
+  }
+  setTimeout(() => { pollAlerts(); setInterval(pollAlerts, 10000); }, 3000);
 
   texts(); render();
 })();

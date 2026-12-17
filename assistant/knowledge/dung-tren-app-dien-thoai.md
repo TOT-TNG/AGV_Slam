@@ -78,6 +78,8 @@ Sổ nhập hàng chỉ xem được trên app điện thoại, và chỉ nhập
 
 Trợ lý ảo tên **TOTO**: biểu tượng khuôn mặt robot nhỏ nổi ở góc màn hình (hiện trên mọi màn hình sau khi đăng nhập; giữ và kéo để dời chỗ nếu che nút): chạm vào để hỏi cách dùng hệ thống, hỏi tình trạng xe hiện tại ("xe nào đang chạy", "xe nào pin thấp"). Trợ lý có thể đề xuất việc như gửi xe tới Tổ, về sạc, dừng, hủy lệnh nhưng luôn hiện thẻ **Xác nhận**; xe chỉ chạy khi bạn bấm **Xác nhận**, bấm **Bỏ qua** thì không gửi gì.
 
+Khi có xe **báo lỗi về server** (dừng khẩn, lỗi firmware, vi phạm vùng an toàn, kẹt không rõ lý do, lỗi móc) hoặc xe đang online bỗng **mất kết nối**, TOTO hiện **bong bóng đỏ "TOTO · XE BÁO LỖI"** phía trên biểu tượng, kèm rung nhẹ. Bấm vào bong bóng để TOTO mở sẵn câu hỏi "xe đang báo lỗi gì và nên làm gì"; bấm **×** để đóng; tự ẩn sau khoảng 45 giây. Mỗi lần lỗi chỉ báo một lần; chỉ báo khi app đang mở. Web nhà máy cũng có thông báo này.
+
 ## Việc nào làm trên app, việc nào làm trên web
 
 Làm được trên app: xem trạng thái và vị trí xe, gửi lệnh, hủy lệnh, về sạc, khu chờ, tiếp tục lệnh, xác nhận lấy/giao hàng, điều khiển thủ công, xem danh sách lệnh, thống kê cơ bản, nhận thông báo, hỏi trợ lý.
