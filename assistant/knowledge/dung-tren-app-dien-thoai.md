@@ -64,7 +64,7 @@ Chọn **Thống Kê** ở thanh dưới: xem thời gian hoạt động và s�
 **Lịch Sử Giao Hàng**: xem các đơn đã cấp trong ngày hoặc trong một khoảng thời gian (**Lọc dữ liệu**), chạm vào đơn để xem chi tiết, **Xuất Excel** để lưu file.
 ## Trên app điện thoại: Nhận Hàng (sổ nhập hàng) và nhập hàng bằng TOTO
 
-Ô **Nhận Hàng** là sổ các lần nhập hàng. Mỗi **mã hàng** là một bảng, gồm các cột **Cỡ**, **Màu**, **SL** (số lượng), **Thời gian**, **Người nhập**; cuối bảng có dòng **Tổng đã nhập**. Ô tìm kiếm để tìm theo mã hàng, nút lịch để lọc theo ngày; kéo xuống để tải lại. Chạm vào một dòng để **Sửa** (mã hàng, cỡ, màu, số lượng) hoặc **Xóa** dòng nhập nhầm.
+Ô **Nhận Hàng** là sổ các lần nhập hàng. Mỗi **mã hàng** là một bảng, gồm các cột **Cỡ**, **Màu**, **SL** (số lượng), **Thời gian**, **Người nhập**; cuối bảng có dòng **Tổng đã nhập**. Ô tìm kiếm để tìm theo mã hàng, nút lịch để lọc theo ngày; kéo xuống để tải lại. Chạm vào một dòng để **Sửa** (mã hàng, cỡ, màu, số lượng) hoặc **Xóa** dòng nhập nhầm. Muốn sửa cả bảng cùng lúc thì bấm biểu tượng **bút chì** ở thanh tiêu đề của bảng: đổi **Mã hàng** (đổi sang mã đã có thì các dòng gộp vào bảng đó), sửa cỡ, màu, số lượng, thời gian nhập từng dòng, xóa dòng, **Thêm dòng**, rồi bấm **Lưu** một lần. Muốn bỏ cả một bảng (nhập nhầm cả mã hàng) thì bấm biểu tượng **thùng rác** ở thanh tiêu đề của bảng đó, xác nhận **Xóa cả bảng**; xóa rồi không khôi phục được.
 
 Cách nhập hàng:
 1. Mở TOTO (biểu tượng nổi ở góc màn hình), bấm gợi ý **Nhập hàng**, hoặc ở màn **Nhận Hàng** bấm nút **Nhập hàng**. TOTO hiện một form có sẵn các ô **Mã hàng**, **Cỡ**, **Màu**, **Số lượng**, **Thời gian** (mặc định là "Bây giờ", chạm để chọn ngày giờ khác).

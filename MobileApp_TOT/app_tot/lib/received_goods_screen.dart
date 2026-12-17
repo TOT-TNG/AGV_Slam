@@ -144,6 +144,36 @@ class _ReceiveGoodsScreenState extends State<ReceiveGoodsScreen> {
     }
   }
 
+  Future<void> _deleteTable(Map<String, dynamic> c) async {
+    final code = '${c['item_code']}';
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Xóa cả bảng mã hàng $code?'),
+        content: Text('Toàn bộ ${c['count']} dòng nhập (tổng ${c['total']}) của mã $code sẽ bị xóa khỏi sổ và không khôi phục được.'),
+        actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Giữ lại')), ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: Colors.red, foregroundColor: Colors.white), onPressed: () => Navigator.pop(ctx, true), child: const Text('Xóa cả bảng'))],
+      ),
+    );
+    if (ok != true) return;
+    try {
+      final r = await ApiService.rawJson('DELETE', '/api/goods-receipts?item_code=${Uri.encodeQueryComponent(code)}');
+      _snack('Đã xóa bảng $code (${r['deleted']} dòng).');
+      _load();
+    } on ApiException catch (x) {
+      _snack('Không xóa được: ${x.message}', Colors.red);
+    } catch (_) {
+      _snack('Không xóa được: lỗi kết nối.', Colors.red);
+    }
+  }
+
+  Future<void> _editTable(Map<String, dynamic> c) async {
+    final saved = await Navigator.push<bool>(context, MaterialPageRoute(builder: (_) => _EditTablePage(table: c)));
+    if (saved == true) {
+      _snack('Đã lưu bảng.');
+      _load();
+    }
+  }
+
   Future<void> _pickRange() async {
     final now = DateTime.now();
     final r = await showDateRangePicker(context: context, firstDate: DateTime(now.year - 3), lastDate: now.add(const Duration(days: 1)), initialDateRange: _range);
@@ -245,11 +275,188 @@ class _ReceiveGoodsScreenState extends State<ReceiveGoodsScreen> {
                                     ]
                                 ],
                                 total: (c['total'] as num).toInt(),
+                                onDelete: () => _deleteTable(c),
+                                onEdit: () => _editTable(c),
                                 onRowTap: (i) => _rowMenu(Map<String, dynamic>.from((c['entries'] as List)[i] as Map)),
                               ),
                           ]),
           ),
         ),
+      ]),
+    );
+  }
+}
+
+/// Sửa cả bảng của một mã hàng: đổi mã hàng, sửa/xóa/thêm dòng, rồi Lưu một lần (server lưu trọn gói).
+class _EditRow {
+  final int? id; // null = dòng mới
+  final size = TextEditingController();
+  final color = TextEditingController();
+  final qty = TextEditingController();
+  late DateTime at;
+  bool timeChanged = false;
+  _EditRow({this.id, String size = '', String color = '', int? qty, DateTime? at}) {
+    this.size.text = size;
+    this.color.text = color;
+    this.qty.text = qty == null ? '' : '$qty';
+    this.at = at ?? DateTime.now();
+    timeChanged = id == null; // dòng mới luôn gửi thời gian
+  }
+  void dispose() {
+    size.dispose();
+    color.dispose();
+    qty.dispose();
+  }
+}
+
+class _EditTablePage extends StatefulWidget {
+  final Map<String, dynamic> table;
+  const _EditTablePage({required this.table});
+
+  @override
+  State<_EditTablePage> createState() => _EditTablePageState();
+}
+
+class _EditTablePageState extends State<_EditTablePage> {
+  late final TextEditingController _code;
+  late final List<_EditRow> _rows;
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _code = TextEditingController(text: '${widget.table['item_code']}');
+    _rows = [
+      for (final e in (widget.table['entries'] as List).cast<Map>())
+        _EditRow(id: (e['id'] as num).toInt(), size: '${e['size']}', color: '${e['color']}', qty: (e['qty'] as num).toInt(), at: DateTime.parse('${e['received_at']}').toLocal())
+    ];
+  }
+
+  @override
+  void dispose() {
+    _code.dispose();
+    for (final r in _rows) {
+      r.dispose();
+    }
+    super.dispose();
+  }
+
+  String _two(int n) => n.toString().padLeft(2, '0');
+  String _fmt(DateTime a) => '${_two(a.day)}/${_two(a.month)}/${a.year % 100} ${_two(a.hour)}:${_two(a.minute)}';
+
+  Future<void> _pickTime(_EditRow r) async {
+    final d = await showDatePicker(context: context, initialDate: r.at, firstDate: DateTime(DateTime.now().year - 3), lastDate: DateTime.now().add(const Duration(days: 1)));
+    if (d == null || !mounted) return;
+    final t = await showTimePicker(context: context, initialTime: TimeOfDay.fromDateTime(r.at));
+    if (t == null || !mounted) return;
+    setState(() {
+      r.at = DateTime(d.year, d.month, d.day, t.hour, t.minute);
+      r.timeChanged = true;
+    });
+  }
+
+  Future<void> _save() async {
+    final code = _code.text.trim();
+    if (code.isEmpty) return setState(() => _error = 'Cần có mã hàng.');
+    if (_rows.isEmpty) return setState(() => _error = 'Bảng cần ít nhất một dòng. Muốn bỏ cả bảng thì quay lại và bấm biểu tượng thùng rác.');
+    final rows = <Map<String, dynamic>>[];
+    for (var i = 0; i < _rows.length; i++) {
+      final r = _rows[i];
+      final q = int.tryParse(r.qty.text.trim());
+      if (q == null || q < 1) return setState(() => _error = 'Dòng ${i + 1}: số lượng phải là số lớn hơn 0.');
+      rows.add({
+        if (r.id != null) 'id': r.id,
+        'size': r.size.text.trim(),
+        'color': r.color.text.trim(),
+        'qty': q,
+        if (r.timeChanged) 'received_at': r.at.toUtc().toIso8601String(),
+      });
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final who = await ApiService.currentOperator;
+      await ApiService.rawJson('PUT', '/api/goods-receipts',
+          timeout: const Duration(seconds: 15),
+          body: {'item_code': '${widget.table['item_code']}', 'new_item_code': code, 'rows': rows, 'operator_name': who.name, 'operator_id': who.id});
+      if (mounted) Navigator.pop(context, true);
+    } on ApiException catch (e) {
+      if (mounted) setState(() { _busy = false; _error = 'Không lưu được: ${e.message}'; });
+    } catch (_) {
+      if (mounted) setState(() { _busy = false; _error = 'Không lưu được: lỗi kết nối.'; });
+    }
+  }
+
+  InputDecoration _dec(String label) => InputDecoration(labelText: label, isDense: true, border: const OutlineInputBorder(), contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10));
+
+  @override
+  Widget build(BuildContext context) {
+    final total = _rows.fold<int>(0, (a, r) => a + (int.tryParse(r.qty.text.trim()) ?? 0));
+    return Scaffold(
+      backgroundColor: Colors.grey[100],
+      appBar: AppBar(
+        title: Text('Sửa bảng ${widget.table['item_code']}'),
+        backgroundColor: Colors.blue[800],
+        foregroundColor: Colors.white,
+        actions: [TextButton(onPressed: _busy ? null : _save, child: Text(_busy ? 'Đang lưu…' : 'Lưu', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16)))],
+      ),
+      body: ListView(padding: const EdgeInsets.all(12), children: [
+        TextField(controller: _code, textCapitalization: TextCapitalization.characters, decoration: _dec('Mã hàng')),
+        Padding(
+          padding: const EdgeInsets.only(top: 4, bottom: 4),
+          child: Text('Đổi sang một mã đã có thì các dòng sẽ gộp vào bảng của mã đó.', style: TextStyle(fontSize: 12, color: Colors.grey[600])),
+        ),
+        for (var i = 0; i < _rows.length; i++)
+          Container(
+            margin: const EdgeInsets.only(top: 10),
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.blue.shade100)),
+            child: Column(children: [
+              Row(children: [
+                Text(_rows[i].id == null ? 'Dòng ${i + 1} (mới)' : 'Dòng ${i + 1}', style: TextStyle(fontWeight: FontWeight.w600, color: Colors.blue[800], fontSize: 13)),
+                const Spacer(),
+                InkWell(onTap: _busy ? null : () => setState(() => _rows.removeAt(i).dispose()), child: const Padding(padding: EdgeInsets.all(4), child: Icon(Icons.delete_outline, size: 20, color: Colors.red))),
+              ]),
+              const SizedBox(height: 6),
+              Row(children: [
+                Expanded(child: TextField(controller: _rows[i].size, decoration: _dec('Cỡ'))),
+                const SizedBox(width: 8),
+                Expanded(child: TextField(controller: _rows[i].color, decoration: _dec('Màu'))),
+              ]),
+              const SizedBox(height: 8),
+              Row(children: [
+                Expanded(child: TextField(controller: _rows[i].qty, keyboardType: TextInputType.number, onChanged: (_) => setState(() {}), decoration: _dec('Số lượng'))),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(42)),
+                    onPressed: _busy ? null : () => _pickTime(_rows[i]),
+                    icon: const Icon(Icons.schedule, size: 16),
+                    label: Text(_fmt(_rows[i].at), style: const TextStyle(fontSize: 12.5)),
+                  ),
+                ),
+              ]),
+            ]),
+          ),
+        const SizedBox(height: 6),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            onPressed: _busy || _rows.length >= 200 ? null : () => setState(() => _rows.add(_EditRow(size: '', color: ''))),
+            icon: const Icon(Icons.add, size: 18),
+            label: const Text('Thêm dòng'),
+          ),
+        ),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(color: Colors.blue[50], borderRadius: BorderRadius.circular(10)),
+          child: Row(children: [const Expanded(child: Text('Tổng đã nhập', style: TextStyle(fontWeight: FontWeight.bold))), Text('$total', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: Colors.blue[900]))]),
+        ),
+        if (_error != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_error!, style: const TextStyle(color: Colors.red))),
+        const SizedBox(height: 24),
       ]),
     );
   }

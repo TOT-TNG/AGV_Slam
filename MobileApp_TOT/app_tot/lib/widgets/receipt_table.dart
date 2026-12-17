@@ -8,7 +8,9 @@ class ReceiptTable extends StatelessWidget {
   final List<List<String>> rows;
   final int total;
   final void Function(int index)? onRowTap;
-  const ReceiptTable({super.key, required this.code, required this.columns, required this.rows, required this.total, this.onRowTap});
+  final VoidCallback? onDelete; // xóa cả bảng (mọi dòng của mã hàng này)
+  final VoidCallback? onEdit; // sửa cả bảng
+  const ReceiptTable({super.key, required this.code, required this.columns, required this.rows, required this.total, this.onRowTap, this.onDelete, this.onEdit});
 
   @override
   Widget build(BuildContext context) {
@@ -40,6 +42,18 @@ class ReceiptTable extends StatelessWidget {
             const Icon(Icons.inventory_2_outlined, size: 16, color: Colors.white),
             const SizedBox(width: 6),
             Expanded(child: Text('Mã hàng: $code', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14))),
+            if (onEdit != null)
+              InkWell(
+                onTap: onEdit,
+                borderRadius: BorderRadius.circular(16),
+                child: const Padding(padding: EdgeInsets.all(4), child: Tooltip(message: 'Sửa bảng này', child: Icon(Icons.edit_outlined, size: 20, color: Colors.white))),
+              ),
+            if (onDelete != null)
+              InkWell(
+                onTap: onDelete,
+                borderRadius: BorderRadius.circular(16),
+                child: const Padding(padding: EdgeInsets.all(4), child: Tooltip(message: 'Xóa bảng này', child: Icon(Icons.delete_outline, size: 20, color: Colors.white))),
+              ),
           ]),
         ),
         Container(

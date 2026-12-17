@@ -8613,6 +8613,79 @@ async def goods_receipts_delete(rid: int):
     return {"success": True, "id": rid}
 
 
+class GoodsReceiptTableRow(BaseModel):
+    id: int | None = None               # có id = sửa dòng đã có; không có = thêm dòng mới
+    size: str = ""
+    color: str = ""
+    qty: int
+    received_at: str | None = None      # dòng cũ: bỏ trống = giữ nguyên thời gian
+
+
+class GoodsReceiptTableUpdate(BaseModel):
+    item_code: str                      # mã hàng hiện tại của bảng
+    new_item_code: str | None = None    # đổi tên mã hàng (trùng mã đang có thì gộp vào bảng đó)
+    rows: list[GoodsReceiptTableRow]    # TOÀN BỘ các dòng của bảng sau khi sửa; dòng cũ không có mặt sẽ bị xóa
+    operator_name: str = ""
+    operator_id: str = ""
+
+
+@app.put("/api/goods-receipts")
+async def goods_receipts_update_table(req: GoodsReceiptTableUpdate):
+    """Sửa CẢ BẢNG của một mã hàng trong một giao dịch: đổi mã, sửa/xóa/thêm dòng. Lỗi giữa chừng thì không thay đổi gì."""
+    code, _, _ = _gr_clean(req.item_code, "", "")
+    new_code, _, _ = _gr_clean(req.new_item_code if req.new_item_code and req.new_item_code.strip() else req.item_code, "", "")
+    if not 1 <= len(req.rows) <= 200:
+        raise HTTPException(status_code=400, detail="Bảng phải có từ 1 đến 200 dòng (muốn bỏ cả bảng thì dùng Xóa bảng)")
+    ids = [r.id for r in req.rows if r.id is not None]
+    if len(ids) != len(set(ids)):
+        raise HTTPException(status_code=400, detail="Dòng bị trùng")
+    prepared = []
+    for r in req.rows:
+        if not 1 <= r.qty <= 1_000_000:
+            raise HTTPException(status_code=400, detail="Số lượng phải từ 1 đến 1.000.000")
+        _, size, color = _gr_clean(new_code, r.size, r.color)
+        t = _gr_time(r.received_at) if r.id is None else _gr_time(r.received_at, default_now=False)
+        prepared.append((r.id, size, color, r.qty, t))
+    who, wid = req.operator_name.strip()[:80], req.operator_id.strip()[:64]
+    async with pool.acquire() as conn:
+        await _ensure_goods_receipts(conn)
+        async with conn.transaction():
+            have = {x["id"] for x in await conn.fetch("SELECT id FROM goods_receipts WHERE item_code=$1 FOR UPDATE", code)}
+            if not have:
+                raise HTTPException(status_code=404, detail="Không có bảng nào của mã hàng này")
+            if not set(ids) <= have:
+                raise HTTPException(status_code=400, detail="Có dòng không thuộc bảng này (bảng đã bị thay đổi ở nơi khác, hãy tải lại)")
+            gone = list(have - set(ids))
+            if gone:
+                await conn.execute("DELETE FROM goods_receipts WHERE id = ANY($1::bigint[])", gone)
+            for rid, size, color, qty, t in prepared:
+                if rid is None:
+                    await conn.execute("INSERT INTO goods_receipts (item_code,size,color,qty,received_at,operator_name,operator_id) VALUES ($1,$2,$3,$4,$5,$6,$7)",
+                                       new_code, size, color, qty, t, who, wid)
+                elif t is not None:
+                    await conn.execute("UPDATE goods_receipts SET item_code=$1,size=$2,color=$3,qty=$4,received_at=$5 WHERE id=$6", new_code, size, color, qty, t, rid)
+                else:
+                    await conn.execute("UPDATE goods_receipts SET item_code=$1,size=$2,color=$3,qty=$4 WHERE id=$5", new_code, size, color, qty, rid)
+    print(f"[GOODS] {who or '?'} sửa bảng {code}" + (f" -> {new_code}" if new_code != code else "") + f": {len(prepared)} dòng, xóa {len(gone)}")
+    return {"success": True, "item_code": new_code, "rows": len(prepared), "deleted": len(gone)}
+
+
+@app.delete("/api/goods-receipts")
+async def goods_receipts_delete_code(item_code: str):
+    """Xóa CẢ BẢNG của một mã hàng (mọi dòng nhập của mã đó) — dùng khi nhập nhầm cả mã."""
+    code = " ".join(item_code.split()).upper()[:40]
+    if not code:
+        raise HTTPException(status_code=400, detail="Thiếu mã hàng")
+    async with pool.acquire() as conn:
+        await _ensure_goods_receipts(conn)
+        res = await conn.execute("DELETE FROM goods_receipts WHERE item_code=$1", code)
+    n = int(res.split()[-1])
+    if n == 0:
+        raise HTTPException(status_code=404, detail="Không có bảng nào của mã hàng này")
+    print(f"[GOODS] xóa bảng mã hàng {code}: {n} dòng")
+    return {"success": True, "item_code": code, "deleted": n}
+
+
 @app.post("/api/execute/gate-command")
 async def execute_gate_command(req: GateCommandRequest):
     """

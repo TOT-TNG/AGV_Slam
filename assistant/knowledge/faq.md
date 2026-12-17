@@ -81,3 +81,7 @@ Chọn khoảng thời gian (Tuần, Tháng, Quý, Năm hoặc tùy chỉnh) và
 ### Thử nghiệm mà không ảnh hưởng hệ thống thật?
 
 Dùng **Quản lý tác vụ → Mô phỏng Fleet**. Mô phỏng chạy tách riêng khỏi hệ thống thật nên không ghi vào dữ liệu thật. Cần chuẩn bị môi trường mô phỏng riêng; hỏi quản trị viên nếu chưa có.
+
+## Ghi và xem hàng nhập (sổ nhập hàng)
+
+Sổ nhập hàng **chỉ có trên app điện thoại**, không có trên web. Trên app, nhắn cho TOTO "nhập hàng" (hoặc bấm gợi ý **Nhập hàng**) để điền form mã hàng, cỡ, màu, số lượng, thời gian nhập; xem, sửa, xóa các bảng theo mã hàng ở ô **Nhận Hàng** trên trang chủ của app. Mỗi mã hàng một bảng, cuối bảng có dòng **Tổng đã nhập**. Chi tiết xem mục "Nhận Hàng (sổ nhập hàng)" trong phần hướng dẫn app điện thoại.

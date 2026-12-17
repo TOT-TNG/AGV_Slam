@@ -82,3 +82,8 @@ Xem phần đầu `assistant.py`: `GEMINI_API_KEY`, `GEMINI_MODEL` (đổi khi G
 ## Sổ nhập hàng (chỉ app điện thoại)
 - Công cụ `propose_goods_receipt` chỉ bật khi `client=mobile` và `can_actions`. AI chỉ ĐỀ XUẤT các dòng (mã hàng, cỡ, màu, số lượng, thời gian); app dựng lại bảng từ các trường đã kiểm tra (`_clean_receipt`), người dùng bấm "Xác nhận ghi sổ" thì app mới gọi `POST /api/goods-receipts` trên server nhà máy.
 - Dữ liệu nằm trong bảng `goods_receipts` của server nhà máy (tạo tự động khi dùng lần đầu); màn "Nhận Hàng" của app đọc qua `GET /api/goods-receipts` (nhóm theo mã hàng, có tổng).
+
+## Web và app biết kiến thức của nhau
+- Cả hai nền tảng dùng chung một kho tài liệu. Mỗi đoạn gửi cho mô hình được gắn nhãn nền tảng ("WEB" hoặc "APP ĐIỆN THOẠI"); `CLIENT_LINE` dặn mô hình trả lời theo nền tảng người dùng đang dùng trước, nhưng vẫn nói cách làm trên nền tảng kia, và nói rõ việc nào chỉ làm được trên một nền tảng.
+- Tìm kiếm ưu tiên nhẹ nền tảng đang dùng; câu hỏi nói rõ "trên app"/"trên web" thì theo câu hỏi; luôn cố giữ ít nhất một đoạn của mỗi nền tảng nếu đủ liên quan (`KnowledgeBase.search`).
+- Thêm tài liệu mới: nếu việc đó chỉ có ở một nền tảng, hãy có một đoạn ở phía kia nói rõ "chỉ có trên …" (ví dụ mục sổ nhập hàng trong `faq.md`).
