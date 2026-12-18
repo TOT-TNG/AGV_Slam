@@ -1,0 +1,988 @@
+{
+ "_note": "Nguồn DUY NHẤT cho 'TOTO chỉ chỗ trên giao diện'. Sửa file này rồi chạy: python -I assistant/sync_guide.py (cập nhật assistant.js) và python -I assistant/check_guide.py (kiểm tra).",
+ "needs": {
+  "rfid": {
+   "vi": "Ô này chỉ hiện khi \"Tương thích AGV\" của node là RFID hoặc BOTH.",
+   "en": "This field only shows when the node's \"AGV compatibility\" is RFID or BOTH."
+  },
+  "station": {
+   "vi": "Ô này chỉ hiện khi Loại vị trí của node là trạm sạc hoặc điểm chờ.",
+   "en": "This field only shows when the node's type is a charger or a wait point."
+  },
+  "team": {
+   "vi": "Ô này chỉ hiện với node điểm thả hàng (Dropoff) hoặc node có Tổ cấp hàng.",
+   "en": "This field only shows for Dropoff nodes or nodes that supply a team."
+  },
+  "door": {
+   "vi": "Ô này chỉ hiện khi Loại vị trí của node là Door (cửa tự động).",
+   "en": "This field only shows when the node's type is Door."
+  },
+  "elev": {
+   "vi": "Ô này chỉ hiện khi Loại vị trí của node là Elevator (thang máy).",
+   "en": "This field only shows when the node's type is Elevator."
+  },
+  "agv_panel": {
+   "vi": "Hãy bấm vào một xe trong danh sách để mở bảng điều khiển của xe, rồi bấm lại nút này.",
+   "en": "Click a vehicle in the list to open its panel, then press this button again."
+  },
+  "tow": {
+   "vi": "Ô này chỉ hiện với xe loại kéo (tow) hoặc rơ-moóc (trailer). Hãy mở một xe loại đó.",
+   "en": "This field only shows for tow or trailer vehicles. Open a vehicle of that type."
+  },
+  "elev_pick": {
+   "vi": "Hãy bấm chọn một thang trong danh mục bên trái, rồi bấm lại nút này.",
+   "en": "Click an elevator in the list on the left, then press this button again."
+  }
+ },
+ "targets": [
+  {
+   "id": "map.node.lidar",
+   "page": "map",
+   "kind": "node",
+   "el": "pn-lidar-off",
+   "vi": "ô \"LIDAR vật cản\" của node",
+   "en": "the node's \"LIDAR\" field",
+   "bulk": "bulk-n-lidarOff",
+   "need": "rfid"
+  },
+  {
+   "id": "map.node.arrival_action",
+   "page": "map",
+   "kind": "node",
+   "el": "pn-arrival-action",
+   "vi": "ô \"Hành động khi đến nơi\" của node (WAIT_SYS / WAIT_USER / WAIT_CHARGE)",
+   "en": "the node's \"Arrival action\" field",
+   "bulk": "bulk-n-arrivalAction"
+  },
+  {
+   "id": "map.node.approach",
+   "page": "map",
+   "kind": "node",
+   "el": "pn-approach-dir",
+   "vi": "ô \"Hướng tiếp cận\" của node (tiến vào / lùi vào)",
+   "en": "the node's \"Approach direction\" field",
+   "bulk": "bulk-n-approachDir"
+  },
+  {
+   "id": "map.node.type",
+   "page": "map",
+   "kind": "node",
+   "el": "pn-type",
+   "vi": "ô \"Loại vị trí\" của node (trạm sạc, điểm chờ, cửa, thang máy...)",
+   "en": "the node's \"Location type\" field",
+   "bulk": "bulk-n-type"
+  },
+  {
+   "id": "map.node.agv_compat",
+   "page": "map",
+   "kind": "node",
+   "el": "pn-agvcompat",
+   "vi": "ô \"Tương thích AGV\" của node",
+   "en": "the node's \"AGV compatibility\" field",
+   "bulk": "bulk-n-agvCompat"
+  },
+  {
+   "id": "map.node.turn",
+   "page": "map",
+   "kind": "node",
+   "el": "pn-fwd-turn",
+   "vi": "ô \"Rẽ chiều tiến\" của node (hướng rẽ tại thẻ)",
+   "en": "the node's forward-turn field",
+   "bulk": "bulk-n-fwdTurn",
+   "need": "rfid"
+  },
+  {
+   "id": "map.node.turn_bwd",
+   "page": "map",
+   "kind": "node",
+   "el": "pn-bwd-turn",
+   "vi": "ô \"Rẽ chiều lùi\" của node",
+   "en": "the node's backward-turn field",
+   "bulk": "bulk-n-bwdTurn",
+   "need": "rfid"
+  },
+  {
+   "id": "map.node.allow_turn",
+   "page": "map",
+   "kind": "node",
+   "el": "pn-turn-allowed",
+   "vi": "ô \"Cho phép quay\" của node",
+   "en": "the node's \"Allow turning\" field",
+   "bulk": "bulk-n-turnAllowed",
+   "need": "rfid"
+  },
+  {
+   "id": "map.node.junction_turn",
+   "page": "map",
+   "kind": "node",
+   "el": "pn-tm-from",
+   "vi": "bảng \"Junction Turn Map\" (rẽ gì tại ngã ba theo node trước/sau)",
+   "en": "the \"Junction Turn Map\" table",
+   "need": "rfid"
+  },
+  {
+   "id": "map.node.bwd_route",
+   "page": "map",
+   "kind": "node",
+   "el": "pn-bwd-route",
+   "vi": "ô \"Lùi theo lệnh\" của node",
+   "en": "the node's \"Reverse by command\" field",
+   "bulk": "bulk-n-bwdRoute"
+  },
+  {
+   "id": "map.node.default_action",
+   "page": "map",
+   "kind": "node",
+   "el": "pn-action",
+   "vi": "ô \"Hành động mặc định\" của node (PICKUP / DROP)",
+   "en": "the node's \"Default action\" field",
+   "bulk": "bulk-n-action"
+  },
+  {
+   "id": "map.node.speed",
+   "page": "map",
+   "kind": "node",
+   "el": "pn-speed",
+   "vi": "ô \"Tốc độ tối đa\" của node",
+   "en": "the node's max speed field",
+   "bulk": "bulk-n-speed"
+  },
+  {
+   "id": "map.node.name",
+   "page": "map",
+   "kind": "node",
+   "el": "pn-name",
+   "vi": "ô \"Tên / Nhãn\" của node",
+   "en": "the node's name field"
+  },
+  {
+   "id": "map.node.id",
+   "page": "map",
+   "kind": "node",
+   "el": "pn-id",
+   "vi": "ô \"ID Node (số thẻ RFID)\"",
+   "en": "the node ID (RFID tag) field"
+  },
+  {
+   "id": "map.node.station_priority",
+   "page": "map",
+   "kind": "node",
+   "el": "pn-station-priority",
+   "vi": "ô \"Mức ưu tiên\" của trạm sạc / điểm chờ",
+   "en": "the station \"Priority\" field",
+   "need": "station"
+  },
+  {
+   "id": "map.node.station_agv_type",
+   "page": "map",
+   "kind": "node",
+   "el": "pn-station-agv-type",
+   "vi": "ô \"Trạm sạc dành riêng cho loại AGV\"",
+   "en": "the \"Charger reserved for AGV type\" field",
+   "bulk": "bulk-n-stationAgvType",
+   "need": "station"
+  },
+  {
+   "id": "map.node.exit_reverse",
+   "page": "map",
+   "kind": "node",
+   "el": "pn-exit-reverse-sec",
+   "vi": "ô \"Thời gian lùi\" khi rơ-moóc rời trạm (lùi mù + quay đầu)",
+   "en": "the trailer exit reverse time field",
+   "need": "station"
+  },
+  {
+   "id": "map.node.supply_group",
+   "page": "map",
+   "kind": "node",
+   "el": "pn-supply-group-input",
+   "vi": "ô \"Tổ được cấp hàng\" của node lấy hàng",
+   "en": "the \"Teams supplied\" field"
+  },
+  {
+   "id": "map.node.team",
+   "page": "map",
+   "kind": "node",
+   "el": "pn-team",
+   "vi": "ô \"Tổ\" của node giao hàng",
+   "en": "the node's \"Team\" field",
+   "need": "team"
+  },
+  {
+   "id": "map.node.trailer_role",
+   "page": "map",
+   "kind": "node",
+   "el": "pn-trailer-role",
+   "vi": "ô \"Vai trò cho AGV Trailer/Tow\" (thả hàng rỗng / lấy hàng đầy)",
+   "en": "the \"Role for Trailer/Tow\" field",
+   "bulk": "bulk-n-trailerRole",
+   "need": "team"
+  },
+  {
+   "id": "map.node.team_agv_type",
+   "page": "map",
+   "kind": "node",
+   "el": "pn-team-agv-type",
+   "vi": "ô \"Node dành riêng cho loại AGV\"",
+   "en": "the \"Node reserved for AGV type\" field",
+   "need": "team"
+  },
+  {
+   "id": "map.node.allowed_types",
+   "page": "map",
+   "kind": "node",
+   "el": "pn-allow-carry",
+   "vi": "mục \"Loại xe được phép vào node này\" (vùng cấm theo loại xe)",
+   "en": "the \"AGV types allowed on this node\" section",
+   "bulk": "bulk-n-allowedAgvTypes"
+  },
+  {
+   "id": "map.node.waiting_node",
+   "page": "map",
+   "kind": "node",
+   "el": "pn-waiting-node",
+   "vi": "ô tích \"Node chờ\" (giải bí khi nhiều xe khóa chéo)",
+   "en": "the \"Waiting node\" checkbox",
+   "bulk": "bulk-n-waitingNode"
+  },
+  {
+   "id": "map.node.staging",
+   "page": "map",
+   "kind": "node",
+   "el": "pn-trailer-staging",
+   "vi": "ô tích \"Điểm thả hàng đầy cố định (Staging)\"",
+   "en": "the \"Fixed full-load drop (Staging)\" checkbox",
+   "bulk": "bulk-n-trailerStaging"
+  },
+  {
+   "id": "map.node.empty_staging",
+   "page": "map",
+   "kind": "node",
+   "el": "pn-trailer-empty-staging",
+   "vi": "ô tích \"Điểm lấy hàng rỗng cố định\"",
+   "en": "the \"Fixed empty pickup\" checkbox",
+   "bulk": "bulk-n-trailerEmptyStaging"
+  },
+  {
+   "id": "map.node.door_id",
+   "page": "map",
+   "kind": "node",
+   "el": "pn-door-id",
+   "vi": "ô \"Số thứ tự cửa tự động\" của node loại Door",
+   "en": "the automatic door number field",
+   "need": "door"
+  },
+  {
+   "id": "map.node.elevator",
+   "page": "map",
+   "kind": "node",
+   "el": "pn-elev-id",
+   "vi": "ô chọn \"Thang máy\" của node loại Elevator",
+   "en": "the node's \"Elevator\" field",
+   "need": "elev"
+  },
+  {
+   "id": "map.node.cabin_tag",
+   "page": "map",
+   "kind": "node",
+   "el": "pn-cabin-tag",
+   "vi": "ô \"Cabin dùng chung — số thẻ RFID\"",
+   "en": "the \"Shared cabin RFID tag\" field",
+   "need": "elev"
+  },
+  {
+   "id": "map.node.cabin_door",
+   "page": "map",
+   "kind": "node",
+   "el": "pn-cabin-door",
+   "vi": "ô \"Cạnh có cửa của cabin ở tầng này\"",
+   "en": "the \"Cabin door side on this floor\" field",
+   "need": "elev"
+  },
+  {
+   "id": "map.node.elev_role",
+   "page": "map",
+   "kind": "node",
+   "el": "pn-elev-role",
+   "vi": "ô \"Vai trò quanh thang\" (điểm chờ, mở cửa, bật/tắt lidar)",
+   "en": "the \"Role around the elevator\" field",
+   "need": "elev"
+  },
+  {
+   "id": "map.edge.lidar",
+   "page": "map",
+   "kind": "edge",
+   "el": "pe-lidar-off",
+   "vi": "ô \"LIDAR vật cản\" của đường",
+   "en": "the edge's \"LIDAR\" field",
+   "bulk": "bulk-e-lidarOff"
+  },
+  {
+   "id": "map.edge.speed",
+   "page": "map",
+   "kind": "edge",
+   "el": "pe-speed",
+   "vi": "ô \"Tốc độ chiều đi\" của đường",
+   "en": "the edge's forward speed field",
+   "bulk": "bulk-e-speed"
+  },
+  {
+   "id": "map.edge.speed_bwd",
+   "page": "map",
+   "kind": "edge",
+   "el": "pe-speed-bwd",
+   "vi": "ô \"Tốc độ chiều về\" của đường",
+   "en": "the edge's return speed field",
+   "bulk": "bulk-e-speedBwd"
+  },
+  {
+   "id": "map.edge.direction",
+   "page": "map",
+   "kind": "edge",
+   "el": "pe-dir",
+   "vi": "ô \"Hướng di chuyển\" của đường (một chiều / hai chiều)",
+   "en": "the edge's direction field",
+   "bulk": "bulk-e-direction"
+  },
+  {
+   "id": "map.edge.width",
+   "page": "map",
+   "kind": "edge",
+   "el": "pe-width",
+   "vi": "ô \"Chiều rộng đường\"",
+   "en": "the edge's width field",
+   "bulk": "bulk-e-width"
+  },
+  {
+   "id": "map.edge.distance",
+   "page": "map",
+   "kind": "edge",
+   "el": "pe-distance",
+   "vi": "ô \"Khoảng cách thật (m)\" của đường",
+   "en": "the edge's real distance field",
+   "bulk": "bulk-e-distanceOverride"
+  },
+  {
+   "id": "map.edge.type_direction",
+   "page": "map",
+   "kind": "edge",
+   "el": "pe-td-carry",
+   "vi": "ô \"Hướng đi riêng theo loại xe\" của đường",
+   "en": "the edge's \"Direction per vehicle type\" field",
+   "bulk": "bulk-e-td_carry"
+  },
+  {
+   "id": "map.save",
+   "page": "map",
+   "kind": "",
+   "el": "btn-save",
+   "vi": "nút \"Lưu\" bản đồ",
+   "en": "the map \"Save\" button"
+  },
+  {
+   "id": "map.select_map",
+   "page": "map",
+   "kind": "",
+   "el": "map-select",
+   "vi": "ô chọn bản đồ (tải bản đồ đã lưu)",
+   "en": "the map picker"
+  },
+  {
+   "id": "map.new_map",
+   "page": "map",
+   "kind": "",
+   "el": "btn-new",
+   "vi": "nút tạo bản đồ mới",
+   "en": "the \"New map\" button"
+  },
+  {
+   "id": "map.floors",
+   "page": "map",
+   "kind": "",
+   "el": "floor-btn",
+   "vi": "nút chọn / thêm / sửa tầng",
+   "en": "the floor picker (add or edit floors)"
+  },
+  {
+   "id": "agv.add",
+   "page": "agv",
+   "kind": "",
+   "el": "btn-add-agv",
+   "vi": "nút thêm xe mới",
+   "en": "the \"Add vehicle\" button"
+  },
+  {
+   "id": "agv.manual",
+   "page": "agv",
+   "kind": "",
+   "el": "manual-toggle-btn",
+   "vi": "nút \"BẬT điều khiển thủ công\"",
+   "en": "the \"Enable manual control\" button",
+   "need": "agv_panel",
+   "pre": [
+    {
+     "call": "switchTab",
+     "arg": "manual"
+    }
+   ]
+  },
+  {
+   "id": "agv.manual_speed",
+   "page": "agv",
+   "kind": "",
+   "el": "manual-speed",
+   "vi": "thanh tốc độ khi lái thủ công",
+   "en": "the manual driving speed slider",
+   "need": "agv_panel",
+   "pre": [
+    {
+     "call": "switchTab",
+     "arg": "manual"
+    }
+   ]
+  },
+  {
+   "id": "agv.manual_lidar",
+   "page": "agv",
+   "kind": "",
+   "el": "lidar-mode-auto",
+   "vi": "nút chọn lidar khi lái thủ công",
+   "en": "the manual driving lidar mode buttons",
+   "need": "agv_panel",
+   "pre": [
+    {
+     "call": "switchTab",
+     "arg": "manual"
+    }
+   ]
+  },
+  {
+   "id": "agv.test_drive",
+   "page": "agv",
+   "kind": "",
+   "el": "test-drive-node",
+   "vi": "ô \"Chạy thử đến node\"",
+   "en": "the \"Test drive to node\" field",
+   "need": "agv_panel",
+   "pre": [
+    {
+     "call": "switchTab",
+     "arg": "manual"
+    }
+   ]
+  },
+  {
+   "id": "agv.hook",
+   "page": "agv",
+   "kind": "",
+   "el": "hook-section",
+   "vi": "mục \"Móc hàng\" (nâng / hạ móc)",
+   "en": "the \"Hook\" section (raise / lower)",
+   "need": "agv_panel",
+   "pre": [
+    {
+     "call": "switchTab",
+     "arg": "manual"
+    }
+   ]
+  },
+  {
+   "id": "agv.map",
+   "page": "agv",
+   "kind": "",
+   "el": "cfg-map-select",
+   "vi": "ô chọn \"Bản đồ hoạt động\" của xe",
+   "en": "the vehicle's \"Active map\" field",
+   "need": "agv_panel",
+   "pre": [
+    {
+     "call": "switchTab",
+     "arg": "config"
+    }
+   ]
+  },
+  {
+   "id": "agv.cannot_reverse",
+   "page": "agv",
+   "kind": "",
+   "el": "cfg-cannot-reverse",
+   "vi": "ô tích \"Xe chỉ đi 1 chiều tiến\" (khả năng lùi)",
+   "en": "the \"Forward-only vehicle\" checkbox",
+   "need": "agv_panel",
+   "pre": [
+    {
+     "call": "switchTab",
+     "arg": "config"
+    }
+   ]
+  },
+  {
+   "id": "agv.op_mode",
+   "page": "agv",
+   "kind": "",
+   "el": "cfg-op-mode",
+   "vi": "ô \"Chế độ vận hành (xe kéo)\"",
+   "en": "the tow \"Operating mode\" field",
+   "need": "tow",
+   "pre": [
+    {
+     "call": "switchTab",
+     "arg": "config"
+    }
+   ]
+  },
+  {
+   "id": "agv.return_mode",
+   "page": "agv",
+   "kind": "",
+   "el": "cfg-return-mode",
+   "vi": "ô chọn việc xe làm sau khi người dùng xác nhận (về sạc / thả tại Staging)",
+   "en": "the \"After confirmation\" field",
+   "need": "tow",
+   "pre": [
+    {
+     "call": "switchTab",
+     "arg": "config"
+    }
+   ]
+  },
+  {
+   "id": "agv.identity",
+   "page": "agv",
+   "kind": "",
+   "el": "identity-agv-id",
+   "vi": "ô \"Tên AGV\" và \"Tên nhà máy\" (danh tính MQTT)",
+   "en": "the AGV name and factory fields (MQTT identity)",
+   "need": "agv_panel",
+   "pre": [
+    {
+     "call": "switchTab",
+     "arg": "config"
+    }
+   ]
+  },
+  {
+   "id": "agv.position",
+   "page": "agv",
+   "kind": "",
+   "el": "pos-section",
+   "vi": "mục \"Gán vị trí hiện tại\" của xe",
+   "en": "the \"Set current position\" section",
+   "need": "agv_panel",
+   "pre": [
+    {
+     "call": "switchTab",
+     "arg": "config"
+    }
+   ]
+  },
+  {
+   "id": "agv.wifi",
+   "page": "agv",
+   "kind": "",
+   "el": "wifi-section",
+   "vi": "mục \"Cấu hình WiFi / MQTT\" của xe",
+   "en": "the vehicle \"WiFi / MQTT setup\" section",
+   "need": "agv_panel",
+   "pre": [
+    {
+     "call": "switchTab",
+     "arg": "config"
+    }
+   ]
+  },
+  {
+   "id": "agv.queue",
+   "page": "agv",
+   "kind": "",
+   "el": "tab-queue",
+   "vi": "thẻ \"Lệnh hiện tại & hàng chờ\" của xe",
+   "en": "the vehicle's \"Current command & queue\" tab",
+   "need": "agv_panel",
+   "pre": [
+    {
+     "call": "switchTab",
+     "arg": "queue"
+    }
+   ]
+  },
+  {
+   "id": "elevator.declare",
+   "page": "elevator",
+   "kind": "",
+   "el": "form-toggle",
+   "vi": "nút \"Khai báo thang máy\"",
+   "en": "the \"Declare elevator\" button"
+  },
+  {
+   "id": "elevator.door",
+   "page": "elevator",
+   "kind": "",
+   "el": "gate-num",
+   "vi": "ô nhập số cửa và nút MỞ / ĐÓNG cửa tự động",
+   "en": "the automatic door number field with the OPEN / CLOSE buttons"
+  },
+  {
+   "id": "elevator.go_floor",
+   "page": "elevator",
+   "kind": "",
+   "el": "b-go",
+   "vi": "nút \"Đưa thang tới một tầng\"",
+   "en": "the \"Send the elevator to a floor\" button",
+   "need": "elev_pick"
+  },
+  {
+   "id": "elevator.hold_door",
+   "page": "elevator",
+   "kind": "",
+   "el": "hold-min",
+   "vi": "ô \"Giữ cửa mở\" (thời gian tối đa)",
+   "en": "the \"Hold door open\" field",
+   "need": "elev_pick"
+  },
+  {
+   "id": "elevator.ride_test",
+   "page": "elevator",
+   "kind": "",
+   "el": "adv-ride",
+   "vi": "mục \"Nâng cao: chạy thử trọn 1 chuyến xe đi thang\"",
+   "en": "the \"Advanced: test a full ride\" section",
+   "need": "elev_pick"
+  },
+  {
+   "id": "elevator.hall_call",
+   "page": "elevator",
+   "kind": "",
+   "el": "hall-ttl",
+   "vi": "ô \"Giữ nút gọi\" của bộ gọi ngoài sảnh",
+   "en": "the hall call button hold field",
+   "need": "elev_pick"
+  },
+  {
+   "id": "monitor.workflow",
+   "page": "monitor",
+   "kind": "",
+   "el": "wf-select",
+   "vi": "ô chọn quy trình vận hành",
+   "en": "the workflow picker"
+  },
+  {
+   "id": "monitor.test_run",
+   "page": "monitor",
+   "kind": "",
+   "el": "sim-type",
+   "vi": "thẻ \"Chạy thử nghiệm\" (Loop / Ping-pong)",
+   "en": "the \"Test run\" tab (Loop / Ping-pong)",
+   "pre": [
+    {
+     "click": "tab-btn-sim"
+    }
+   ]
+  },
+  {
+   "id": "monitor.schedule",
+   "page": "monitor",
+   "kind": "",
+   "el": "sched-label",
+   "vi": "thẻ \"Lập lịch\" (tạo lịch chạy tự động)",
+   "en": "the \"Schedule\" tab (automatic runs)",
+   "pre": [
+    {
+     "click": "tab-btn-sched"
+    }
+   ]
+  },
+  {
+   "id": "monitor.sched_priority",
+   "page": "monitor",
+   "kind": "",
+   "el": "sched-priority",
+   "vi": "ô \"Mức ưu tiên\" của lịch",
+   "en": "the schedule \"Priority\" field",
+   "pre": [
+    {
+     "click": "tab-btn-sched"
+    }
+   ]
+  },
+  {
+   "id": "monitor.multi_team",
+   "page": "monitor",
+   "kind": "",
+   "el": "multi-agv-select",
+   "vi": "thẻ \"Đa tổ\" (cấp hàng nhiều tổ)",
+   "en": "the \"Multi-team\" tab",
+   "pre": [
+    {
+     "click": "tab-btn-multi"
+    }
+   ]
+  },
+  {
+   "id": "taskcreate.params",
+   "page": "taskcreate",
+   "kind": "",
+   "el": "cfg-wait-sec",
+   "vi": "ô thông số bước (thời gian chờ, tốc độ, ghi chú, ưu tiên)",
+   "en": "the step parameters (wait time, speed, notes, priority)"
+  },
+  {
+   "id": "taskcreate.speed",
+   "page": "taskcreate",
+   "kind": "",
+   "el": "cfg-speed",
+   "vi": "ô \"Tốc độ tối đa\" của bước",
+   "en": "the step max speed field"
+  },
+  {
+   "id": "taskcreate.name",
+   "page": "taskcreate",
+   "kind": "",
+   "el": "task-name",
+   "vi": "ô tên quy trình",
+   "en": "the workflow name field"
+  },
+  {
+   "id": "tasklist.search",
+   "page": "tasklist",
+   "kind": "",
+   "el": "search-input",
+   "vi": "ô tìm kiếm quy trình",
+   "en": "the workflow search box"
+  },
+  {
+   "id": "settings.integration",
+   "page": "settings",
+   "kind": "",
+   "el": "btn-add-conn",
+   "vi": "nút \"Thêm kết nối\" (tích hợp WMS/ERP/MES)",
+   "en": "the \"Add connection\" button (WMS/ERP/MES)",
+   "pre": [
+    {
+     "call": "openSettings",
+     "arg": "integration"
+    }
+   ]
+  },
+  {
+   "id": "settings.broker",
+   "page": "settings",
+   "kind": "",
+   "el": "bk-switch",
+   "vi": "mục \"Kết nối Broker\"",
+   "en": "the \"Broker connection\" section",
+   "pre": [
+    {
+     "call": "openSettings",
+     "arg": "broker"
+    }
+   ]
+  },
+  {
+   "id": "settings.factory",
+   "page": "settings",
+   "kind": "",
+   "el": "fac-input",
+   "vi": "ô đặt tên nhà máy",
+   "en": "the factory name field",
+   "pre": [
+    {
+     "call": "openSettings",
+     "arg": "broker"
+    }
+   ]
+  },
+  {
+   "id": "simfleet.map",
+   "page": "simfleet",
+   "kind": "",
+   "el": "in-map-id",
+   "vi": "ô chọn bản đồ để mô phỏng",
+   "en": "the simulation map field"
+  },
+  {
+   "id": "simfleet.count",
+   "page": "simfleet",
+   "kind": "",
+   "el": "in-agv-count",
+   "vi": "ô \"Số xe ảo\"",
+   "en": "the \"Number of virtual vehicles\" field"
+  },
+  {
+   "id": "simfleet.mode",
+   "page": "simfleet",
+   "kind": "",
+   "el": "in-mode",
+   "vi": "ô \"Chế độ mô phỏng\"",
+   "en": "the \"Simulation mode\" field"
+  },
+  {
+   "id": "simfleet.start",
+   "page": "simfleet",
+   "kind": "",
+   "el": "btn-start",
+   "vi": "nút \"Bắt đầu\" mô phỏng",
+   "en": "the simulation \"Start\" button"
+  },
+  {
+   "id": "journal.filter",
+   "page": "journal",
+   "kind": "",
+   "el": "filter-agv",
+   "vi": "bộ lọc xe và trạng thái của lịch sử hoạt động",
+   "en": "the history vehicle and status filters",
+   "pre": [
+    {
+     "call": "showTab",
+     "arg": "history"
+    }
+   ]
+  },
+  {
+   "id": "journal.search",
+   "page": "journal",
+   "kind": "",
+   "el": "filter-search",
+   "vi": "ô tìm kiếm lịch sử hoạt động",
+   "en": "the history search box",
+   "pre": [
+    {
+     "call": "showTab",
+     "arg": "history"
+    }
+   ]
+  },
+  {
+   "id": "journal.logs",
+   "page": "journal",
+   "kind": "",
+   "el": "log-search",
+   "vi": "ô tìm kiếm trong Logs",
+   "en": "the Logs search box",
+   "pre": [
+    {
+     "call": "showTab",
+     "arg": "logs"
+    }
+   ]
+  },
+  {
+   "id": "statistics.dates",
+   "page": "statistics",
+   "kind": "",
+   "el": "date-from",
+   "vi": "ô chọn khoảng ngày thống kê",
+   "en": "the statistics date range",
+   "pre": [
+    {
+     "call": "setPeriod",
+     "arg": "custom"
+    }
+   ]
+  },
+  {
+   "id": "statistics.agv",
+   "page": "statistics",
+   "kind": "",
+   "el": "filter-agv",
+   "vi": "ô chọn xe để thống kê",
+   "en": "the statistics vehicle filter"
+  },
+  {
+   "id": "page.map",
+   "page": "map",
+   "kind": "",
+   "el": "",
+   "vi": "trang Bản đồ → Tạo bản đồ",
+   "en": "the Map editor page"
+  },
+  {
+   "id": "page.monitor",
+   "page": "monitor",
+   "kind": "",
+   "el": "",
+   "vi": "trang Thực hiện tác vụ",
+   "en": "the Run tasks page"
+  },
+  {
+   "id": "page.taskcreate",
+   "page": "taskcreate",
+   "kind": "",
+   "el": "",
+   "vi": "trang Tạo tác vụ",
+   "en": "the Create task page"
+  },
+  {
+   "id": "page.tasklist",
+   "page": "tasklist",
+   "kind": "",
+   "el": "",
+   "vi": "trang Danh sách tác vụ",
+   "en": "the Task list page"
+  },
+  {
+   "id": "page.agv",
+   "page": "agv",
+   "kind": "",
+   "el": "",
+   "vi": "trang Quản lý AGV",
+   "en": "the AGV management page"
+  },
+  {
+   "id": "page.elevator",
+   "page": "elevator",
+   "kind": "",
+   "el": "",
+   "vi": "trang Thang máy & Cửa",
+   "en": "the Elevators & Doors page"
+  },
+  {
+   "id": "page.simfleet",
+   "page": "simfleet",
+   "kind": "",
+   "el": "",
+   "vi": "trang Mô phỏng Fleet",
+   "en": "the Fleet simulation page"
+  },
+  {
+   "id": "page.journal",
+   "page": "journal",
+   "kind": "",
+   "el": "",
+   "vi": "trang Nhật ký",
+   "en": "the Journal page"
+  },
+  {
+   "id": "page.settings",
+   "page": "settings",
+   "kind": "",
+   "el": "",
+   "vi": "trang Cài đặt",
+   "en": "the Settings page"
+  },
+  {
+   "id": "page.statistics",
+   "page": "statistics",
+   "kind": "",
+   "el": "",
+   "vi": "trang Thống kê",
+   "en": "the Statistics page"
+  },
+  {
+   "id": "page.help",
+   "page": "help",
+   "kind": "",
+   "el": "",
+   "vi": "trang Trợ giúp",
+   "en": "the Help page"
+  },
+  {
+   "id": "page.home",
+   "page": "home",
+   "kind": "",
+   "el": "",
+   "vi": "Trang chủ",
+   "en": "the Home page"
+  }
+ ]
+}

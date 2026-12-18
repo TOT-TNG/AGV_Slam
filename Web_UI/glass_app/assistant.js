@@ -364,117 +364,214 @@ ${compact ? '' : `<g transform="translate(128,30)"><circle cx="22" cy="22" r="24
           done: { dispatched: 'Command sent, the vehicle is moving.', queued: 'Added to the vehicle queue.' }, doneGeneric: 'Sent.', fail: 'Could not send: ', chargeFail: 'Sent the command to the team but the return-to-charge command FAILED, please check the vehicle: ' },
   };
   // ── Dẫn người dùng tới đúng trang / ô cấu hình: CHỈ chỉ chỗ (cuộn tới ô và làm nổi bật), không đổi giá trị, không chọn hộ node ──
-  // Danh sách mã khớp với GUIDE trong assistant/assistant.py (kiểm tra bằng assistant/check_guide.py). el = ô khi chọn 1 phần tử; bulk = ô khi chọn nhiều.
-  const RFID_ONLY = { vi: 'Ô này chỉ hiện khi "Tương thích AGV" của node là RFID hoặc BOTH.', en: 'This field only shows when the node\'s "AGV compatibility" is RFID or BOTH.' };
+  // Dữ liệu đích nằm ở Web_UI/glass_app/guide_targets.json (assistant.py đọc cùng file); khối dưới do assistant/sync_guide.py tạo.
+  // GUIDE:BEGIN (tạo bởi assistant/sync_guide.py từ guide_targets.json — đừng sửa tay)
+  const GUIDE_NEEDS = {"rfid": {"vi": "Ô này chỉ hiện khi \"Tương thích AGV\" của node là RFID hoặc BOTH.", "en": "This field only shows when the node's \"AGV compatibility\" is RFID or BOTH."}, "station": {"vi": "Ô này chỉ hiện khi Loại vị trí của node là trạm sạc hoặc điểm chờ.", "en": "This field only shows when the node's type is a charger or a wait point."}, "team": {"vi": "Ô này chỉ hiện với node điểm thả hàng (Dropoff) hoặc node có Tổ cấp hàng.", "en": "This field only shows for Dropoff nodes or nodes that supply a team."}, "door": {"vi": "Ô này chỉ hiện khi Loại vị trí của node là Door (cửa tự động).", "en": "This field only shows when the node's type is Door."}, "elev": {"vi": "Ô này chỉ hiện khi Loại vị trí của node là Elevator (thang máy).", "en": "This field only shows when the node's type is Elevator."}, "agv_panel": {"vi": "Hãy bấm vào một xe trong danh sách để mở bảng điều khiển của xe, rồi bấm lại nút này.", "en": "Click a vehicle in the list to open its panel, then press this button again."}, "tow": {"vi": "Ô này chỉ hiện với xe loại kéo (tow) hoặc rơ-moóc (trailer). Hãy mở một xe loại đó.", "en": "This field only shows for tow or trailer vehicles. Open a vehicle of that type."}, "elev_pick": {"vi": "Hãy bấm chọn một thang trong danh mục bên trái, rồi bấm lại nút này.", "en": "Click an elevator in the list on the left, then press this button again."}};
   const GUIDE = {
-    'map.node.lidar':            { page: 'map', kind: 'node', el: 'pn-lidar-off', bulk: 'bulk-n-lidarOff', need: RFID_ONLY, vi: 'ô "LIDAR vật cản" của node', en: 'the node\'s "LIDAR" field' },
-    'map.edge.lidar':            { page: 'map', kind: 'edge', el: 'pe-lidar-off', bulk: 'bulk-e-lidarOff', vi: 'ô "LIDAR vật cản" của đường', en: 'the edge\'s "LIDAR" field' },
-    'map.node.arrival_action':   { page: 'map', kind: 'node', el: 'pn-arrival-action', bulk: 'bulk-n-arrivalAction', vi: 'ô "Hành động khi đến nơi" của node', en: 'the node\'s "Arrival action" field' },
-    'map.node.approach':         { page: 'map', kind: 'node', el: 'pn-approach-dir', bulk: 'bulk-n-approachDir', vi: 'ô "Hướng tiếp cận" của node', en: 'the node\'s "Approach direction" field' },
-    'map.node.type':             { page: 'map', kind: 'node', el: 'pn-type', bulk: 'bulk-n-type', vi: 'ô "Loại vị trí" của node', en: 'the node\'s "Location type" field' },
-    'map.node.agv_compat':       { page: 'map', kind: 'node', el: 'pn-agvcompat', bulk: 'bulk-n-agvCompat', vi: 'ô "Tương thích AGV" của node', en: 'the node\'s "AGV compatibility" field' },
-    'map.node.turn':             { page: 'map', kind: 'node', el: 'pn-fwd-turn', bulk: 'bulk-n-fwdTurn', need: RFID_ONLY, vi: 'ô "Rẽ chiều tiến" của node', en: 'the node\'s forward-turn field' },
-    'map.node.allow_turn':       { page: 'map', kind: 'node', el: 'pn-turn-allowed', bulk: 'bulk-n-turnAllowed', need: RFID_ONLY, vi: 'ô "Cho phép quay" của node', en: 'the node\'s "Allow turning" field' },
-    'map.node.station_priority': { page: 'map', kind: 'node', el: 'pn-station-priority', need: { vi: 'Ô này chỉ hiện khi Loại vị trí của node là trạm sạc hoặc điểm chờ.', en: 'This field only shows when the node\'s type is a charger or a wait point.' }, vi: 'ô "Mức ưu tiên" của trạm sạc / điểm chờ', en: 'the station "Priority" field' },
-    'map.node.team':             { page: 'map', kind: 'node', el: 'pn-team', need: { vi: 'Ô này chỉ hiện với node điểm thả hàng (Dropoff) hoặc node có Tổ cấp hàng.', en: 'This field only shows for Dropoff nodes or nodes that supply a team.' }, vi: 'ô "Tổ" của node giao hàng', en: 'the node\'s "Team" field' },
-    'map.node.door_id':          { page: 'map', kind: 'node', el: 'pn-door-id', need: { vi: 'Ô này chỉ hiện khi Loại vị trí của node là Door (cửa tự động).', en: 'This field only shows when the node\'s type is Door.' }, vi: 'ô "Số thứ tự cửa tự động" của node', en: 'the node\'s automatic door number field' },
-    'map.edge.speed':            { page: 'map', kind: 'edge', el: 'pe-speed', bulk: 'bulk-e-speed', vi: 'ô "Tốc độ" của đường', en: 'the edge\'s speed field' },
-    'map.edge.direction':        { page: 'map', kind: 'edge', el: 'pe-dir', bulk: 'bulk-e-direction', vi: 'ô "Hướng" của đường (một chiều / hai chiều)', en: 'the edge\'s direction field' },
-    'map.edge.distance':         { page: 'map', kind: 'edge', el: 'pe-distance', bulk: 'bulk-e-distanceOverride', vi: 'ô "Khoảng cách thật (m)" của đường', en: 'the edge\'s real distance field' },
-    'page.map':        { page: 'map', vi: 'trang Bản đồ → Tạo bản đồ', en: 'the Map editor page' },
-    'page.monitor':    { page: 'monitor', vi: 'trang Thực hiện tác vụ', en: 'the Run tasks page' },
-    'page.taskcreate': { page: 'taskcreate', vi: 'trang Tạo tác vụ', en: 'the Create task page' },
-    'page.tasklist':   { page: 'tasklist', vi: 'trang Danh sách tác vụ', en: 'the Task list page' },
-    'page.agv':        { page: 'agv', vi: 'trang Quản lý AGV', en: 'the AGV management page' },
-    'page.elevator':   { page: 'elevator', vi: 'trang Thang máy & Cửa', en: 'the Elevators & Doors page' },
-    'page.simfleet':   { page: 'simfleet', vi: 'trang Mô phỏng Fleet', en: 'the Fleet simulation page' },
-    'page.journal':    { page: 'journal', vi: 'trang Nhật ký', en: 'the Journal page' },
-    'page.settings':   { page: 'settings', vi: 'trang Cài đặt', en: 'the Settings page' },
-    'page.statistics': { page: 'statistics', vi: 'trang Thống kê', en: 'the Statistics page' },
-    'page.help':       { page: 'help', vi: 'trang Trợ giúp', en: 'the Help page' },
-    'page.home':       { page: 'home', vi: 'Trang chủ', en: 'the Home page' },
+    "map.node.lidar": {"page": "map", "kind": "node", "el": "pn-lidar-off", "vi": "ô \"LIDAR vật cản\" của node", "en": "the node's \"LIDAR\" field", "bulk": "bulk-n-lidarOff", "need": "rfid"},
+    "map.node.arrival_action": {"page": "map", "kind": "node", "el": "pn-arrival-action", "vi": "ô \"Hành động khi đến nơi\" của node (WAIT_SYS / WAIT_USER / WAIT_CHARGE)", "en": "the node's \"Arrival action\" field", "bulk": "bulk-n-arrivalAction"},
+    "map.node.approach": {"page": "map", "kind": "node", "el": "pn-approach-dir", "vi": "ô \"Hướng tiếp cận\" của node (tiến vào / lùi vào)", "en": "the node's \"Approach direction\" field", "bulk": "bulk-n-approachDir"},
+    "map.node.type": {"page": "map", "kind": "node", "el": "pn-type", "vi": "ô \"Loại vị trí\" của node (trạm sạc, điểm chờ, cửa, thang máy...)", "en": "the node's \"Location type\" field", "bulk": "bulk-n-type"},
+    "map.node.agv_compat": {"page": "map", "kind": "node", "el": "pn-agvcompat", "vi": "ô \"Tương thích AGV\" của node", "en": "the node's \"AGV compatibility\" field", "bulk": "bulk-n-agvCompat"},
+    "map.node.turn": {"page": "map", "kind": "node", "el": "pn-fwd-turn", "vi": "ô \"Rẽ chiều tiến\" của node (hướng rẽ tại thẻ)", "en": "the node's forward-turn field", "bulk": "bulk-n-fwdTurn", "need": "rfid"},
+    "map.node.turn_bwd": {"page": "map", "kind": "node", "el": "pn-bwd-turn", "vi": "ô \"Rẽ chiều lùi\" của node", "en": "the node's backward-turn field", "bulk": "bulk-n-bwdTurn", "need": "rfid"},
+    "map.node.allow_turn": {"page": "map", "kind": "node", "el": "pn-turn-allowed", "vi": "ô \"Cho phép quay\" của node", "en": "the node's \"Allow turning\" field", "bulk": "bulk-n-turnAllowed", "need": "rfid"},
+    "map.node.junction_turn": {"page": "map", "kind": "node", "el": "pn-tm-from", "vi": "bảng \"Junction Turn Map\" (rẽ gì tại ngã ba theo node trước/sau)", "en": "the \"Junction Turn Map\" table", "need": "rfid"},
+    "map.node.bwd_route": {"page": "map", "kind": "node", "el": "pn-bwd-route", "vi": "ô \"Lùi theo lệnh\" của node", "en": "the node's \"Reverse by command\" field", "bulk": "bulk-n-bwdRoute"},
+    "map.node.default_action": {"page": "map", "kind": "node", "el": "pn-action", "vi": "ô \"Hành động mặc định\" của node (PICKUP / DROP)", "en": "the node's \"Default action\" field", "bulk": "bulk-n-action"},
+    "map.node.speed": {"page": "map", "kind": "node", "el": "pn-speed", "vi": "ô \"Tốc độ tối đa\" của node", "en": "the node's max speed field", "bulk": "bulk-n-speed"},
+    "map.node.name": {"page": "map", "kind": "node", "el": "pn-name", "vi": "ô \"Tên / Nhãn\" của node", "en": "the node's name field"},
+    "map.node.id": {"page": "map", "kind": "node", "el": "pn-id", "vi": "ô \"ID Node (số thẻ RFID)\"", "en": "the node ID (RFID tag) field"},
+    "map.node.station_priority": {"page": "map", "kind": "node", "el": "pn-station-priority", "vi": "ô \"Mức ưu tiên\" của trạm sạc / điểm chờ", "en": "the station \"Priority\" field", "need": "station"},
+    "map.node.station_agv_type": {"page": "map", "kind": "node", "el": "pn-station-agv-type", "vi": "ô \"Trạm sạc dành riêng cho loại AGV\"", "en": "the \"Charger reserved for AGV type\" field", "bulk": "bulk-n-stationAgvType", "need": "station"},
+    "map.node.exit_reverse": {"page": "map", "kind": "node", "el": "pn-exit-reverse-sec", "vi": "ô \"Thời gian lùi\" khi rơ-moóc rời trạm (lùi mù + quay đầu)", "en": "the trailer exit reverse time field", "need": "station"},
+    "map.node.supply_group": {"page": "map", "kind": "node", "el": "pn-supply-group-input", "vi": "ô \"Tổ được cấp hàng\" của node lấy hàng", "en": "the \"Teams supplied\" field"},
+    "map.node.team": {"page": "map", "kind": "node", "el": "pn-team", "vi": "ô \"Tổ\" của node giao hàng", "en": "the node's \"Team\" field", "need": "team"},
+    "map.node.trailer_role": {"page": "map", "kind": "node", "el": "pn-trailer-role", "vi": "ô \"Vai trò cho AGV Trailer/Tow\" (thả hàng rỗng / lấy hàng đầy)", "en": "the \"Role for Trailer/Tow\" field", "bulk": "bulk-n-trailerRole", "need": "team"},
+    "map.node.team_agv_type": {"page": "map", "kind": "node", "el": "pn-team-agv-type", "vi": "ô \"Node dành riêng cho loại AGV\"", "en": "the \"Node reserved for AGV type\" field", "need": "team"},
+    "map.node.allowed_types": {"page": "map", "kind": "node", "el": "pn-allow-carry", "vi": "mục \"Loại xe được phép vào node này\" (vùng cấm theo loại xe)", "en": "the \"AGV types allowed on this node\" section", "bulk": "bulk-n-allowedAgvTypes"},
+    "map.node.waiting_node": {"page": "map", "kind": "node", "el": "pn-waiting-node", "vi": "ô tích \"Node chờ\" (giải bí khi nhiều xe khóa chéo)", "en": "the \"Waiting node\" checkbox", "bulk": "bulk-n-waitingNode"},
+    "map.node.staging": {"page": "map", "kind": "node", "el": "pn-trailer-staging", "vi": "ô tích \"Điểm thả hàng đầy cố định (Staging)\"", "en": "the \"Fixed full-load drop (Staging)\" checkbox", "bulk": "bulk-n-trailerStaging"},
+    "map.node.empty_staging": {"page": "map", "kind": "node", "el": "pn-trailer-empty-staging", "vi": "ô tích \"Điểm lấy hàng rỗng cố định\"", "en": "the \"Fixed empty pickup\" checkbox", "bulk": "bulk-n-trailerEmptyStaging"},
+    "map.node.door_id": {"page": "map", "kind": "node", "el": "pn-door-id", "vi": "ô \"Số thứ tự cửa tự động\" của node loại Door", "en": "the automatic door number field", "need": "door"},
+    "map.node.elevator": {"page": "map", "kind": "node", "el": "pn-elev-id", "vi": "ô chọn \"Thang máy\" của node loại Elevator", "en": "the node's \"Elevator\" field", "need": "elev"},
+    "map.node.cabin_tag": {"page": "map", "kind": "node", "el": "pn-cabin-tag", "vi": "ô \"Cabin dùng chung — số thẻ RFID\"", "en": "the \"Shared cabin RFID tag\" field", "need": "elev"},
+    "map.node.cabin_door": {"page": "map", "kind": "node", "el": "pn-cabin-door", "vi": "ô \"Cạnh có cửa của cabin ở tầng này\"", "en": "the \"Cabin door side on this floor\" field", "need": "elev"},
+    "map.node.elev_role": {"page": "map", "kind": "node", "el": "pn-elev-role", "vi": "ô \"Vai trò quanh thang\" (điểm chờ, mở cửa, bật/tắt lidar)", "en": "the \"Role around the elevator\" field", "need": "elev"},
+    "map.edge.lidar": {"page": "map", "kind": "edge", "el": "pe-lidar-off", "vi": "ô \"LIDAR vật cản\" của đường", "en": "the edge's \"LIDAR\" field", "bulk": "bulk-e-lidarOff"},
+    "map.edge.speed": {"page": "map", "kind": "edge", "el": "pe-speed", "vi": "ô \"Tốc độ chiều đi\" của đường", "en": "the edge's forward speed field", "bulk": "bulk-e-speed"},
+    "map.edge.speed_bwd": {"page": "map", "kind": "edge", "el": "pe-speed-bwd", "vi": "ô \"Tốc độ chiều về\" của đường", "en": "the edge's return speed field", "bulk": "bulk-e-speedBwd"},
+    "map.edge.direction": {"page": "map", "kind": "edge", "el": "pe-dir", "vi": "ô \"Hướng di chuyển\" của đường (một chiều / hai chiều)", "en": "the edge's direction field", "bulk": "bulk-e-direction"},
+    "map.edge.width": {"page": "map", "kind": "edge", "el": "pe-width", "vi": "ô \"Chiều rộng đường\"", "en": "the edge's width field", "bulk": "bulk-e-width"},
+    "map.edge.distance": {"page": "map", "kind": "edge", "el": "pe-distance", "vi": "ô \"Khoảng cách thật (m)\" của đường", "en": "the edge's real distance field", "bulk": "bulk-e-distanceOverride"},
+    "map.edge.type_direction": {"page": "map", "kind": "edge", "el": "pe-td-carry", "vi": "ô \"Hướng đi riêng theo loại xe\" của đường", "en": "the edge's \"Direction per vehicle type\" field", "bulk": "bulk-e-td_carry"},
+    "map.save": {"page": "map", "kind": "", "el": "btn-save", "vi": "nút \"Lưu\" bản đồ", "en": "the map \"Save\" button"},
+    "map.select_map": {"page": "map", "kind": "", "el": "map-select", "vi": "ô chọn bản đồ (tải bản đồ đã lưu)", "en": "the map picker"},
+    "map.new_map": {"page": "map", "kind": "", "el": "btn-new", "vi": "nút tạo bản đồ mới", "en": "the \"New map\" button"},
+    "map.floors": {"page": "map", "kind": "", "el": "floor-btn", "vi": "nút chọn / thêm / sửa tầng", "en": "the floor picker (add or edit floors)"},
+    "agv.add": {"page": "agv", "kind": "", "el": "btn-add-agv", "vi": "nút thêm xe mới", "en": "the \"Add vehicle\" button"},
+    "agv.manual": {"page": "agv", "kind": "", "el": "manual-toggle-btn", "vi": "nút \"BẬT điều khiển thủ công\"", "en": "the \"Enable manual control\" button", "need": "agv_panel", "pre": [{"call": "switchTab", "arg": "manual"}]},
+    "agv.manual_speed": {"page": "agv", "kind": "", "el": "manual-speed", "vi": "thanh tốc độ khi lái thủ công", "en": "the manual driving speed slider", "need": "agv_panel", "pre": [{"call": "switchTab", "arg": "manual"}]},
+    "agv.manual_lidar": {"page": "agv", "kind": "", "el": "lidar-mode-auto", "vi": "nút chọn lidar khi lái thủ công", "en": "the manual driving lidar mode buttons", "need": "agv_panel", "pre": [{"call": "switchTab", "arg": "manual"}]},
+    "agv.test_drive": {"page": "agv", "kind": "", "el": "test-drive-node", "vi": "ô \"Chạy thử đến node\"", "en": "the \"Test drive to node\" field", "need": "agv_panel", "pre": [{"call": "switchTab", "arg": "manual"}]},
+    "agv.hook": {"page": "agv", "kind": "", "el": "hook-section", "vi": "mục \"Móc hàng\" (nâng / hạ móc)", "en": "the \"Hook\" section (raise / lower)", "need": "agv_panel", "pre": [{"call": "switchTab", "arg": "manual"}]},
+    "agv.map": {"page": "agv", "kind": "", "el": "cfg-map-select", "vi": "ô chọn \"Bản đồ hoạt động\" của xe", "en": "the vehicle's \"Active map\" field", "need": "agv_panel", "pre": [{"call": "switchTab", "arg": "config"}]},
+    "agv.cannot_reverse": {"page": "agv", "kind": "", "el": "cfg-cannot-reverse", "vi": "ô tích \"Xe chỉ đi 1 chiều tiến\" (khả năng lùi)", "en": "the \"Forward-only vehicle\" checkbox", "need": "agv_panel", "pre": [{"call": "switchTab", "arg": "config"}]},
+    "agv.op_mode": {"page": "agv", "kind": "", "el": "cfg-op-mode", "vi": "ô \"Chế độ vận hành (xe kéo)\"", "en": "the tow \"Operating mode\" field", "need": "tow", "pre": [{"call": "switchTab", "arg": "config"}]},
+    "agv.return_mode": {"page": "agv", "kind": "", "el": "cfg-return-mode", "vi": "ô chọn việc xe làm sau khi người dùng xác nhận (về sạc / thả tại Staging)", "en": "the \"After confirmation\" field", "need": "tow", "pre": [{"call": "switchTab", "arg": "config"}]},
+    "agv.identity": {"page": "agv", "kind": "", "el": "identity-agv-id", "vi": "ô \"Tên AGV\" và \"Tên nhà máy\" (danh tính MQTT)", "en": "the AGV name and factory fields (MQTT identity)", "need": "agv_panel", "pre": [{"call": "switchTab", "arg": "config"}]},
+    "agv.position": {"page": "agv", "kind": "", "el": "pos-section", "vi": "mục \"Gán vị trí hiện tại\" của xe", "en": "the \"Set current position\" section", "need": "agv_panel", "pre": [{"call": "switchTab", "arg": "config"}]},
+    "agv.wifi": {"page": "agv", "kind": "", "el": "wifi-section", "vi": "mục \"Cấu hình WiFi / MQTT\" của xe", "en": "the vehicle \"WiFi / MQTT setup\" section", "need": "agv_panel", "pre": [{"call": "switchTab", "arg": "config"}]},
+    "agv.queue": {"page": "agv", "kind": "", "el": "tab-queue", "vi": "thẻ \"Lệnh hiện tại & hàng chờ\" của xe", "en": "the vehicle's \"Current command & queue\" tab", "need": "agv_panel", "pre": [{"call": "switchTab", "arg": "queue"}]},
+    "elevator.declare": {"page": "elevator", "kind": "", "el": "form-toggle", "vi": "nút \"Khai báo thang máy\"", "en": "the \"Declare elevator\" button"},
+    "elevator.door": {"page": "elevator", "kind": "", "el": "gate-num", "vi": "ô nhập số cửa và nút MỞ / ĐÓNG cửa tự động", "en": "the automatic door number field with the OPEN / CLOSE buttons"},
+    "elevator.go_floor": {"page": "elevator", "kind": "", "el": "b-go", "vi": "nút \"Đưa thang tới một tầng\"", "en": "the \"Send the elevator to a floor\" button", "need": "elev_pick"},
+    "elevator.hold_door": {"page": "elevator", "kind": "", "el": "hold-min", "vi": "ô \"Giữ cửa mở\" (thời gian tối đa)", "en": "the \"Hold door open\" field", "need": "elev_pick"},
+    "elevator.ride_test": {"page": "elevator", "kind": "", "el": "adv-ride", "vi": "mục \"Nâng cao: chạy thử trọn 1 chuyến xe đi thang\"", "en": "the \"Advanced: test a full ride\" section", "need": "elev_pick"},
+    "elevator.hall_call": {"page": "elevator", "kind": "", "el": "hall-ttl", "vi": "ô \"Giữ nút gọi\" của bộ gọi ngoài sảnh", "en": "the hall call button hold field", "need": "elev_pick"},
+    "monitor.workflow": {"page": "monitor", "kind": "", "el": "wf-select", "vi": "ô chọn quy trình vận hành", "en": "the workflow picker"},
+    "monitor.test_run": {"page": "monitor", "kind": "", "el": "sim-type", "vi": "thẻ \"Chạy thử nghiệm\" (Loop / Ping-pong)", "en": "the \"Test run\" tab (Loop / Ping-pong)", "pre": [{"click": "tab-btn-sim"}]},
+    "monitor.schedule": {"page": "monitor", "kind": "", "el": "sched-label", "vi": "thẻ \"Lập lịch\" (tạo lịch chạy tự động)", "en": "the \"Schedule\" tab (automatic runs)", "pre": [{"click": "tab-btn-sched"}]},
+    "monitor.sched_priority": {"page": "monitor", "kind": "", "el": "sched-priority", "vi": "ô \"Mức ưu tiên\" của lịch", "en": "the schedule \"Priority\" field", "pre": [{"click": "tab-btn-sched"}]},
+    "monitor.multi_team": {"page": "monitor", "kind": "", "el": "multi-agv-select", "vi": "thẻ \"Đa tổ\" (cấp hàng nhiều tổ)", "en": "the \"Multi-team\" tab", "pre": [{"click": "tab-btn-multi"}]},
+    "taskcreate.params": {"page": "taskcreate", "kind": "", "el": "cfg-wait-sec", "vi": "ô thông số bước (thời gian chờ, tốc độ, ghi chú, ưu tiên)", "en": "the step parameters (wait time, speed, notes, priority)"},
+    "taskcreate.speed": {"page": "taskcreate", "kind": "", "el": "cfg-speed", "vi": "ô \"Tốc độ tối đa\" của bước", "en": "the step max speed field"},
+    "taskcreate.name": {"page": "taskcreate", "kind": "", "el": "task-name", "vi": "ô tên quy trình", "en": "the workflow name field"},
+    "tasklist.search": {"page": "tasklist", "kind": "", "el": "search-input", "vi": "ô tìm kiếm quy trình", "en": "the workflow search box"},
+    "settings.integration": {"page": "settings", "kind": "", "el": "btn-add-conn", "vi": "nút \"Thêm kết nối\" (tích hợp WMS/ERP/MES)", "en": "the \"Add connection\" button (WMS/ERP/MES)", "pre": [{"call": "openSettings", "arg": "integration"}]},
+    "settings.broker": {"page": "settings", "kind": "", "el": "bk-switch", "vi": "mục \"Kết nối Broker\"", "en": "the \"Broker connection\" section", "pre": [{"call": "openSettings", "arg": "broker"}]},
+    "settings.factory": {"page": "settings", "kind": "", "el": "fac-input", "vi": "ô đặt tên nhà máy", "en": "the factory name field", "pre": [{"call": "openSettings", "arg": "broker"}]},
+    "simfleet.map": {"page": "simfleet", "kind": "", "el": "in-map-id", "vi": "ô chọn bản đồ để mô phỏng", "en": "the simulation map field"},
+    "simfleet.count": {"page": "simfleet", "kind": "", "el": "in-agv-count", "vi": "ô \"Số xe ảo\"", "en": "the \"Number of virtual vehicles\" field"},
+    "simfleet.mode": {"page": "simfleet", "kind": "", "el": "in-mode", "vi": "ô \"Chế độ mô phỏng\"", "en": "the \"Simulation mode\" field"},
+    "simfleet.start": {"page": "simfleet", "kind": "", "el": "btn-start", "vi": "nút \"Bắt đầu\" mô phỏng", "en": "the simulation \"Start\" button"},
+    "journal.filter": {"page": "journal", "kind": "", "el": "filter-agv", "vi": "bộ lọc xe và trạng thái của lịch sử hoạt động", "en": "the history vehicle and status filters", "pre": [{"call": "showTab", "arg": "history"}]},
+    "journal.search": {"page": "journal", "kind": "", "el": "filter-search", "vi": "ô tìm kiếm lịch sử hoạt động", "en": "the history search box", "pre": [{"call": "showTab", "arg": "history"}]},
+    "journal.logs": {"page": "journal", "kind": "", "el": "log-search", "vi": "ô tìm kiếm trong Logs", "en": "the Logs search box", "pre": [{"call": "showTab", "arg": "logs"}]},
+    "statistics.dates": {"page": "statistics", "kind": "", "el": "date-from", "vi": "ô chọn khoảng ngày thống kê", "en": "the statistics date range", "pre": [{"call": "setPeriod", "arg": "custom"}]},
+    "statistics.agv": {"page": "statistics", "kind": "", "el": "filter-agv", "vi": "ô chọn xe để thống kê", "en": "the statistics vehicle filter"},
+    "page.map": {"page": "map", "kind": "", "el": "", "vi": "trang Bản đồ → Tạo bản đồ", "en": "the Map editor page"},
+    "page.monitor": {"page": "monitor", "kind": "", "el": "", "vi": "trang Thực hiện tác vụ", "en": "the Run tasks page"},
+    "page.taskcreate": {"page": "taskcreate", "kind": "", "el": "", "vi": "trang Tạo tác vụ", "en": "the Create task page"},
+    "page.tasklist": {"page": "tasklist", "kind": "", "el": "", "vi": "trang Danh sách tác vụ", "en": "the Task list page"},
+    "page.agv": {"page": "agv", "kind": "", "el": "", "vi": "trang Quản lý AGV", "en": "the AGV management page"},
+    "page.elevator": {"page": "elevator", "kind": "", "el": "", "vi": "trang Thang máy & Cửa", "en": "the Elevators & Doors page"},
+    "page.simfleet": {"page": "simfleet", "kind": "", "el": "", "vi": "trang Mô phỏng Fleet", "en": "the Fleet simulation page"},
+    "page.journal": {"page": "journal", "kind": "", "el": "", "vi": "trang Nhật ký", "en": "the Journal page"},
+    "page.settings": {"page": "settings", "kind": "", "el": "", "vi": "trang Cài đặt", "en": "the Settings page"},
+    "page.statistics": {"page": "statistics", "kind": "", "el": "", "vi": "trang Thống kê", "en": "the Statistics page"},
+    "page.help": {"page": "help", "kind": "", "el": "", "vi": "trang Trợ giúp", "en": "the Help page"},
+    "page.home": {"page": "home", "kind": "", "el": "", "vi": "Trang chủ", "en": "the Home page"},
   };
+  // GUIDE:END
   const GUIDE_T = {
     vi: { title: 'Mình chỉ cho bạn nhé', show: 'Chỉ cho tôi', go: 'Đưa tôi tới đó', no: 'Bỏ qua', cancelled: 'Đã bỏ qua.', here: 'Bạn đang ở đúng trang rồi.',
-          open: (l) => `Mở ${l}`, find: (l) => `Chỉ ${l} trong bảng thuộc tính đang mở. Chỉ chỉ chỗ, không đổi giá trị nào.`,
+          open: (l) => `Mở ${l}`, find: (l) => `Chỉ ${l}. Chỉ chỉ chỗ, không đổi giá trị nào.`,
           lose: 'Bản đồ đang có thay đổi CHƯA LƯU: chuyển trang sẽ mất. Hãy lưu bản đồ trước nếu cần.',
           none: (k) => `Chưa chọn ${k === 'edge' ? 'đường' : 'node'} nào. Hãy bấm chọn một ${k === 'edge' ? 'đường' : 'node'} có sẵn trên bản đồ (không cần tạo mới), rồi bấm lại nút này.`,
           wrongEdge: 'Bạn đang chọn đường, còn ô này của node. Hãy bấm chọn một node có sẵn rồi bấm lại.', wrongNode: 'Bạn đang chọn node, còn ô này của đường. Hãy bấm chọn một đường có sẵn rồi bấm lại.',
-          hidden: 'Ô này đang ẩn với phần tử bạn chọn.', panel: 'Bảng thuộc tính chưa hiện. Hãy chọn một phần tử trên bản đồ.',
-          ok: 'Đã chỉ ô đó trong bảng thuộc tính (viền cam nhấp nháy).', okBulk: 'Đã chỉ ô đó (đang chọn nhiều phần tử: thay đổi ở ô này sẽ áp cho TẤT CẢ phần tử đã chọn).',
-          opened: (l) => `Đã mở ${l}. Hãy chọn một phần tử trên bản đồ rồi bấm "Chỉ cho tôi".`, toast: 'TOTO: bấm chọn một phần tử có sẵn trên bản đồ rồi bấm nút bên cạnh.' },
+          hidden: 'Ô này đang ẩn.', hiddenFor: 'Ô này đang ẩn với phần tử bạn chọn.', panel: 'Bảng thuộc tính chưa hiện. Hãy chọn một phần tử trên bản đồ.',
+          single: 'Ô này chỉ chỉnh được khi chọn MỘT phần tử. Hãy chọn một phần tử rồi bấm lại.',
+          ok: 'Đã chỉ ô đó (viền cam nhấp nháy).', okBulk: 'Đã chỉ ô đó (đang chọn nhiều phần tử: thay đổi ở ô này sẽ áp cho TẤT CẢ phần tử đã chọn).',
+          toast: 'TOTO: hãy làm theo hướng dẫn rồi bấm nút bên cạnh để mình chỉ ô.' },
     en: { title: 'Let me show you', show: 'Show me', go: 'Take me there', no: 'Dismiss', cancelled: 'Dismissed.', here: 'You are already on the right page.',
-          open: (l) => `Open ${l}`, find: (l) => `Point to ${l} in the open properties panel. It only points, nothing is changed.`,
+          open: (l) => `Open ${l}`, find: (l) => `Point to ${l}. It only points, nothing is changed.`,
           lose: 'The map has UNSAVED changes: changing page will lose them. Save the map first if needed.',
           none: (k) => `No ${k} is selected. Click an existing ${k} on the map (no need to create one), then press the button again.`,
           wrongEdge: 'An edge is selected but this field belongs to nodes. Click an existing node, then press again.', wrongNode: 'A node is selected but this field belongs to edges. Click an existing edge, then press again.',
-          hidden: 'This field is hidden for the selected element.', panel: 'The properties panel is not showing. Select an element on the map.',
-          ok: 'Pointed to that field in the properties panel (orange pulsing outline).', okBulk: 'Pointed to that field (several elements are selected: changes here apply to ALL of them).',
-          opened: (l) => `Opened ${l}. Select an element on the map, then press "Show me".`, toast: 'TOTO: click an existing element on the map, then press the button beside this.' },
+          hidden: 'This field is hidden.', hiddenFor: 'This field is hidden for the selected element.', panel: 'The properties panel is not showing. Select an element on the map.',
+          single: 'This field can only be edited with ONE element selected. Select one element, then press again.',
+          ok: 'Pointed to that field (orange pulsing outline).', okBulk: 'Pointed to that field (several elements are selected: changes here apply to ALL of them).',
+          toast: 'TOTO: follow the hint, then press the button beside this so I can point to the field.' },
   };
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const uiCtx = () => { let u = {}; try { u = (window.TMA_UI && window.TMA_UI()) || {}; } catch (e) {} return { page, nodes: u.nodes | 0, edges: u.edges | 0 }; };
+  const shown = (el) => !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
   const hlCss = document.createElement('style');
   hlCss.textContent = '.tma-hl { outline: 3px solid #f59e0b !important; outline-offset: 3px; border-radius: 8px; animation: tma-hl-pulse .9s ease-in-out 7; } @keyframes tma-hl-pulse { 50% { outline-color: rgba(245,158,11,.25); } }'
     + ' #tma-toast { position: fixed; right: 96px; bottom: 28px; z-index: 9001; max-width: 300px; padding: 10px 12px; border-radius: 14px; background: rgba(20,36,72,.95); color: #eef3ff; font: 13px/1.4 Arial, sans-serif; border: 1px solid rgba(245,158,11,.6); box-shadow: 0 8px 24px rgba(0,0,0,.3); }'
     + ' #tma-toast button { margin-top: 8px; margin-right: 6px; padding: 5px 10px; border-radius: 8px; border: 0; cursor: pointer; font-weight: 700; }';
   document.head.appendChild(hlCss);
+  // Bước chuẩn bị chỉ ĐỔI CÁCH HIỂN THỊ (chuyển thẻ/tab của chính trang), không gửi lệnh, không đổi dữ liệu
+  function guidePre(g) {
+    (g.pre || []).forEach((s2) => {
+      try {
+        if (s2.click) { const b = document.getElementById(s2.click); if (b) b.click(); }
+        else if (s2.call && typeof window[s2.call] === 'function') window[s2.call](s2.arg);
+      } catch (e) {}
+    });
+  }
   // Trả {ok, msg}; chỉ đọc giao diện, không đổi giá trị nào
-  function guidePoint(g) {
-    const c = GUIDE_T[lang], u = uiCtx(), n = u.nodes, e = u.edges;
-    if (g.kind === 'node' && !n && e) return { ok: false, msg: c.wrongEdge };
-    if (g.kind === 'edge' && !e && n) return { ok: false, msg: c.wrongNode };
-    if (!n && !e) return { ok: false, msg: c.none(g.kind) };
-    const multi = n + e > 1;
-    const el = document.getElementById(multi ? (g.bulk || '') : g.el);
-    if (!el) return { ok: false, msg: multi ? c.hidden : c.hidden };
-    const panelEl = document.getElementById('props-panel');
-    if (panelEl && panelEl.offsetParent === null && getComputedStyle(panelEl).position !== 'fixed') return { ok: false, msg: c.panel };
-    if (el.offsetParent === null) return { ok: false, msg: c.hidden + (g.need ? ' ' + g.need[lang] : '') };
-    const box = el.closest('#pn-priority-field, .field') || el.parentElement || el;
+  async function guidePoint(g) {
+    const c = GUIDE_T[lang], need = g.need && GUIDE_NEEDS[g.need] ? GUIDE_NEEDS[g.need][lang] : '';
+    let multi = false;
+    if (g.kind) {
+      const u = uiCtx(), n = u.nodes, e = u.edges;
+      if (g.kind === 'node' && !n && e) return { ok: false, msg: c.wrongEdge };
+      if (g.kind === 'edge' && !e && n) return { ok: false, msg: c.wrongNode };
+      if (!n && !e) return { ok: false, msg: c.none(g.kind) };
+      multi = n + e > 1;
+      if (multi && !g.bulk) return { ok: false, msg: c.single };
+      const panelEl = document.getElementById('props-panel');
+      if (panelEl && !shown(panelEl)) return { ok: false, msg: c.panel };
+    }
+    if (g.pre) { guidePre(g); await sleep(250); }
+    const el = document.getElementById(multi ? g.bulk : g.el);
+    if (!el) return { ok: false, msg: need || c.hidden };
+    if (!shown(el)) return { ok: false, msg: g.kind ? c.hiddenFor + (need ? ' ' + need : '') : (need || c.hidden) };
+    for (let d = el.closest('details'); d; d = d.parentElement && d.parentElement.closest('details')) d.open = true;   // mở mục thu gọn chứa ô (chỉ hiển thị)
+    if (el.tagName === 'DETAILS') el.open = true;
+    const box = el.closest('#pn-priority-field, .field') || (el.type === 'checkbox' && el.closest('label')) || el;
     box.scrollIntoView({ block: 'center', behavior: 'smooth' });
     box.classList.remove('tma-hl'); void box.offsetWidth; box.classList.add('tma-hl');
     setTimeout(() => box.classList.remove('tma-hl'), 7000);
     return { ok: true, msg: multi ? c.okBulk : c.ok };
   }
-  function guideToast(id) {
+  function guideToast(id, hint) {
     const g = GUIDE[id], c = GUIDE_T[lang]; if (!g) return;
     const old = document.getElementById('tma-toast'); if (old) old.remove();
     const t = document.createElement('div'); t.id = 'tma-toast';
-    t.innerHTML = `<div>${esc(c.toast)}</div><button class="a" style="background:#f59e0b;color:#111">${esc(c.show)}</button><button class="b">${esc(c.no)}</button>`;
+    t.innerHTML = `<div>${esc(hint || c.toast)}</div><button class="a" style="background:#f59e0b;color:#111">${esc(c.show)}</button><button class="b">${esc(c.no)}</button>`;
     document.body.appendChild(t);
     const done = () => t.remove();
     t.querySelector('.b').onclick = done;
-    t.querySelector('.a').onclick = () => { const r = guidePoint(g); if (r.ok) done(); else t.firstChild.textContent = r.msg; };
+    t.querySelector('.a').onclick = async () => { const r = await guidePoint(g); if (r.ok) done(); else t.firstChild.textContent = r.msg; };
     setTimeout(() => { if (t.isConnected) done(); }, 60000);
   }
   async function guideCard(p) {
     const g = GUIDE[p && p.target], c = GUIDE_T[lang]; if (!g) return;
-    const same = g.page === page, willOpen = !same;
-    const pg = GUIDE['page.' + g.page] || g, openLabel = g.kind ? (lang === 'vi' ? `${pg.vi} (để tìm ${g.vi})` : `${pg.en} (to find ${g.en})`) : g[lang];
+    const same = g.page === page, willOpen = !same, hasField = !!g.el;
+    const pg = GUIDE['page.' + g.page] || g, openLabel = hasField ? (lang === 'vi' ? `${pg.vi} (để tìm ${g.vi})` : `${pg.en} (to find ${g.en})`) : g[lang];
     const d = document.createElement('div');
     d.className = 'tma-card';
     const dirty = willOpen && page === 'map' && /^●/.test((document.getElementById('sb-map') || {}).textContent || '');
-    d.innerHTML = `<b class="t">${esc(c.title)}</b><div>${esc(willOpen ? c.open(openLabel) : (g.kind ? c.find(g[lang]) : c.here))}</div>` +
+    d.innerHTML = `<b class="t">${esc(c.title)}</b><div>${esc(willOpen ? c.open(openLabel) : (hasField ? c.find(g[lang]) : c.here))}</div>` +
       (dirty ? `<div class="warn">${esc(c.lose)}</div>` : '') +
-      `<div class="row"><button class="no">${esc(c.no)}</button>${same && !g.kind ? '' : `<button class="go">${esc(willOpen ? c.go : c.show)}</button>`}</div>`;
+      `<div class="row"><button class="no">${esc(c.no)}</button>${same && !hasField ? '' : `<button class="go">${esc(willOpen ? c.go : c.show)}</button>`}</div>`;
     msgs.appendChild(d); msgs.scrollTop = msgs.scrollHeight;
     const go = d.querySelector('.go'), no = d.querySelector('.no');
     const finish = (text) => { if (go) go.disabled = true; no.disabled = true; const r = document.createElement('div'); r.className = 'res'; r.textContent = text; d.appendChild(r); msgs.scrollTop = msgs.scrollHeight; };
     no.onclick = () => finish(c.cancelled);
-    if (go) go.onclick = () => {
+    if (go) go.onclick = async () => {
       if (willOpen) {
         try { sessionStorage.setItem('tmaGuide', JSON.stringify({ id: p.target, t: Date.now() })); } catch (e) {}
         finish(c.open(openLabel) + '…');
         location.href = '/app/' + g.page + '.html?lang=' + lang;
         return;
       }
-      const r = guidePoint(g); finish(r.msg); if (r.ok) setMood('happy');
+      const r = await guidePoint(g); finish(r.msg); if (r.ok) setMood('happy');
     };
   }
-  // vừa được dẫn sang trang khác: trang đích hiện nhắc nhỏ nếu còn cần chọn node/đường
+  // Vừa được dẫn sang trang này: ô không cần chọn gì thì tự chỉ luôn (thử lại vài lần vì trang còn nạp dữ liệu); cần chọn node/đường hoặc mở xe thì hiện nhắc nhỏ
   try {
     const mark = JSON.parse(sessionStorage.getItem('tmaGuide') || 'null'); sessionStorage.removeItem('tmaGuide');
-    if (mark && Date.now() - mark.t < 30000 && GUIDE[mark.id] && GUIDE[mark.id].page === page && GUIDE[mark.id].kind) setTimeout(() => guideToast(mark.id), 1500);
+    const g = mark && GUIDE[mark.id];
+    if (g && Date.now() - mark.t < 30000 && g.page === page && g.el) (async () => {
+      await sleep(1200);
+      let r = { ok: false, msg: '' };
+      if (!g.kind) for (let i = 0; i < 10 && !r.ok; i++) { r = await guidePoint(g); if (!r.ok) await sleep(700); }
+      if (!r.ok) guideToast(mark.id, g.kind ? '' : r.msg);
+    })();
   } catch (e) {}
   async function proposalCard(p) {
     if (p && p.action === 'guide') return guideCard(p);

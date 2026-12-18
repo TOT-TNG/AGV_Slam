@@ -16,6 +16,7 @@ Cấu hình bằng biến môi trường (file /etc/agv-assistant.env trên VPS)
   ASSISTANT_DAILY_CAP   tổng số câu hỏi tối đa mỗi ngày của cả dịch vụ (mặc định 800) — bảo vệ hạn mức miễn phí
 """
 import asyncio
+import json
 import logging
 import math
 import os
@@ -295,37 +296,27 @@ PROPOSE = {"name": "propose_action",
                "loaded": {"type": "boolean", "description": "Chỉ khi action=send_to_team: true NẾU người dùng nói xe ĐÃ CÓ HÀNG sẵn trên xe (xe đi thẳng tới Tổ giao rồi về trạm, không ghé điểm lấy hàng). Mặc định false."}},
                "required": ["action", "agv_id"]}}
 # ─── Hướng dẫn thao tác trên giao diện (KHÔNG điều khiển gì): TOTO chỉ ĐỀ XUẤT dẫn người dùng tới đúng trang/ô ───
-# Danh sách đích CỐ ĐỊNH: mô hình chỉ được chọn mã trong đây, không tự đặt đường dẫn. Phần "ô cụ thể" nằm ở Web_UI/glass_app/assistant.js (GUIDE);
-# kiểm tra hai danh sách khớp nhau bằng: python -I assistant/check_guide.py
-# kind: "node"/"edge" = cần đang chọn một node/đường trên trang bản đồ; "" = chỉ cần mở trang.
-GUIDE = {
-    "map.node.lidar":            ("map", "node", "ô \"LIDAR vật cản\" của node"),
-    "map.edge.lidar":            ("map", "edge", "ô \"LIDAR vật cản\" của đường"),
-    "map.node.arrival_action":   ("map", "node", "ô \"Hành động khi đến nơi\" của node (WAIT_SYS / WAIT_USER / WAIT_CHARGE)"),
-    "map.node.approach":         ("map", "node", "ô \"Hướng tiếp cận\" của node (tiến vào / lùi vào)"),
-    "map.node.type":             ("map", "node", "ô \"Loại vị trí\" của node (trạm sạc, điểm chờ, cửa, thang máy...)"),
-    "map.node.agv_compat":       ("map", "node", "ô \"Tương thích AGV\" của node"),
-    "map.node.turn":             ("map", "node", "ô \"Rẽ chiều tiến\" của node (hướng rẽ tại thẻ)"),
-    "map.node.allow_turn":       ("map", "node", "ô \"Cho phép quay\" của node"),
-    "map.node.station_priority": ("map", "node", "ô \"Mức ưu tiên\" của trạm sạc / điểm chờ"),
-    "map.node.team":             ("map", "node", "ô \"Tổ\" của node giao hàng"),
-    "map.node.door_id":          ("map", "node", "ô \"Số thứ tự cửa tự động\" của node loại Door"),
-    "map.edge.speed":            ("map", "edge", "ô \"Tốc độ\" của đường"),
-    "map.edge.direction":        ("map", "edge", "ô \"Hướng\" của đường (một chiều / hai chiều)"),
-    "map.edge.distance":         ("map", "edge", "ô \"Khoảng cách thật (m)\" của đường"),
-    "page.map":        ("map", "", "trang Bản đồ → Tạo bản đồ"),
-    "page.monitor":    ("monitor", "", "trang Thực hiện tác vụ"),
-    "page.taskcreate": ("taskcreate", "", "trang Tạo tác vụ"),
-    "page.tasklist":   ("tasklist", "", "trang Danh sách tác vụ"),
-    "page.agv":        ("agv", "", "trang Quản lý AGV"),
-    "page.elevator":   ("elevator", "", "trang Thang máy & Cửa"),
-    "page.simfleet":   ("simfleet", "", "trang Mô phỏng Fleet"),
-    "page.journal":    ("journal", "", "trang Nhật ký"),
-    "page.settings":   ("settings", "", "trang Cài đặt"),
-    "page.statistics": ("statistics", "", "trang Thống kê"),
-    "page.help":       ("help", "", "trang Trợ giúp"),
-    "page.home":       ("home", "", "Trang chủ"),
-}
+# Danh sách đích CỐ ĐỊNH, đọc từ Web_UI/glass_app/guide_targets.json (cùng file với trình duyệt; sửa file rồi chạy
+# python -I assistant/sync_guide.py và python -I assistant/check_guide.py). Mô hình chỉ được chọn mã trong đây, không tự đặt đường dẫn.
+# kind: "node"/"edge" = cần đang chọn một node/đường trên trang bản đồ; "" = không cần chọn.
+GUIDE_FILE = Path(os.getenv("GUIDE_FILE", str(HERE.parent / "Web_UI" / "glass_app" / "guide_targets.json")))
+
+
+def _load_guide() -> dict:
+    try:
+        data = json.loads(GUIDE_FILE.read_text(encoding="utf-8"))
+        out = {}
+        for t in data["targets"]:
+            tid = str(t["id"])
+            if re.match(r"^[a-z]+(\.[a-z_]+)+$", tid) and re.match(r"^[a-z]+$", str(t["page"])) and t.get("kind", "") in ("", "node", "edge"):
+                out[tid] = (str(t["page"]), t.get("kind", ""), str(t["vi"])[:160])
+        return out
+    except (OSError, ValueError, KeyError, TypeError) as e:
+        log.warning("Không đọc được danh sách chỉ chỗ trên giao diện (%s): tắt tính năng này", e)
+        return {}
+
+
+GUIDE = _load_guide()
 GUIDE_LIST = "\n".join(f"    - {k}: {v[2]}" + (f" (cần đang chọn một {'node' if v[1] == 'node' else 'đường'} trên bản đồ)" if v[1] else "") for k, v in GUIDE.items())
 PROPOSE_GUIDE = {"name": "propose_guide",
                  "description": "ĐỀ XUẤT dẫn người dùng tới đúng trang hoặc đúng ô cấu hình trên giao diện (chỉ chỉ chỗ, KHÔNG đổi giá trị nào, không điều khiển xe). "
@@ -569,7 +560,7 @@ async def ask(req: Ask, request: Request):
     tools = bool(req.can_tools) and PROVIDER in ("gemini", "echo")
     actions = tools and bool(req.can_actions)
     receipts = actions and mobile        # sổ nhập hàng chỉ nhập qua app điện thoại
-    guide = bool(req.can_guide) and PROVIDER in ("gemini", "echo") and not mobile     # dẫn tới ô trên giao diện web; app chưa có
+    guide = bool(req.can_guide) and bool(GUIDE) and PROVIDER in ("gemini", "echo") and not mobile     # dẫn tới ô trên giao diện web; app chưa có
     tool_defs = [{"functionDeclarations": TOOLS[0]["functionDeclarations"] + ([PROPOSE] if actions else []) + ([RECEIPT, RECEIPT_READ] if receipts else []) + ([PROPOSE_GUIDE] if guide else [])}]
     now_line = f"\n- Thời điểm hiện tại của người dùng: {re.sub(r'[^0-9A-Za-z:+ T.-]', '', req.now)}." if req.now else ""
     system = SYSTEM.format(lang_name="English" if lang == "en" else "tiếng Việt", and_data=" và kết quả công cụ" if tools else "",

@@ -63,5 +63,7 @@ Khi bạn hỏi **"... ở đâu / mở chỗ nào / làm sao tìm"** một mụ
 - **Ô đang ẩn:** một số ô chỉ hiện theo điều kiện (ví dụ ô lidar và hướng rẽ chỉ hiện khi "Tương thích AGV" của node là RFID hoặc BOTH; ô số cửa chỉ hiện khi loại vị trí là Door). TOTO nói rõ điều kiện đó thay vì chỉ vào ô không có.
 - **Ở trang khác:** nút đưa bạn sang trang cần tới. Nếu bản đồ đang có thay đổi chưa lưu, thẻ cảnh báo trước khi rời trang. Sau khi sang trang bản đồ, một ô nhắc nhỏ hiện ra để bạn chọn một phần tử rồi bấm nút chỉ ô.
 
+**Các mục TOTO chỉ được (ngoài bản đồ):** nút Lưu / chọn bản đồ / thêm tầng; Quản lý AGV (thêm xe, bật điều khiển thủ công, tốc độ lái tay, chạy thử đến node, móc hàng, bản đồ hoạt động, khả năng lùi, chế độ xe kéo, gán vị trí, WiFi/MQTT, hàng chờ); Thang máy & Cửa (khai báo thang, mở/đóng cửa, đưa thang tới tầng, giữ cửa, chạy thử một chuyến); Thực hiện tác vụ (quy trình, chạy thử nghiệm, lập lịch, đa tổ); Tạo tác vụ; Cài đặt (thêm kết nối, kết nối broker, tên nhà máy); Mô phỏng Fleet; Nhật ký; Thống kê. Với các ô cần mở bảng của một xe hoặc chọn một thang, TOTO nhắc bạn làm bước đó trước rồi bấm lại nút.
+
 Tính năng này chỉ có trên web, chưa có trên app điện thoại.
 
