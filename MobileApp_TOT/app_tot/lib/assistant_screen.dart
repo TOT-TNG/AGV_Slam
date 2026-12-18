@@ -106,9 +106,15 @@ class _AssistantScreenState extends State<AssistantScreen> {
   // ── Web (Chrome Android / Safari iPhone): gọi thẳng Web Speech API, mỗi lần bấm một bộ nhận dạng mới ──
   final _web = WebSpeech();
 
+  bool _webWanted = false; // người dùng còn muốn nghe (chưa bấm dừng)
+  int _webSessions = 0;
+  bool _webGotInSession = false;
+  DateTime _webStartedAt = DateTime.now();
+
   void _toggleListenWeb() {
     // KHÔNG được có `await` trước web.start: Safari chỉ cho bắt đầu nghe khi còn trong thao tác chạm của người dùng.
     if (_listening) {
+      _webWanted = false;
       _web.stop(); // vẫn nhận kết quả đã nghe; onEnd sẽ tắt trạng thái nghe
       return;
     }
@@ -117,10 +123,27 @@ class _AssistantScreenState extends State<AssistantScreen> {
       return;
     }
     FocusScope.of(context).unfocus();
-    _sttBase = _ctl.text.trim();
     _sttTrace.clear();
     _sttResults = 0;
-    final ok = _web.start(
+    _webSessions = 0;
+    _webStartedAt = DateTime.now();
+    _webWanted = true;
+    if (_webStartSession()) {
+      setState(() => _listening = true);
+      _face.set(TotoMood.listening);
+    } else {
+      _webWanted = false;
+      _toast('Không bắt đầu nghe được (${_sttTrace.join(' → ')}).');
+    }
+  }
+
+  /// Safari/Chrome ở chế độ một-câu: nghe xong 1 câu là tự kết thúc. Để nói liền nhiều câu, hết phiên mà vừa có chữ thì mở phiên mới
+  /// (bộ nhận dạng mới) và nối chữ vào sau phần đã có; im lặng cả phiên, bấm dừng, hoặc quá 90 giây thì dừng hẳn.
+  bool _webStartSession() {
+    _sttBase = _ctl.text.trim();
+    _webGotInSession = false;
+    _webSessions++;
+    return _web.start(
       lang: 'vi-VN',
       onEvent: (e) => _sttTrace.add(e),
       onText: (t, fin) {
@@ -128,39 +151,52 @@ class _AssistantScreenState extends State<AssistantScreen> {
         final txt = t.trim();
         if (txt.isEmpty) return;
         _sttResults++;
+        _webGotInSession = true;
         setState(() {
           _ctl.text = _sttBase.isEmpty ? txt : '$_sttBase $txt';
           _ctl.selection = TextSelection.collapsed(offset: _ctl.text.length);
         });
       },
-      onEnd: _stopListenUi,
+      onEnd: () {
+        if (!mounted) return;
+        final tooLong = DateTime.now().difference(_webStartedAt).inSeconds > 90 || _webSessions >= 12;
+        if (_webWanted && _webGotInSession && !tooLong) {
+          if (_webStartSession()) return; // nghe tiếp, giữ nguyên trạng thái "đang nghe"
+          _sttTrace.add('không mở lại được');
+        }
+        _webWanted = false;
+        _stopListenUi();
+      },
       onError: (code) {
         _sttTrace.add('lỗi:$code');
         if (!mounted) return;
         final m = code.replaceAll('-', '_').toLowerCase();
         if (m == 'no_speech') {
-          _toast('Mình chưa nghe thấy gì, bạn thử nói lại nhé.');
+          if (_sttResults == 0) _toast('Mình chưa nghe thấy gì, bạn thử nói lại nhé.');
         } else if (m == 'aborted') {
           // do mình tự hủy
+        } else if (_webSessions > 1 && (m == 'not_allowed' || m == 'service_not_allowed')) {
+          // phiên nối tiếp bị Safari từ chối (không nằm trong thao tác chạm): chữ đã nhận vẫn giữ nguyên
+          _webWanted = false;
+          _toast('Bấm mic lần nữa để nói tiếp.');
         } else if (m == 'service_not_allowed') {
+          _webWanted = false;
           _toast('iPhone chưa cho nhận dạng giọng nói. Vào Cài đặt > Cài đặt chung > Bàn phím > bật "Đọc chính tả", và Cài đặt > Siri > bật Siri, rồi thử lại.');
         } else if (m == 'not_allowed' || m == 'audio_capture') {
+          _webWanted = false;
           _toast('Trình duyệt chưa cho dùng micro. Bấm biểu tượng ổ khóa/aA cạnh địa chỉ trang, cho phép Micro rồi thử lại.');
         } else if (m == 'language_not_supported') {
+          _webWanted = false;
           _toast('Trình duyệt chưa hỗ trợ nhận dạng tiếng Việt.');
         } else if (m == 'network') {
+          _webWanted = false;
           _toast('Nhận dạng giọng nói cần có mạng.');
         } else {
+          _webWanted = false;
           _toast('Nhập giọng nói gặp lỗi: $code');
         }
       },
     );
-    if (ok) {
-      setState(() => _listening = true);
-      _face.set(TotoMood.listening);
-    } else {
-      _toast('Không bắt đầu nghe được (${_sttTrace.join(' → ')}).');
-    }
   }
 
   Future<void> _toggleListen() async {
@@ -412,7 +448,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
                   icon: Icon(_listening ? Icons.mic : Icons.mic_none_rounded, color: _listening ? Colors.red[600] : Colors.blue[800]),
                   onPressed: _busy ? null : _toggleListen,
                 ),
-                IconButton(icon: Icon(Icons.send_rounded, color: Colors.blue[800]), onPressed: _busy ? null : () { if (_listening) { if (kIsWeb) { _web.abort(); } else { _stt.stop(); } _stopListenUi(); } _send(); }),
+                IconButton(icon: Icon(Icons.send_rounded, color: Colors.blue[800]), onPressed: _busy ? null : () { if (_listening) { if (kIsWeb) { _webWanted = false; _web.abort(); } else { _stt.stop(); } _stopListenUi(); } _send(); }),
               ]),
             ),
           ),
