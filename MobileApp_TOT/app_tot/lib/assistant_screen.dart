@@ -119,10 +119,10 @@ class _AssistantScreenState extends State<AssistantScreen> {
     await _stt.listen(
       localeId: locale,
       listenFor: const Duration(seconds: 40),
-      pauseFor: const Duration(seconds: 4),
-      // Web: partialResults đồng thời bật chế độ "continuous" của trình duyệt (Chrome Android lặp chữ, Safari iPhone không tự dừng)
-      // nên trên web chỉ lấy kết quả cuối khi bạn ngừng nói; native thì hiện chữ chạy dần.
-      listenOptions: stt.SpeechListenOptions(partialResults: !kIsWeb, cancelOnError: true, listenMode: stt.ListenMode.dictation),
+      pauseFor: const Duration(seconds: 3),
+      // PHẢI để partialResults = true kể cả trên web: plugin speech_to_text bản web không bao giờ đánh dấu kết quả là "cuối cùng",
+      // nên nếu tắt partialResults thì mọi kết quả bị bỏ và ô nhập không nhận được chữ nào. Tự dừng nhờ pauseFor (im lặng 3 giây).
+      listenOptions: stt.SpeechListenOptions(partialResults: true, cancelOnError: true, listenMode: stt.ListenMode.dictation),
       onResult: (r) {
         if (!mounted) return;
         final txt = r.recognizedWords.trim();
