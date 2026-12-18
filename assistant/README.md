@@ -91,3 +91,7 @@ Xem phần đầu `assistant.py`: `GEMINI_API_KEY`, `GEMINI_MODEL` (đổi khi G
 ## Bong bóng báo lỗi xe (web và app)
 - Trình duyệt (assistant.js) và app (assistant_fab.dart) đọc trường `alert` của `GET /api/execute/agv-list` mỗi 10 giây (chỉ khi trang/app đang mở); không cần sửa server, và không gửi gì lên dịch vụ trợ lý cho tới khi người dùng bấm vào bong bóng để hỏi.
 - Mỗi lần lỗi (`agv|kind|since`) chỉ báo một lần mỗi phiên; mất kết nối (OFFLINE) chỉ báo khi xe đang online rồi mất, cách nhau tối thiểu 10 phút mỗi xe.
+
+## TOTO chỉ chỗ trên giao diện (propose_guide)
+TOTO có thể đề xuất dẫn người dùng tới đúng trang/ô cấu hình (chỉ chỉ chỗ, không đổi dữ liệu, người dùng phải bấm nút). Danh sách đích cố định nằm ở `GUIDE` trong `assistant.py` (mã, trang, loại node/đường) và `GUIDE` trong `Web_UI/glass_app/assistant.js` (ô cụ thể). Thêm/sửa đích: sửa cả hai nơi rồi chạy `python -I assistant/check_guide.py` để chắc hai danh sách khớp nhau và các ô còn tồn tại trong `map.html`. Chạy lại bài này mỗi khi sửa giao diện bảng thuộc tính của trình chỉnh sửa bản đồ.
+

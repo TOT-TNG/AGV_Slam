@@ -294,6 +294,48 @@ PROPOSE = {"name": "propose_action",
                "team": {"type": "integer", "description": "Số Tổ, chỉ khi action=send_to_team (Tổ 3 -> 3)"},
                "loaded": {"type": "boolean", "description": "Chỉ khi action=send_to_team: true NẾU người dùng nói xe ĐÃ CÓ HÀNG sẵn trên xe (xe đi thẳng tới Tổ giao rồi về trạm, không ghé điểm lấy hàng). Mặc định false."}},
                "required": ["action", "agv_id"]}}
+# ─── Hướng dẫn thao tác trên giao diện (KHÔNG điều khiển gì): TOTO chỉ ĐỀ XUẤT dẫn người dùng tới đúng trang/ô ───
+# Danh sách đích CỐ ĐỊNH: mô hình chỉ được chọn mã trong đây, không tự đặt đường dẫn. Phần "ô cụ thể" nằm ở Web_UI/glass_app/assistant.js (GUIDE);
+# kiểm tra hai danh sách khớp nhau bằng: python -I assistant/check_guide.py
+# kind: "node"/"edge" = cần đang chọn một node/đường trên trang bản đồ; "" = chỉ cần mở trang.
+GUIDE = {
+    "map.node.lidar":            ("map", "node", "ô \"LIDAR vật cản\" của node"),
+    "map.edge.lidar":            ("map", "edge", "ô \"LIDAR vật cản\" của đường"),
+    "map.node.arrival_action":   ("map", "node", "ô \"Hành động khi đến nơi\" của node (WAIT_SYS / WAIT_USER / WAIT_CHARGE)"),
+    "map.node.approach":         ("map", "node", "ô \"Hướng tiếp cận\" của node (tiến vào / lùi vào)"),
+    "map.node.type":             ("map", "node", "ô \"Loại vị trí\" của node (trạm sạc, điểm chờ, cửa, thang máy...)"),
+    "map.node.agv_compat":       ("map", "node", "ô \"Tương thích AGV\" của node"),
+    "map.node.turn":             ("map", "node", "ô \"Rẽ chiều tiến\" của node (hướng rẽ tại thẻ)"),
+    "map.node.allow_turn":       ("map", "node", "ô \"Cho phép quay\" của node"),
+    "map.node.station_priority": ("map", "node", "ô \"Mức ưu tiên\" của trạm sạc / điểm chờ"),
+    "map.node.team":             ("map", "node", "ô \"Tổ\" của node giao hàng"),
+    "map.node.door_id":          ("map", "node", "ô \"Số thứ tự cửa tự động\" của node loại Door"),
+    "map.edge.speed":            ("map", "edge", "ô \"Tốc độ\" của đường"),
+    "map.edge.direction":        ("map", "edge", "ô \"Hướng\" của đường (một chiều / hai chiều)"),
+    "map.edge.distance":         ("map", "edge", "ô \"Khoảng cách thật (m)\" của đường"),
+    "page.map":        ("map", "", "trang Bản đồ → Tạo bản đồ"),
+    "page.monitor":    ("monitor", "", "trang Thực hiện tác vụ"),
+    "page.taskcreate": ("taskcreate", "", "trang Tạo tác vụ"),
+    "page.tasklist":   ("tasklist", "", "trang Danh sách tác vụ"),
+    "page.agv":        ("agv", "", "trang Quản lý AGV"),
+    "page.elevator":   ("elevator", "", "trang Thang máy & Cửa"),
+    "page.simfleet":   ("simfleet", "", "trang Mô phỏng Fleet"),
+    "page.journal":    ("journal", "", "trang Nhật ký"),
+    "page.settings":   ("settings", "", "trang Cài đặt"),
+    "page.statistics": ("statistics", "", "trang Thống kê"),
+    "page.help":       ("help", "", "trang Trợ giúp"),
+    "page.home":       ("home", "", "Trang chủ"),
+}
+GUIDE_LIST = "\n".join(f"    - {k}: {v[2]}" + (f" (cần đang chọn một {'node' if v[1] == 'node' else 'đường'} trên bản đồ)" if v[1] else "") for k, v in GUIDE.items())
+PROPOSE_GUIDE = {"name": "propose_guide",
+                 "description": "ĐỀ XUẤT dẫn người dùng tới đúng trang hoặc đúng ô cấu hình trên giao diện (chỉ chỉ chỗ, KHÔNG đổi giá trị nào, không điều khiển xe). "
+                                "Người dùng thấy một thẻ và phải bấm nút thì mới được dẫn. Chỉ gọi khi họ hỏi RÕ \"ở đâu / mở chỗ nào / làm sao tìm / chỉ giúp\" một mục trong danh sách; "
+                                "câu hỏi \"là gì / để làm gì / hoạt động thế nào\" thì chỉ trả lời bằng chữ.",
+                 "parameters": {"type": "object", "properties": {"target": {"type": "string", "enum": sorted(GUIDE)}}, "required": ["target"]}}
+RULE_GUIDE = ("- Bạn có thể ĐỀ XUẤT dẫn người dùng tới đúng chỗ trên giao diện bằng công cụ propose_guide (chỉ chỉ chỗ, không đổi giá trị, không điều khiển xe). "
+              "Chỉ dùng khi họ hỏi rõ vị trí/cách tìm một mục trong danh sách mã dưới đây; luôn giải thích bằng chữ trước (ở đâu, điều kiện hiện ô), rồi gọi công cụ. "
+              "Không bịa mã ngoài danh sách. Nếu mục cần đang chọn node/đường mà thông tin giao diện cho biết chưa chọn gì thì vẫn đề xuất, thẻ sẽ nhắc họ tự chọn một cái trước; đừng bảo họ tạo node mới.\n"
+              "  Danh sách mã:\n{guide_list}\n")
 RECEIPT = {"name": "propose_goods_receipt",
            "description": "ĐỀ XUẤT ghi các dòng hàng vừa nhập vào sổ nhập hàng (chưa ghi gì cho đến khi người dùng bấm Xác nhận). Chỉ gọi khi đã có mã hàng và số lượng cho mỗi dòng.",
            "parameters": {"type": "object", "properties": {
@@ -362,6 +404,11 @@ def _clean_proposal(args: dict) -> dict | None:
     return out
 
 
+def _clean_guide(args: dict) -> dict | None:
+    t = str(args.get("target", "")).strip() if isinstance(args, dict) else ""
+    return {"action": "guide", "target": t} if t in GUIDE else None
+
+
 def _valid_state(state) -> list:
     """State do trình duyệt gửi lại giữa các vòng gọi công cụ: kiểm tra hình dạng và kích thước."""
     if not isinstance(state, list) or len(state) > 40 or len(str(state)) > 80000:
@@ -425,6 +472,10 @@ async def _echo(system: str, contents: list, tools: bool) -> dict:
         color = re.search(r"m[aà]u (\w+)", raw, re.I)
         return {"role": "model", "parts": [{"functionCall": {"name": "propose_goods_receipt", "args": {"items": [
             {"item_code": code.group(1), "size": size.group(1) if size else "", "color": color.group(1) if color else "", "qty": int(qty.group(1))}]}}}]}
+    if isinstance(tools, list) and any(d["name"] == "propose_guide" for d in tools[0]["functionDeclarations"]) and "chi cho toi" in q:
+        tgt = re.search(r"\b((?:map|page)\.[a-z_.]+)", last.get("text", ""))
+        if tgt:
+            return {"role": "model", "parts": [{"text": "Ô đó nằm trong bảng thuộc tính."}, {"functionCall": {"name": "propose_guide", "args": {"target": tgt.group(1)}}}]}
     m = re.search(r"agv\w*", q)
     if isinstance(tools, list) and any(d["name"] == "propose_action" for d in tools[0]["functionDeclarations"]) and m:
         agv = re.search(r"AGV\w*", last.get("text", ""), re.I).group(0).upper()
@@ -455,6 +506,26 @@ class Turn(BaseModel):
     text: str = Field(max_length=2000)
 
 
+def _ui_line(ui) -> str:
+    """Ngữ cảnh giao diện người dùng đang mở (chỉ lấy các trường đã kiểm tra, không dùng chữ tự do)."""
+    if not isinstance(ui, dict):
+        return ""
+    page = str(ui.get("page", ""))
+    if not re.match(r"^[a-z]{2,20}$", page):
+        return ""
+    def num(k):
+        try:
+            return max(0, min(100000, int(ui.get(k, 0))))
+        except (TypeError, ValueError):
+            return 0
+    out = f"  Giao diện người dùng đang mở: trang \"{page}\"."
+    if page == "map":
+        n, e = num("nodes"), num("edges")
+        out += (f" Đang chọn {n} node và {e} đường." if n or e else " Chưa chọn node hay đường nào.")
+        out += " Tình trạng này hiện trong thẻ khi họ bấm; bạn không cần hỏi lại."
+    return out + "\n"
+
+
 class Ask(BaseModel):
     question: str = Field(min_length=1, max_length=MAX_Q)
     lang: str = "vi"
@@ -465,6 +536,8 @@ class Ask(BaseModel):
     tool_results: list | None = None
     client: str = "web"              # "web" (trang nhà máy) | "mobile" (app điện thoại): để hướng dẫn đúng nền tảng
     can_actions: bool = False        # trình duyệt có thẻ xác nhận: cho phép ĐỀ XUẤT thao tác (không tự thực hiện)
+    can_guide: bool = False          # trình duyệt có thể dẫn người dùng tới đúng ô/trang (chỉ chỉ chỗ, không đổi dữ liệu)
+    ui: dict | None = None           # ngữ cảnh giao diện: {"page": "map", "nodes": 1, "edges": 0}
 
 
 @app.get("/health")
@@ -496,11 +569,12 @@ async def ask(req: Ask, request: Request):
     tools = bool(req.can_tools) and PROVIDER in ("gemini", "echo")
     actions = tools and bool(req.can_actions)
     receipts = actions and mobile        # sổ nhập hàng chỉ nhập qua app điện thoại
-    tool_defs = [{"functionDeclarations": TOOLS[0]["functionDeclarations"] + ([PROPOSE] if actions else []) + ([RECEIPT, RECEIPT_READ] if receipts else [])}]
+    guide = bool(req.can_guide) and PROVIDER in ("gemini", "echo") and not mobile     # dẫn tới ô trên giao diện web; app chưa có
+    tool_defs = [{"functionDeclarations": TOOLS[0]["functionDeclarations"] + ([PROPOSE] if actions else []) + ([RECEIPT, RECEIPT_READ] if receipts else []) + ([PROPOSE_GUIDE] if guide else [])}]
     now_line = f"\n- Thời điểm hiện tại của người dùng: {re.sub(r'[^0-9A-Za-z:+ T.-]', '', req.now)}." if req.now else ""
     system = SYSTEM.format(lang_name="English" if lang == "en" else "tiếng Việt", and_data=" và kết quả công cụ" if tools else "",
                            client_line=CLIENT_LINE[mobile],
-                           tools_rule=RULE_TOOLS.replace("{control_rule}", (RULE_ACTIONS + (RULE_RECEIPT if receipts else "")) if actions else RULE_NO_ACTIONS) if tools else RULE_NO_TOOLS, now_line=now_line) + "\n\nTÀI LIỆU:\n\n" + _context(hits)
+                           tools_rule=RULE_TOOLS.replace("{control_rule}", (RULE_ACTIONS + (RULE_RECEIPT if receipts else "")) if actions else RULE_NO_ACTIONS) if tools else RULE_NO_TOOLS, now_line=now_line) + (("\n" + RULE_GUIDE.replace("{guide_list}", GUIDE_LIST) + _ui_line(req.ui)) if guide else "") + "\n\nTÀI LIỆU:\n\n" + _context(hits)
 
     if continuing:
         contents = _valid_state(req.state)
@@ -532,7 +606,13 @@ async def ask(req: Ask, request: Request):
 
     allparts = [p["functionCall"] for p in content["parts"] if isinstance(p, dict) and "functionCall" in p]
     proposal, bad_receipt = None, False
-    if actions:       # đề xuất thao tác: kết thúc ở đây, chờ người dùng bấm Xác nhận
+    if guide:
+        for c in allparts:
+            if c.get("name") == "propose_guide":
+                proposal = _clean_guide(c.get("args") or {})
+                log.info("Đề xuất dẫn tới: %s", proposal)
+                break
+    if actions and not proposal:       # đề xuất thao tác: kết thúc ở đây, chờ người dùng bấm Xác nhận
         for c in allparts:
             if c.get("name") == "propose_action":
                 proposal = _clean_proposal(c.get("args") or {})
@@ -551,6 +631,9 @@ async def ask(req: Ask, request: Request):
     answer = "".join(p.get("text", "") for p in content["parts"] if isinstance(p, dict) and not p.get("thought")).strip()
     if bad_receipt and not answer:
         answer = "Mình chưa tổng hợp được bảng nhập hàng. Bạn cho mình mã hàng và số lượng (cỡ, màu, thời gian nhập nếu có) nhé." if lang == "vi" else "I could not build the receipt table. Please give me the item code and quantity (size, colour and time if any)."
+    if proposal and proposal.get("action") == "guide":
+        return {"answer": answer or ("Mình có thể chỉ cho bạn chỗ đó, bấm nút bên dưới để mình dẫn tới." if lang == "vi" else "I can show you where it is, press the button below."),
+                "proposal": proposal, "sources": hits and [{"title": c.title.split(" › ")[-1], "file": c.file} for _, c in hits[:2]] or [], "used_live_data": rounds > 0}
     if proposal:
         default = ("Mình đã tổng hợp bảng nhập hàng bên dưới. Hãy kiểm tra kỹ rồi bấm Xác nhận ghi sổ." if lang == "vi" else "I built the receipt table below. Please check it and press Confirm.") if proposal.get("action") == "goods_receipt" else \
                   ("Mình đề xuất thao tác bên dưới. Hãy kiểm tra kỹ rồi bấm Xác nhận." if lang == "vi" else "I propose the action below. Please check it and press Confirm.")

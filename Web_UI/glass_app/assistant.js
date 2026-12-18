@@ -363,7 +363,121 @@ ${compact ? '' : `<g transform="translate(128,30)"><circle cx="22" cy="22" r="24
           busy: (n, c) => `The vehicle is busy (${c ? 'running 1 command, ' : ''}${n} queued).`, now: (a) => `Currently: ${a}.`,
           done: { dispatched: 'Command sent, the vehicle is moving.', queued: 'Added to the vehicle queue.' }, doneGeneric: 'Sent.', fail: 'Could not send: ', chargeFail: 'Sent the command to the team but the return-to-charge command FAILED, please check the vehicle: ' },
   };
+  // ── Dẫn người dùng tới đúng trang / ô cấu hình: CHỈ chỉ chỗ (cuộn tới ô và làm nổi bật), không đổi giá trị, không chọn hộ node ──
+  // Danh sách mã khớp với GUIDE trong assistant/assistant.py (kiểm tra bằng assistant/check_guide.py). el = ô khi chọn 1 phần tử; bulk = ô khi chọn nhiều.
+  const RFID_ONLY = { vi: 'Ô này chỉ hiện khi "Tương thích AGV" của node là RFID hoặc BOTH.', en: 'This field only shows when the node\'s "AGV compatibility" is RFID or BOTH.' };
+  const GUIDE = {
+    'map.node.lidar':            { page: 'map', kind: 'node', el: 'pn-lidar-off', bulk: 'bulk-n-lidarOff', need: RFID_ONLY, vi: 'ô "LIDAR vật cản" của node', en: 'the node\'s "LIDAR" field' },
+    'map.edge.lidar':            { page: 'map', kind: 'edge', el: 'pe-lidar-off', bulk: 'bulk-e-lidarOff', vi: 'ô "LIDAR vật cản" của đường', en: 'the edge\'s "LIDAR" field' },
+    'map.node.arrival_action':   { page: 'map', kind: 'node', el: 'pn-arrival-action', bulk: 'bulk-n-arrivalAction', vi: 'ô "Hành động khi đến nơi" của node', en: 'the node\'s "Arrival action" field' },
+    'map.node.approach':         { page: 'map', kind: 'node', el: 'pn-approach-dir', bulk: 'bulk-n-approachDir', vi: 'ô "Hướng tiếp cận" của node', en: 'the node\'s "Approach direction" field' },
+    'map.node.type':             { page: 'map', kind: 'node', el: 'pn-type', bulk: 'bulk-n-type', vi: 'ô "Loại vị trí" của node', en: 'the node\'s "Location type" field' },
+    'map.node.agv_compat':       { page: 'map', kind: 'node', el: 'pn-agvcompat', bulk: 'bulk-n-agvCompat', vi: 'ô "Tương thích AGV" của node', en: 'the node\'s "AGV compatibility" field' },
+    'map.node.turn':             { page: 'map', kind: 'node', el: 'pn-fwd-turn', bulk: 'bulk-n-fwdTurn', need: RFID_ONLY, vi: 'ô "Rẽ chiều tiến" của node', en: 'the node\'s forward-turn field' },
+    'map.node.allow_turn':       { page: 'map', kind: 'node', el: 'pn-turn-allowed', bulk: 'bulk-n-turnAllowed', need: RFID_ONLY, vi: 'ô "Cho phép quay" của node', en: 'the node\'s "Allow turning" field' },
+    'map.node.station_priority': { page: 'map', kind: 'node', el: 'pn-station-priority', need: { vi: 'Ô này chỉ hiện khi Loại vị trí của node là trạm sạc hoặc điểm chờ.', en: 'This field only shows when the node\'s type is a charger or a wait point.' }, vi: 'ô "Mức ưu tiên" của trạm sạc / điểm chờ', en: 'the station "Priority" field' },
+    'map.node.team':             { page: 'map', kind: 'node', el: 'pn-team', need: { vi: 'Ô này chỉ hiện với node điểm thả hàng (Dropoff) hoặc node có Tổ cấp hàng.', en: 'This field only shows for Dropoff nodes or nodes that supply a team.' }, vi: 'ô "Tổ" của node giao hàng', en: 'the node\'s "Team" field' },
+    'map.node.door_id':          { page: 'map', kind: 'node', el: 'pn-door-id', need: { vi: 'Ô này chỉ hiện khi Loại vị trí của node là Door (cửa tự động).', en: 'This field only shows when the node\'s type is Door.' }, vi: 'ô "Số thứ tự cửa tự động" của node', en: 'the node\'s automatic door number field' },
+    'map.edge.speed':            { page: 'map', kind: 'edge', el: 'pe-speed', bulk: 'bulk-e-speed', vi: 'ô "Tốc độ" của đường', en: 'the edge\'s speed field' },
+    'map.edge.direction':        { page: 'map', kind: 'edge', el: 'pe-dir', bulk: 'bulk-e-direction', vi: 'ô "Hướng" của đường (một chiều / hai chiều)', en: 'the edge\'s direction field' },
+    'map.edge.distance':         { page: 'map', kind: 'edge', el: 'pe-distance', bulk: 'bulk-e-distanceOverride', vi: 'ô "Khoảng cách thật (m)" của đường', en: 'the edge\'s real distance field' },
+    'page.map':        { page: 'map', vi: 'trang Bản đồ → Tạo bản đồ', en: 'the Map editor page' },
+    'page.monitor':    { page: 'monitor', vi: 'trang Thực hiện tác vụ', en: 'the Run tasks page' },
+    'page.taskcreate': { page: 'taskcreate', vi: 'trang Tạo tác vụ', en: 'the Create task page' },
+    'page.tasklist':   { page: 'tasklist', vi: 'trang Danh sách tác vụ', en: 'the Task list page' },
+    'page.agv':        { page: 'agv', vi: 'trang Quản lý AGV', en: 'the AGV management page' },
+    'page.elevator':   { page: 'elevator', vi: 'trang Thang máy & Cửa', en: 'the Elevators & Doors page' },
+    'page.simfleet':   { page: 'simfleet', vi: 'trang Mô phỏng Fleet', en: 'the Fleet simulation page' },
+    'page.journal':    { page: 'journal', vi: 'trang Nhật ký', en: 'the Journal page' },
+    'page.settings':   { page: 'settings', vi: 'trang Cài đặt', en: 'the Settings page' },
+    'page.statistics': { page: 'statistics', vi: 'trang Thống kê', en: 'the Statistics page' },
+    'page.help':       { page: 'help', vi: 'trang Trợ giúp', en: 'the Help page' },
+    'page.home':       { page: 'home', vi: 'Trang chủ', en: 'the Home page' },
+  };
+  const GUIDE_T = {
+    vi: { title: 'Mình chỉ cho bạn nhé', show: 'Chỉ cho tôi', go: 'Đưa tôi tới đó', no: 'Bỏ qua', cancelled: 'Đã bỏ qua.', here: 'Bạn đang ở đúng trang rồi.',
+          open: (l) => `Mở ${l}`, find: (l) => `Chỉ ${l} trong bảng thuộc tính đang mở. Chỉ chỉ chỗ, không đổi giá trị nào.`,
+          lose: 'Bản đồ đang có thay đổi CHƯA LƯU: chuyển trang sẽ mất. Hãy lưu bản đồ trước nếu cần.',
+          none: (k) => `Chưa chọn ${k === 'edge' ? 'đường' : 'node'} nào. Hãy bấm chọn một ${k === 'edge' ? 'đường' : 'node'} có sẵn trên bản đồ (không cần tạo mới), rồi bấm lại nút này.`,
+          wrongEdge: 'Bạn đang chọn đường, còn ô này của node. Hãy bấm chọn một node có sẵn rồi bấm lại.', wrongNode: 'Bạn đang chọn node, còn ô này của đường. Hãy bấm chọn một đường có sẵn rồi bấm lại.',
+          hidden: 'Ô này đang ẩn với phần tử bạn chọn.', panel: 'Bảng thuộc tính chưa hiện. Hãy chọn một phần tử trên bản đồ.',
+          ok: 'Đã chỉ ô đó trong bảng thuộc tính (viền cam nhấp nháy).', okBulk: 'Đã chỉ ô đó (đang chọn nhiều phần tử: thay đổi ở ô này sẽ áp cho TẤT CẢ phần tử đã chọn).',
+          opened: (l) => `Đã mở ${l}. Hãy chọn một phần tử trên bản đồ rồi bấm "Chỉ cho tôi".`, toast: 'TOTO: bấm chọn một phần tử có sẵn trên bản đồ rồi bấm nút bên cạnh.' },
+    en: { title: 'Let me show you', show: 'Show me', go: 'Take me there', no: 'Dismiss', cancelled: 'Dismissed.', here: 'You are already on the right page.',
+          open: (l) => `Open ${l}`, find: (l) => `Point to ${l} in the open properties panel. It only points, nothing is changed.`,
+          lose: 'The map has UNSAVED changes: changing page will lose them. Save the map first if needed.',
+          none: (k) => `No ${k} is selected. Click an existing ${k} on the map (no need to create one), then press the button again.`,
+          wrongEdge: 'An edge is selected but this field belongs to nodes. Click an existing node, then press again.', wrongNode: 'A node is selected but this field belongs to edges. Click an existing edge, then press again.',
+          hidden: 'This field is hidden for the selected element.', panel: 'The properties panel is not showing. Select an element on the map.',
+          ok: 'Pointed to that field in the properties panel (orange pulsing outline).', okBulk: 'Pointed to that field (several elements are selected: changes here apply to ALL of them).',
+          opened: (l) => `Opened ${l}. Select an element on the map, then press "Show me".`, toast: 'TOTO: click an existing element on the map, then press the button beside this.' },
+  };
+  const uiCtx = () => { let u = {}; try { u = (window.TMA_UI && window.TMA_UI()) || {}; } catch (e) {} return { page, nodes: u.nodes | 0, edges: u.edges | 0 }; };
+  const hlCss = document.createElement('style');
+  hlCss.textContent = '.tma-hl { outline: 3px solid #f59e0b !important; outline-offset: 3px; border-radius: 8px; animation: tma-hl-pulse .9s ease-in-out 7; } @keyframes tma-hl-pulse { 50% { outline-color: rgba(245,158,11,.25); } }'
+    + ' #tma-toast { position: fixed; right: 96px; bottom: 28px; z-index: 9001; max-width: 300px; padding: 10px 12px; border-radius: 14px; background: rgba(20,36,72,.95); color: #eef3ff; font: 13px/1.4 Arial, sans-serif; border: 1px solid rgba(245,158,11,.6); box-shadow: 0 8px 24px rgba(0,0,0,.3); }'
+    + ' #tma-toast button { margin-top: 8px; margin-right: 6px; padding: 5px 10px; border-radius: 8px; border: 0; cursor: pointer; font-weight: 700; }';
+  document.head.appendChild(hlCss);
+  // Trả {ok, msg}; chỉ đọc giao diện, không đổi giá trị nào
+  function guidePoint(g) {
+    const c = GUIDE_T[lang], u = uiCtx(), n = u.nodes, e = u.edges;
+    if (g.kind === 'node' && !n && e) return { ok: false, msg: c.wrongEdge };
+    if (g.kind === 'edge' && !e && n) return { ok: false, msg: c.wrongNode };
+    if (!n && !e) return { ok: false, msg: c.none(g.kind) };
+    const multi = n + e > 1;
+    const el = document.getElementById(multi ? (g.bulk || '') : g.el);
+    if (!el) return { ok: false, msg: multi ? c.hidden : c.hidden };
+    const panelEl = document.getElementById('props-panel');
+    if (panelEl && panelEl.offsetParent === null && getComputedStyle(panelEl).position !== 'fixed') return { ok: false, msg: c.panel };
+    if (el.offsetParent === null) return { ok: false, msg: c.hidden + (g.need ? ' ' + g.need[lang] : '') };
+    const box = el.closest('#pn-priority-field, .field') || el.parentElement || el;
+    box.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    box.classList.remove('tma-hl'); void box.offsetWidth; box.classList.add('tma-hl');
+    setTimeout(() => box.classList.remove('tma-hl'), 7000);
+    return { ok: true, msg: multi ? c.okBulk : c.ok };
+  }
+  function guideToast(id) {
+    const g = GUIDE[id], c = GUIDE_T[lang]; if (!g) return;
+    const old = document.getElementById('tma-toast'); if (old) old.remove();
+    const t = document.createElement('div'); t.id = 'tma-toast';
+    t.innerHTML = `<div>${esc(c.toast)}</div><button class="a" style="background:#f59e0b;color:#111">${esc(c.show)}</button><button class="b">${esc(c.no)}</button>`;
+    document.body.appendChild(t);
+    const done = () => t.remove();
+    t.querySelector('.b').onclick = done;
+    t.querySelector('.a').onclick = () => { const r = guidePoint(g); if (r.ok) done(); else t.firstChild.textContent = r.msg; };
+    setTimeout(() => { if (t.isConnected) done(); }, 60000);
+  }
+  async function guideCard(p) {
+    const g = GUIDE[p && p.target], c = GUIDE_T[lang]; if (!g) return;
+    const same = g.page === page, willOpen = !same;
+    const pg = GUIDE['page.' + g.page] || g, openLabel = g.kind ? (lang === 'vi' ? `${pg.vi} (để tìm ${g.vi})` : `${pg.en} (to find ${g.en})`) : g[lang];
+    const d = document.createElement('div');
+    d.className = 'tma-card';
+    const dirty = willOpen && page === 'map' && /^●/.test((document.getElementById('sb-map') || {}).textContent || '');
+    d.innerHTML = `<b class="t">${esc(c.title)}</b><div>${esc(willOpen ? c.open(openLabel) : (g.kind ? c.find(g[lang]) : c.here))}</div>` +
+      (dirty ? `<div class="warn">${esc(c.lose)}</div>` : '') +
+      `<div class="row"><button class="no">${esc(c.no)}</button>${same && !g.kind ? '' : `<button class="go">${esc(willOpen ? c.go : c.show)}</button>`}</div>`;
+    msgs.appendChild(d); msgs.scrollTop = msgs.scrollHeight;
+    const go = d.querySelector('.go'), no = d.querySelector('.no');
+    const finish = (text) => { if (go) go.disabled = true; no.disabled = true; const r = document.createElement('div'); r.className = 'res'; r.textContent = text; d.appendChild(r); msgs.scrollTop = msgs.scrollHeight; };
+    no.onclick = () => finish(c.cancelled);
+    if (go) go.onclick = () => {
+      if (willOpen) {
+        try { sessionStorage.setItem('tmaGuide', JSON.stringify({ id: p.target, t: Date.now() })); } catch (e) {}
+        finish(c.open(openLabel) + '…');
+        location.href = '/app/' + g.page + '.html?lang=' + lang;
+        return;
+      }
+      const r = guidePoint(g); finish(r.msg); if (r.ok) setMood('happy');
+    };
+  }
+  // vừa được dẫn sang trang khác: trang đích hiện nhắc nhỏ nếu còn cần chọn node/đường
+  try {
+    const mark = JSON.parse(sessionStorage.getItem('tmaGuide') || 'null'); sessionStorage.removeItem('tmaGuide');
+    if (mark && Date.now() - mark.t < 30000 && GUIDE[mark.id] && GUIDE[mark.id].page === page && GUIDE[mark.id].kind) setTimeout(() => guideToast(mark.id), 1500);
+  } catch (e) {}
   async function proposalCard(p) {
+    if (p && p.action === 'guide') return guideCard(p);
     let a = ACT[p && p.action]; const c = CARD[lang];
     const isTeam = p && p.action === 'send_to_team';
     if ((!a && !isTeam) || !/^[A-Za-z0-9_-]{1,32}$/.test(p.agv_id || '') || (p.action === 'go_to' && !/^[0-9]{1,6}$/.test(p.dest_node || '')) || (isTeam && !/^[0-9]{1,3}$/.test(String(p.team)))) return;
@@ -416,7 +530,7 @@ ${compact ? '' : `<g transform="translate(128,30)"><circle cx="22" cy="22" r="24
     const status = (t) => { wait.querySelector('small').textContent = t; msgs.scrollTop = msgs.scrollHeight; };
     const now = iso(new Date()) + ' ' + pad(new Date().getHours()) + ':' + pad(new Date().getMinutes());
     try {
-      let payload = { question, lang, history, can_tools: true, can_actions: true, now }, body = await post(payload), used = [];
+      let payload = { question, lang, history, can_tools: true, can_actions: true, can_guide: true, ui: uiCtx(), now }, body = await post(payload), used = [];
       for (let i = 0; i < 4 && body.tool_calls; i++) {                  // the assistant asked to look at live data
         const calls = body.tool_calls;
         status(calls.map((c) => (TOOLS[c.name] || {})[lang]).filter(Boolean)[0] || L().thinking);

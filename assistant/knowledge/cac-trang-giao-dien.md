@@ -52,3 +52,16 @@ Câu hỏi thường gặp theo nhóm, ô tìm kiếm, bảng giải thích tr�
 TOTO là trợ lý ảo của hệ thống. Nút tròn có hình khuôn mặt robot ở góc phải dưới các trang. Hỏi cách dùng hệ thống, hoặc hỏi về tình trạng hiện tại ("xe nào đang chạy", "xe nào pin thấp", "hôm nay lệnh nào thất bại", "thang máy đang ở đâu"). Trợ lý không tự điều khiển xe. Khi bạn yêu cầu rõ ràng (ví dụ "gửi AGV04 tới Tổ 3 lấy hàng", "cho AGV01 về sạc", "cho AGV02 đi tới node 12", "dừng khẩn AGV01", "hủy hết lệnh của AGV01"), trợ lý chỉ đề xuất và hiện một thẻ **Xác nhận**; xe chỉ chạy khi bạn bấm **Xác nhận**, bấm **Bỏ qua** thì không gửi gì. Các thao tác phức tạp hơn (tạo lệnh nhiều bước, sửa bản đồ) làm ở trang tương ứng.
 
 Khi có xe **báo lỗi về server** (ví dụ dừng khẩn, lỗi firmware, vi phạm vùng an toàn, kẹt không rõ lý do, lỗi móc) hoặc một xe đang online bỗng **mất kết nối**, TOTO tự hiện một **bong bóng đỏ "TOTO · XE BÁO LỖI"** phía trên nút tròn, nêu xe nào và lỗi gì (nút TOTO cũng lắc lên). Bấm vào bong bóng để hỏi TOTO "xe đang báo lỗi gì và nên làm gì"; bấm **×** để đóng. Mỗi lần lỗi xảy ra chỉ báo một lần; xe vốn đang offline từ trước thì không báo. Nếu khung chat đang mở thì cảnh báo hiện ngay trong khung chat. Thông báo này có cả trên app điện thoại.
+
+### TOTO chỉ chỗ trên giao diện (trên web)
+
+Khi bạn hỏi **"... ở đâu / mở chỗ nào / làm sao tìm"** một mục cấu hình (ví dụ cấu hình lidar, hành động khi đến nơi, hướng tiếp cận, tốc độ đường, số cửa tự động) hoặc một trang (Quản lý AGV, Thang máy & Cửa, Nhật ký...), TOTO giải thích bằng chữ rồi hiện một thẻ **"Mình chỉ cho bạn nhé"** với nút **Chỉ cho tôi** (hoặc **Đưa tôi tới đó** nếu ở trang khác) và **Bỏ qua**. Chỉ khi bạn bấm nút thì mới có gì xảy ra:
+
+- **Ở ngay trang Bản đồ, đang chọn một node hoặc một đường:** bảng thuộc tính cuộn tới đúng ô và ô được viền cam nhấp nháy vài giây. TOTO **chỉ chỉ chỗ**, không đổi giá trị, không bấm Lưu, không tạo hay xóa node nào, và không tải lại trang nên **không mất thay đổi chưa lưu**.
+- **Chưa chọn gì:** TOTO nhắc bạn bấm chọn một node hoặc đường **có sẵn** trên bản đồ (không cần tạo mới) rồi bấm lại nút.
+- **Chọn nhiều node/đường:** TOTO chỉ ô trong phần chỉnh hàng loạt và nhắc rằng thay đổi ở đó áp cho tất cả phần tử đã chọn.
+- **Ô đang ẩn:** một số ô chỉ hiện theo điều kiện (ví dụ ô lidar và hướng rẽ chỉ hiện khi "Tương thích AGV" của node là RFID hoặc BOTH; ô số cửa chỉ hiện khi loại vị trí là Door). TOTO nói rõ điều kiện đó thay vì chỉ vào ô không có.
+- **Ở trang khác:** nút đưa bạn sang trang cần tới. Nếu bản đồ đang có thay đổi chưa lưu, thẻ cảnh báo trước khi rời trang. Sau khi sang trang bản đồ, một ô nhắc nhỏ hiện ra để bạn chọn một phần tử rồi bấm nút chỉ ô.
+
+Tính năng này chỉ có trên web, chưa có trên app điện thoại.
+
