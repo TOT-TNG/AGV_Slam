@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:speech_to_text/speech_to_text.dart' as stt;
 import 'package:speech_to_text/speech_recognition_error.dart';
@@ -51,13 +52,20 @@ class _AssistantScreenState extends State<AssistantScreen> {
         onError: (SpeechRecognitionError e) {
           if (!mounted) return;
           _stopListenUi();
-          final m = e.errorMsg;
-          if (m == 'error_no_match' || m == 'error_speech_timeout') {
-            _toast('Mình chưa nghe rõ, bạn thử nói lại nhé.');
-          } else if (m == 'error_permission' || m == 'error_language_not_supported') {
-            _toast(m == 'error_permission' ? 'Chưa được cấp quyền micro.' : 'Máy chưa hỗ trợ nhận dạng tiếng Việt.');
-          } else if (m == 'error_network' || m == 'error_network_timeout') {
+          // Android/iOS native: error_xxx ; trình duyệt (Web Speech API): not-allowed, no-speech, ...
+          final m = e.errorMsg.replaceAll('-', '_').toLowerCase();
+          if (m.contains('no_match') || m.contains('timeout') && !m.contains('network') || m == 'no_speech' || m == 'aborted') {
+            if (m != 'aborted') _toast('Mình chưa nghe rõ, bạn thử nói lại nhé.');
+          } else if (m.contains('permission') || m == 'not_allowed' || m == 'service_not_allowed' || m == 'audio_capture') {
+            _toast(kIsWeb
+                ? 'Trình duyệt chưa cho dùng micro. Bấm biểu tượng ổ khóa cạnh địa chỉ trang, cho phép Micro rồi thử lại.'
+                : 'Chưa được cấp quyền micro.');
+          } else if (m.contains('language')) {
+            _toast('Thiết bị chưa hỗ trợ nhận dạng tiếng Việt.');
+          } else if (m.contains('network')) {
             _toast('Nhận dạng giọng nói cần có mạng.');
+          } else if (m.contains('not_supported') || m.contains('not supported')) {
+            _toast('Trình duyệt này không hỗ trợ nhập giọng nói. Hãy mở bằng Chrome (Android) hoặc Safari (iPhone).');
           }
         },
       );
@@ -89,7 +97,9 @@ class _AssistantScreenState extends State<AssistantScreen> {
       return;
     }
     if (!await _initStt()) {
-      _toast('Không dùng được micro. Hãy cấp quyền micro cho ứng dụng trong Cài đặt của máy.');
+      _toast(kIsWeb
+          ? 'Trình duyệt này không hỗ trợ hoặc chưa cho dùng micro. Hãy mở bằng Chrome (Android) hoặc Safari (iPhone) và cho phép Micro.'
+          : 'Không dùng được micro. Hãy cấp quyền micro cho ứng dụng trong Cài đặt của máy.');
       return;
     }
     if (!mounted) return;
@@ -97,17 +107,22 @@ class _AssistantScreenState extends State<AssistantScreen> {
     _sttBase = _ctl.text.trim();
     setState(() => _listening = true);
     _face.set(TotoMood.listening);
-    String locale = 'vi_VN';
-    try {
-      final ls = await _stt.locales();
-      final vi = ls.where((l) => l.localeId.toLowerCase().replaceAll('-', '_').startsWith('vi'));
-      if (vi.isNotEmpty) locale = vi.first.localeId;
-    } catch (_) {}
+    // Web: trình duyệt nhận mã 'vi-VN' (không dò danh sách ngôn ngữ được). Native: lấy mã tiếng Việt máy có.
+    String locale = kIsWeb ? 'vi-VN' : 'vi_VN';
+    if (!kIsWeb) {
+      try {
+        final ls = await _stt.locales();
+        final vi = ls.where((l) => l.localeId.toLowerCase().replaceAll('-', '_').startsWith('vi'));
+        if (vi.isNotEmpty) locale = vi.first.localeId;
+      } catch (_) {}
+    }
     await _stt.listen(
       localeId: locale,
       listenFor: const Duration(seconds: 40),
       pauseFor: const Duration(seconds: 4),
-      listenOptions: stt.SpeechListenOptions(partialResults: true, cancelOnError: true, listenMode: stt.ListenMode.dictation),
+      // Web: partialResults đồng thời bật chế độ "continuous" của trình duyệt (Chrome Android lặp chữ, Safari iPhone không tự dừng)
+      // nên trên web chỉ lấy kết quả cuối khi bạn ngừng nói; native thì hiện chữ chạy dần.
+      listenOptions: stt.SpeechListenOptions(partialResults: !kIsWeb, cancelOnError: true, listenMode: stt.ListenMode.dictation),
       onResult: (r) {
         if (!mounted) return;
         final txt = r.recognizedWords.trim();
