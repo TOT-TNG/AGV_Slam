@@ -4,6 +4,7 @@ import 'package:speech_to_text/speech_to_text.dart' as stt;
 import 'package:speech_to_text/speech_recognition_error.dart';
 import 'package:app_tot/services/api_service.dart';
 import 'package:app_tot/services/assistant_service.dart';
+import 'package:app_tot/services/web_speech.dart';
 import 'package:app_tot/widgets/assistant_fab.dart';
 import 'package:app_tot/widgets/toto_face.dart';
 import 'package:app_tot/widgets/receipt_table.dart';
@@ -102,8 +103,72 @@ class _AssistantScreenState extends State<AssistantScreen> {
     }
   }
 
+  // ── Web (Chrome Android / Safari iPhone): gọi thẳng Web Speech API, mỗi lần bấm một bộ nhận dạng mới ──
+  final _web = WebSpeech();
+
+  void _toggleListenWeb() {
+    // KHÔNG được có `await` trước web.start: Safari chỉ cho bắt đầu nghe khi còn trong thao tác chạm của người dùng.
+    if (_listening) {
+      _web.stop(); // vẫn nhận kết quả đã nghe; onEnd sẽ tắt trạng thái nghe
+      return;
+    }
+    if (!WebSpeech.supported) {
+      _toast('Trình duyệt này không hỗ trợ nhập giọng nói. Hãy mở bằng Chrome (Android) hoặc Safari (iPhone).');
+      return;
+    }
+    FocusScope.of(context).unfocus();
+    _sttBase = _ctl.text.trim();
+    _sttTrace.clear();
+    _sttResults = 0;
+    final ok = _web.start(
+      lang: 'vi-VN',
+      onEvent: (e) => _sttTrace.add(e),
+      onText: (t, fin) {
+        if (!mounted) return;
+        final txt = t.trim();
+        if (txt.isEmpty) return;
+        _sttResults++;
+        setState(() {
+          _ctl.text = _sttBase.isEmpty ? txt : '$_sttBase $txt';
+          _ctl.selection = TextSelection.collapsed(offset: _ctl.text.length);
+        });
+      },
+      onEnd: _stopListenUi,
+      onError: (code) {
+        _sttTrace.add('lỗi:$code');
+        if (!mounted) return;
+        final m = code.replaceAll('-', '_').toLowerCase();
+        if (m == 'no_speech') {
+          _toast('Mình chưa nghe thấy gì, bạn thử nói lại nhé.');
+        } else if (m == 'aborted') {
+          // do mình tự hủy
+        } else if (m == 'service_not_allowed') {
+          _toast('iPhone chưa cho nhận dạng giọng nói. Vào Cài đặt > Cài đặt chung > Bàn phím > bật "Đọc chính tả", và Cài đặt > Siri > bật Siri, rồi thử lại.');
+        } else if (m == 'not_allowed' || m == 'audio_capture') {
+          _toast('Trình duyệt chưa cho dùng micro. Bấm biểu tượng ổ khóa/aA cạnh địa chỉ trang, cho phép Micro rồi thử lại.');
+        } else if (m == 'language_not_supported') {
+          _toast('Trình duyệt chưa hỗ trợ nhận dạng tiếng Việt.');
+        } else if (m == 'network') {
+          _toast('Nhận dạng giọng nói cần có mạng.');
+        } else {
+          _toast('Nhập giọng nói gặp lỗi: $code');
+        }
+      },
+    );
+    if (ok) {
+      setState(() => _listening = true);
+      _face.set(TotoMood.listening);
+    } else {
+      _toast('Không bắt đầu nghe được (${_sttTrace.join(' → ')}).');
+    }
+  }
+
   Future<void> _toggleListen() async {
     if (_busy) return;
+    if (kIsWeb) {
+      _toggleListenWeb();
+      return;
+    }
     if (_listening) {
       await _stt.stop();
       _stopListenUi();
@@ -252,9 +317,6 @@ class _AssistantScreenState extends State<AssistantScreen> {
   void initState() {
     super.initState();
     AssistantFab.hide();
-    // Web: khởi tạo sẵn bộ nhận dạng (không hiện hộp xin quyền) để khi bấm mic, lệnh bắt đầu nghe chạy NGAY trong thao tác chạm —
-    // Safari iPhone chỉ cho bắt đầu nghe khi còn nằm trong thao tác của người dùng.
-    if (kIsWeb) _initStt();
     final iq = widget.initialQuestion;
     if (iq != null) WidgetsBinding.instance.addPostFrameCallback((_) => _send(iq));
   }
@@ -263,6 +325,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
   void dispose() {
     AssistantFab.show();
     _stt.cancel();
+    _web.abort();
     _face.dispose();
     _ctl.dispose();
     _scroll.dispose();
@@ -349,7 +412,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
                   icon: Icon(_listening ? Icons.mic : Icons.mic_none_rounded, color: _listening ? Colors.red[600] : Colors.blue[800]),
                   onPressed: _busy ? null : _toggleListen,
                 ),
-                IconButton(icon: Icon(Icons.send_rounded, color: Colors.blue[800]), onPressed: _busy ? null : () { if (_listening) { _stt.stop(); _stopListenUi(); } _send(); }),
+                IconButton(icon: Icon(Icons.send_rounded, color: Colors.blue[800]), onPressed: _busy ? null : () { if (_listening) { if (kIsWeb) { _web.abort(); } else { _stt.stop(); } _stopListenUi(); } _send(); }),
               ]),
             ),
           ),
