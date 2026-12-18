@@ -40,6 +40,8 @@ class _AssistantScreenState extends State<AssistantScreen> {
   bool _sttTried = false;
   bool _listening = false;
   String _sttBase = ''; // phần chữ có sẵn trong ô trước khi bấm mic
+  final _sttTrace = <String>[]; // vết trạng thái/lỗi của lần nghe hiện tại — hiện ra khi không thu được chữ nào để biết trình duyệt chặn ở đâu
+  int _sttResults = 0;
 
   Future<bool> _initStt() async {
     if (_sttTried) return _sttReady;
@@ -47,16 +49,20 @@ class _AssistantScreenState extends State<AssistantScreen> {
     try {
       _sttReady = await _stt.initialize(
         onStatus: (s) {
+          _sttTrace.add(s);
           if ((s == 'done' || s == 'notListening') && mounted && _listening) _stopListenUi();
         },
         onError: (SpeechRecognitionError e) {
           if (!mounted) return;
+          _sttTrace.add('lỗi:${e.errorMsg}');
           _stopListenUi();
           // Android/iOS native: error_xxx ; trình duyệt (Web Speech API): not-allowed, no-speech, ...
           final m = e.errorMsg.replaceAll('-', '_').toLowerCase();
           if (m.contains('no_match') || m.contains('timeout') && !m.contains('network') || m == 'no_speech' || m == 'aborted') {
             if (m != 'aborted') _toast('Mình chưa nghe rõ, bạn thử nói lại nhé.');
-          } else if (m.contains('permission') || m == 'not_allowed' || m == 'service_not_allowed' || m == 'audio_capture') {
+          } else if (kIsWeb && m == 'service_not_allowed') {
+            _toast('iPhone chưa cho nhận dạng giọng nói. Vào Cài đặt > Cài đặt chung > Bàn phím > bật "Đọc chính tả", và Cài đặt > Siri > bật Siri, rồi thử lại.');
+          } else if (m.contains('permission') || m == 'not_allowed' || m == 'audio_capture') {
             _toast(kIsWeb
                 ? 'Trình duyệt chưa cho dùng micro. Bấm biểu tượng ổ khóa cạnh địa chỉ trang, cho phép Micro rồi thử lại.'
                 : 'Chưa được cấp quyền micro.');
@@ -66,6 +72,8 @@ class _AssistantScreenState extends State<AssistantScreen> {
             _toast('Nhận dạng giọng nói cần có mạng.');
           } else if (m.contains('not_supported') || m.contains('not supported')) {
             _toast('Trình duyệt này không hỗ trợ nhập giọng nói. Hãy mở bằng Chrome (Android) hoặc Safari (iPhone).');
+          } else {
+            _toast('Nhập giọng nói gặp lỗi: ${e.errorMsg}');
           }
         },
       );
@@ -85,8 +93,13 @@ class _AssistantScreenState extends State<AssistantScreen> {
 
   void _stopListenUi() {
     if (!mounted) return;
+    final wasListening = _listening;
     setState(() => _listening = false);
     _face.set(TotoMood.neutral);
+    // Nghe xong mà không có chữ nào và cũng không có lỗi cụ thể: nói rõ vết để người dùng/kỹ sư biết trình duyệt dừng ở bước nào
+    if (wasListening && _sttResults == 0 && !_sttTrace.any((t) => t.startsWith('lỗi:'))) {
+      _toast('Chưa thu được chữ nào (${_sttTrace.isEmpty ? 'trình duyệt không báo gì' : _sttTrace.join(' → ')}). Hãy nói ngay sau khi biểu tượng micro chuyển đỏ.');
+    }
   }
 
   Future<void> _toggleListen() async {
@@ -105,6 +118,8 @@ class _AssistantScreenState extends State<AssistantScreen> {
     if (!mounted) return;
     FocusScope.of(context).unfocus();
     _sttBase = _ctl.text.trim();
+    _sttTrace.clear();
+    _sttResults = 0;
     setState(() => _listening = true);
     _face.set(TotoMood.listening);
     // Web: trình duyệt nhận mã 'vi-VN' (không dò danh sách ngôn ngữ được). Native: lấy mã tiếng Việt máy có.
@@ -116,16 +131,18 @@ class _AssistantScreenState extends State<AssistantScreen> {
         if (vi.isNotEmpty) locale = vi.first.localeId;
       } catch (_) {}
     }
-    await _stt.listen(
+    try {
+      await _stt.listen(
       localeId: locale,
       listenFor: const Duration(seconds: 40),
-      pauseFor: const Duration(seconds: 3),
+      pauseFor: const Duration(seconds: 5), // đủ lâu để người dùng kịp bấm Cho phép ở hộp xin quyền lần đầu
       // PHẢI để partialResults = true kể cả trên web: plugin speech_to_text bản web không bao giờ đánh dấu kết quả là "cuối cùng",
       // nên nếu tắt partialResults thì mọi kết quả bị bỏ và ô nhập không nhận được chữ nào. Tự dừng nhờ pauseFor (im lặng 3 giây).
       listenOptions: stt.SpeechListenOptions(partialResults: true, cancelOnError: true, listenMode: stt.ListenMode.dictation),
       onResult: (r) {
         if (!mounted) return;
         final txt = r.recognizedWords.trim();
+        if (txt.isNotEmpty) _sttResults++;
         setState(() {
           _ctl.text = _sttBase.isEmpty ? txt : '$_sttBase $txt';
           _ctl.selection = TextSelection.collapsed(offset: _ctl.text.length);
@@ -133,6 +150,12 @@ class _AssistantScreenState extends State<AssistantScreen> {
         if (r.finalResult) _stopListenUi(); // chỉ điền vào ô — người dùng xem lại rồi bấm gửi
       },
     );
+    } catch (e) {
+      // Safari/Chrome ném ngoại lệ nếu không cho bắt đầu nghe (vd. không nằm trong thao tác chạm của người dùng)
+      _sttTrace.add('lỗi:$e');
+      _stopListenUi();
+      _toast('Không bắt đầu nghe được: $e');
+    }
   }
 
   static const _chips = ['Nhập hàng', 'Hiện giờ xe nào đang chạy?', 'Xe nào pin thấp?', 'Hôm nay có lệnh nào thất bại không?', 'Thêm một AGV mới thế nào?'];
@@ -229,6 +252,9 @@ class _AssistantScreenState extends State<AssistantScreen> {
   void initState() {
     super.initState();
     AssistantFab.hide();
+    // Web: khởi tạo sẵn bộ nhận dạng (không hiện hộp xin quyền) để khi bấm mic, lệnh bắt đầu nghe chạy NGAY trong thao tác chạm —
+    // Safari iPhone chỉ cho bắt đầu nghe khi còn nằm trong thao tác của người dùng.
+    if (kIsWeb) _initStt();
     final iq = widget.initialQuestion;
     if (iq != null) WidgetsBinding.instance.addPostFrameCallback((_) => _send(iq));
   }
