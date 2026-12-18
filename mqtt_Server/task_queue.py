@@ -572,7 +572,8 @@ class AGVTaskQueue:
                     "EXTRACT(EPOCH FROM queued_at),"
                     "EXTRACT(EPOCH FROM started_at),"
                     "EXTRACT(EPOCH FROM completed_at),notes,"
-                    "to_jsonb(e)->>'operator_name',to_jsonb(e)->>'operator_id' "
+                    "to_jsonb(e)->>'operator_name',to_jsonb(e)->>'operator_id',"
+                    "to_jsonb(e)->>'session_id',to_jsonb(e)->>'session_label' "
                     "FROM agv_task_executions e WHERE agv_id=%s "
                     "ORDER BY queued_at DESC LIMIT %s",
                     (agv_id, limit),
@@ -583,7 +584,8 @@ class AGVTaskQueue:
                     "EXTRACT(EPOCH FROM queued_at),"
                     "EXTRACT(EPOCH FROM started_at),"
                     "EXTRACT(EPOCH FROM completed_at),notes,"
-                    "to_jsonb(e)->>'operator_name',to_jsonb(e)->>'operator_id' "
+                    "to_jsonb(e)->>'operator_name',to_jsonb(e)->>'operator_id',"
+                    "to_jsonb(e)->>'session_id',to_jsonb(e)->>'session_label' "
                     "FROM agv_task_executions e "
                     "ORDER BY queued_at DESC LIMIT %s",
                     (limit,),
@@ -599,6 +601,7 @@ class AGVTaskQueue:
                     "queued_at":     r[5], "started_at": r[6],
                     "completed_at":  r[7], "notes": r[8] or "",
                     "operator_name": r[9], "operator_id": r[10],
+                    "session_id": r[11], "session_label": r[12],
                 }
                 for r in rows
             ]

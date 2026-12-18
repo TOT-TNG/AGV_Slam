@@ -388,6 +388,14 @@
    "en": "the map picker"
   },
   {
+   "id": "map.copy_map",
+   "page": "map",
+   "kind": "",
+   "el": "btn-copy-map",
+   "vi": "nút \"Sao chép\" bản đồ (tạo bản đồ mới y hệt để tập)",
+   "en": "the map \"Copy\" button (makes an identical new map for practice)"
+  },
+  {
    "id": "map.new_map",
    "page": "map",
    "kind": "",
@@ -799,6 +807,14 @@
    "el": "in-map-id",
    "vi": "ô chọn bản đồ để mô phỏng",
    "en": "the simulation map field"
+  },
+  {
+   "id": "simfleet.agv_type",
+   "page": "simfleet",
+   "kind": "",
+   "el": "in-agv-type",
+   "vi": "ô \"Loại xe mô phỏng\"",
+   "en": "the \"Simulated vehicle type\" field"
   },
   {
    "id": "simfleet.count",

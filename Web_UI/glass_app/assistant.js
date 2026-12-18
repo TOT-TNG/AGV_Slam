@@ -12,24 +12,24 @@
   const T = {
     vi: { title: 'TOTO', ph: 'Nhập câu hỏi…', send: 'Gửi', open: 'Mở TOTO', close: 'Đóng', clear: 'Cuộc trò chuyện mới',
       hello: 'Xin chào! Mình là TOTO. Mình giải đáp cách dùng hệ thống TOT ACS và xem được tình trạng xe, lệnh, thống kê, thang máy hiện tại để giải thích. Mình chỉ đề xuất thao tác điều khiển (đi tới node, về sạc, dừng, hủy lệnh); xe chỉ chạy khi bạn bấm Xác nhận.',
-      thinking: 'TOTO đang suy nghĩ…', source: 'Nguồn', live: 'dữ liệu trực tiếp từ nhà máy', net: 'Không kết nối được trợ lý. Kiểm tra máy đang mở web có ra internet không; nếu vẫn lỗi, báo quản trị viên kiểm tra dịch vụ trợ lý trên VPS.', err: 'Có lỗi, thử lại sau.', hint: 'Gợi ý' },
+      thinking: 'TOTO đang suy nghĩ…', fbUp: 'Câu trả lời hữu ích', fbDown: 'Câu trả lời chưa đúng', fbAsk: 'Cách xử lý đúng là gì? (nếu bạn biết, kỹ sư quản trị sẽ xem và bổ sung vào kho kiến thức)', fbSend: 'Gửi', fbSkip: 'Bỏ qua', fbThanks: 'Cảm ơn bạn đã phản hồi.', fbFail: 'Chưa gửi được phản hồi, thử lại sau.', source: 'Nguồn', live: 'dữ liệu trực tiếp từ nhà máy', net: 'Không kết nối được trợ lý. Kiểm tra máy đang mở web có ra internet không; nếu vẫn lỗi, báo quản trị viên kiểm tra dịch vụ trợ lý trên VPS.', err: 'Có lỗi, thử lại sau.', hint: 'Gợi ý' },
     en: { title: 'TOTO', ph: 'Type your question…', send: 'Send', open: 'Open TOTO', close: 'Close', clear: 'New conversation',
       hello: 'Hi! I am TOTO. I answer questions about using TOT ACS and can look at the current state of vehicles, commands, statistics and elevators to explain things. I can only propose control actions (go to node, charge, stop, cancel); a vehicle moves only after you press Confirm.',
-      thinking: 'TOTO is thinking…', source: 'Sources', live: 'live factory data', net: 'Cannot reach the assistant. Check that this computer has internet; if it still fails, ask the administrator to check the assistant service on the VPS.', err: 'Something went wrong, try again later.', hint: 'Suggestions' },
+      thinking: 'TOTO is thinking…', fbUp: 'Helpful answer', fbDown: 'Wrong answer', fbAsk: 'What is the correct fix? (if you know it, an administrator engineer will review it and add it to the knowledge base)', fbSend: 'Send', fbSkip: 'Skip', fbThanks: 'Thanks for your feedback.', fbFail: 'Could not send feedback, try again later.', source: 'Sources', live: 'live factory data', net: 'Cannot reach the assistant. Check that this computer has internet; if it still fails, ask the administrator to check the assistant service on the VPS.', err: 'Something went wrong, try again later.', hint: 'Suggestions' },
   };
   const SUGGEST = {
-    vi: { map: ['Làm sao vẽ khu vực và căn ngang các khối?', 'Cấm một loại xe đi vào khu vực thế nào?'], agv: ['Xe nào đang offline?', 'Thêm một AGV mới thế nào?'],
+    vi: { map: ['Kiểm tra giúp mình cấu hình trước khi chạy', 'Làm sao vẽ khu vực và căn ngang các khối?', 'Cấm một loại xe đi vào khu vực thế nào?'], agv: ['Kiểm tra giúp mình cấu hình trước khi chạy', 'Xe nào đang offline?', 'Thêm một AGV mới thế nào?'],
       tasklist: ['Quy trình đã lưu có chứa điểm đến không?', 'Làm sao sửa hoặc xóa một quy trình?'], taskcreate: ['Tạo quy trình tác vụ thế nào?', 'Có những bước nào trong quy trình?'],
       statistics: ['Tháng này bao nhiêu lệnh thất bại?', 'Đọc biểu đồ thống kê thế nào?'], journal: ['Xem lại lịch sử lệnh ở đâu?', 'Logs dùng để làm gì?'],
       settings: ['Kết nối WMS/ERP thế nào?', 'Chọn broker cục bộ hay đám mây?'], elevator: ['Thang máy hiện đang ở trạng thái nào?', 'Thang báo lỗi thì làm gì?'],
-      simfleet: ['Mô phỏng Fleet dùng để làm gì?', 'Mô phỏng có ghi vào dữ liệu thật không?'],
-      def: ['Hiện giờ xe nào đang chạy?', 'Xe nào pin thấp?', 'Hôm nay có lệnh nào thất bại không?'] },
-    en: { map: ['How do I draw zones and align shapes?', 'How do I keep a vehicle type out of an area?'], agv: ['Which vehicles are offline?', 'How do I add a new AGV?'],
+      simfleet: ['Hướng dẫn mình thực hành với mô phỏng', 'Mô phỏng Fleet dùng để làm gì?', 'Mô phỏng có ghi vào dữ liệu thật không?'],
+      def: ['Kiểm tra giúp mình cấu hình trước khi chạy', 'Hiện giờ xe nào đang chạy?', 'Xe nào pin thấp?', 'Hôm nay có lệnh nào thất bại không?'] },
+    en: { map: ['Check my configuration before running', 'How do I draw zones and align shapes?', 'How do I keep a vehicle type out of an area?'], agv: ['Check my configuration before running', 'Which vehicles are offline?', 'How do I add a new AGV?'],
       tasklist: ['Does a saved workflow contain destinations?', 'How do I rename or delete a workflow?'], taskcreate: ['How do I create a task workflow?', 'Which steps can a workflow have?'],
       statistics: ['How many commands failed this month?', 'How do I read the statistics charts?'], journal: ['Where is the command history?', 'What are the Logs for?'],
       settings: ['How do I connect WMS/ERP?', 'Local or cloud broker?'], elevator: ['What state are the elevators in right now?', 'What if the elevator shows an error?'],
-      simfleet: ['What is Fleet Simulation for?', 'Does simulation write real data?'],
-      def: ['Which vehicles are running now?', 'Which vehicles have low battery?', 'Did any command fail today?'] },
+      simfleet: ['Guide me through practicing with the simulation', 'What is Fleet Simulation for?', 'Does simulation write real data?'],
+      def: ['Check my configuration before running', 'Which vehicles are running now?', 'Which vehicles have low battery?', 'Did any command fail today?'] },
   };
 
   /* ── Công cụ CHỈ-ĐỌC chạy ngay tại trình duyệt, trong mạng nhà máy ──────────────────────────
@@ -74,6 +74,30 @@
         thiet_bi_ket_noi: Object.fromEntries(Object.entries(e.devices || {}).map(([k, v]) => [k, v && v.connection])) }));
     } },
   };
+  // Rà soát cấu hình (assistant_check.js, nạp khi cần) và chẩn đoán một xe: chỉ GET, đã lược bớt IP/mật khẩu trước khi gửi lên
+  const loadScript = (src) => new Promise((ok, no) => { const el = document.createElement('script'); el.src = src; el.onload = ok; el.onerror = () => no(new Error('không nạp được ' + src)); document.head.appendChild(el); });
+  const scrub = (t) => String(t == null ? '' : t).replace(/\b\d{1,3}(?:\.\d{1,3}){3}(?::\d+)?\b/g, '[ip]').replace(/(password|passwd|mật khẩu|token|api[_ -]?key)\s*[:=]\s*\S+/gi, '$1=[ẩn]').replace(/[\x00-\x1f]/g, ' ').slice(0, 240);
+  TOOLS.check_config = { vi: 'Đang rà soát cấu hình…', en: 'Checking the configuration…', run: async () => {
+    if (!window.TOTO_CHECK) await loadScript('/app/assistant_check.js');
+    return window.TOTO_CHECK.run(getJson);
+  } };
+  TOOLS.diagnose_agv = { vi: 'Đang thu thập thông tin chẩn đoán…', en: 'Collecting diagnostic data…', run: async (a) => {
+    const id = agvId(a);
+    const [list, queue, hist, logs] = await Promise.all([
+      getJson('/api/execute/agv-list'), getJson('/api/execute/queue-status/' + encodeURIComponent(id)).catch(() => null),
+      getJson('/api/execute/history?limit=200&agv_id=' + encodeURIComponent(id)).catch(() => ({})), getJson('/api/journal/logs?limit=500').catch(() => ({})),
+    ]);
+    const x = (list.agvs || []).find((v) => v.agv_id === id);
+    if (!x) throw new Error('không thấy xe ' + id);
+    const lines = (logs.logs || []).filter((l) => String(l.m || '').includes(id)).slice(0, 25).reverse().map((l) => stamp(l.t).slice(11) + ' ' + scrub(l.m));
+    return {
+      xe: { agv_id: x.agv_id, loai_xe: x.agv_type_raw || x.agv_type, ket_noi: x.connection, thay_doi_lan_cuoi: typeof x.last_seen === 'string' ? x.last_seen.replace('T', ' ').slice(0, 19) : x.last_seen, node_hien_tai: x.current_node, pin_phan_tram: x.battery, dang_chay: !!x.driving, tam_dung: !!x.paused,
+            che_do: x.operating_mode, giai_doan: x.task_lifecycle, so_lenh_cho: x.queue_size, lenh_dang_chay: x.running_cmd, ban_do: x.map_id || null },
+      canh_bao: x.alert ? { loai: x.alert.kind, noi_dung: scrub(x.alert.message), ke_tu_giay: x.alert.elapsed_sec } : null,
+      hang_doi: queue, lenh_gan_day: (hist.history || []).slice(0, 5).map((h) => ({ lenh: h.command_label || h.command, diem_den: h.dest_node, trang_thai: h.status, giao_luc: stamp(h.queued_at), xong_luc: stamp(h.completed_at), ghi_chu: scrub(h.notes) })),
+      nhat_ky_gan_nhat_nhac_toi_xe: lines.length ? lines : 'không có dòng nhật ký nào gần đây nhắc tới xe này',
+    };
+  } };
   const trim = (v) => { let t = JSON.stringify(v); if (t.length > 7000) t = t.slice(0, 7000) + '…(đã cắt bớt)'; return t; };
 
   const q = new URLSearchParams(location.search);
@@ -122,6 +146,12 @@ html[data-theme="day"] #tma { --tma-bg: rgba(244,248,244,.96); --tma-fg: #1e2925
 .tma-m ol, .tma-m ul { margin: 4px 0 6px; padding-left: 20px; }
 .tma-m code { background: rgba(127,127,127,.22); padding: 1px 5px; border-radius: 5px; font-family: Consolas, monospace; font-size: 12px; }
 .tma-src { margin-top: 7px; padding-top: 6px; border-top: 1px dashed var(--tma-line); font-size: 11px; color: var(--tma-mute); }
+.tma-fb { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
+.tma-fb button { border: 1px solid var(--tma-line); background: transparent; color: var(--tma-mute); border-radius: 999px; padding: 2px 9px; font-size: 13px; cursor: pointer; line-height: 1.5; }
+.tma-fb button:hover { color: var(--tma-acc); border-color: var(--tma-acc); }
+.tma-fb button.on { color: var(--tma-acc); border-color: var(--tma-acc); }
+.tma-fb textarea { width: 100%; min-height: 54px; resize: vertical; padding: 7px 9px; border-radius: 10px; border: 1px solid var(--tma-line); background: var(--tma-in); color: var(--tma-fg); font-size: 12px; }
+.tma-fb .note { font-size: 11px; color: var(--tma-mute); }
 .tma-card { align-self: flex-start; max-width: 92%; padding: 11px 12px; border-radius: 14px; border: 1px solid rgba(245,158,11,.55); background: rgba(245,158,11,.12); font-size: 13px; line-height: 1.5; }
 .tma-card.danger { border-color: rgba(239,68,68,.6); background: rgba(239,68,68,.12); }
 .tma-card b.t { display: block; margin-bottom: 4px; }
@@ -295,11 +325,33 @@ ${compact ? '' : `<g transform="translate(128,30)"><circle cx="22" cy="22" r="24
   function render() {
     msgs.innerHTML = '';
     add('bot', '<p>' + esc(L().hello) + '</p>');
-    for (const m of chat) {
+    chat.forEach((m, i) => {
       if (m.role === 'user') add('me', '<p>' + esc(m.text) + '</p>');
-      else add(m.err ? 'err' : 'bot', md(m.text), (m.sources && m.sources.length) || m.live ? `<div class="tma-src">${L().source}: ${(m.sources || []).map((s) => esc(s.title)).join(' · ')}${m.live ? ' · ' + L().live : ''}</div>` : '');
-    }
+      else { const d = add(m.err ? 'err' : 'bot', md(m.text), (m.sources && m.sources.length) || m.live ? `<div class="tma-src">${L().source}: ${(m.sources || []).map((s) => esc(s.title)).join(' · ')}${m.live ? ' · ' + L().live : ''}</div>` : ''); if (!m.err) feedbackRow(d, m, i); }
+    });
     chips();
+  }
+  // Thích / Không thích: gửi về hàng chờ của kỹ sư quản trị (không tự đổi kho kiến thức)
+  function feedbackRow(div, m, i) {
+    const c = L(), row = document.createElement('div'); row.className = 'tma-fb';
+    div.appendChild(row);
+    const prevQ = () => { for (let k = i - 1; k >= 0; k--) if (chat[k].role === 'user') return chat[k].text; return ''; };
+    const post = async (rating, correction) => {
+      const r = await fetch(URL_BASE + '/feedback', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ rating, question: prevQ().slice(0, 600), answer: m.text.slice(0, 3000), correction: (correction || '').slice(0, 800), page, lang }) });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+    };
+    const done = (txt) => { row.innerHTML = `<span class="note">${esc(txt)}</span>`; };
+    if (m.fb) { done(c.fbThanks); return; }
+    row.innerHTML = `<button type="button" class="up" title="${esc(c.fbUp)}">👍</button><button type="button" class="dn" title="${esc(c.fbDown)}">👎</button>`;
+    const finish = (rating) => { m.fb = rating; save(); done(c.fbThanks); };
+    row.querySelector('.up').onclick = async () => { try { await post('up'); finish('up'); } catch (e) { done(c.fbFail); } };
+    row.querySelector('.dn').onclick = () => {
+      row.innerHTML = `<div class="note" style="width:100%">${esc(c.fbAsk)}</div><textarea maxlength="800"></textarea><button type="button" class="ok">${esc(c.fbSend)}</button><button type="button" class="skip">${esc(c.fbSkip)}</button>`;
+      const ta = row.querySelector('textarea'); ta.focus();
+      const go = async (withText) => { try { await post('down', withText ? ta.value : ''); finish('down'); } catch (e) { done(c.fbFail); } };
+      row.querySelector('.ok').onclick = () => go(true);
+      row.querySelector('.skip').onclick = () => go(false);
+    };
   }
   function chips() {
     const list = (SUGGEST[lang][page] || SUGGEST[lang].def);
@@ -407,6 +459,7 @@ ${compact ? '' : `<g transform="translate(128,30)"><circle cx="22" cy="22" r="24
     "map.edge.type_direction": {"page": "map", "kind": "edge", "el": "pe-td-carry", "vi": "ô \"Hướng đi riêng theo loại xe\" của đường", "en": "the edge's \"Direction per vehicle type\" field", "bulk": "bulk-e-td_carry"},
     "map.save": {"page": "map", "kind": "", "el": "btn-save", "vi": "nút \"Lưu\" bản đồ", "en": "the map \"Save\" button"},
     "map.select_map": {"page": "map", "kind": "", "el": "map-select", "vi": "ô chọn bản đồ (tải bản đồ đã lưu)", "en": "the map picker"},
+    "map.copy_map": {"page": "map", "kind": "", "el": "btn-copy-map", "vi": "nút \"Sao chép\" bản đồ (tạo bản đồ mới y hệt để tập)", "en": "the map \"Copy\" button (makes an identical new map for practice)"},
     "map.new_map": {"page": "map", "kind": "", "el": "btn-new", "vi": "nút tạo bản đồ mới", "en": "the \"New map\" button"},
     "map.floors": {"page": "map", "kind": "", "el": "floor-btn", "vi": "nút chọn / thêm / sửa tầng", "en": "the floor picker (add or edit floors)"},
     "agv.add": {"page": "agv", "kind": "", "el": "btn-add-agv", "vi": "nút thêm xe mới", "en": "the \"Add vehicle\" button"},
@@ -442,6 +495,7 @@ ${compact ? '' : `<g transform="translate(128,30)"><circle cx="22" cy="22" r="24
     "settings.broker": {"page": "settings", "kind": "", "el": "bk-switch", "vi": "mục \"Kết nối Broker\"", "en": "the \"Broker connection\" section", "pre": [{"call": "openSettings", "arg": "broker"}]},
     "settings.factory": {"page": "settings", "kind": "", "el": "fac-input", "vi": "ô đặt tên nhà máy", "en": "the factory name field", "pre": [{"call": "openSettings", "arg": "broker"}]},
     "simfleet.map": {"page": "simfleet", "kind": "", "el": "in-map-id", "vi": "ô chọn bản đồ để mô phỏng", "en": "the simulation map field"},
+    "simfleet.agv_type": {"page": "simfleet", "kind": "", "el": "in-agv-type", "vi": "ô \"Loại xe mô phỏng\"", "en": "the \"Simulated vehicle type\" field"},
     "simfleet.count": {"page": "simfleet", "kind": "", "el": "in-agv-count", "vi": "ô \"Số xe ảo\"", "en": "the \"Number of virtual vehicles\" field"},
     "simfleet.mode": {"page": "simfleet", "kind": "", "el": "in-mode", "vi": "ô \"Chế độ mô phỏng\"", "en": "the \"Simulation mode\" field"},
     "simfleet.start": {"page": "simfleet", "kind": "", "el": "btn-start", "vi": "nút \"Bắt đầu\" mô phỏng", "en": "the simulation \"Start\" button"},
@@ -573,6 +627,117 @@ ${compact ? '' : `<g transform="translate(128,30)"><circle cx="22" cy="22" r="24
       if (!r.ok) guideToast(mark.id, g.kind ? '' : r.msg);
     })();
   } catch (e) {}
+  /* ── Sau khi HỦY lệnh: tóm tắt đã làm được gì, xe đang ở đâu, và đề xuất làm nốt phần còn lại ──────────────────
+     Tự nhận biết khi trang gọi hủy lệnh (cancel-all / cancel-running) thành công. Chỉ ĐỌC lịch sử lệnh + trạng thái xe để tóm tắt;
+     "làm tiếp" chỉ là các lệnh đi-tới-điểm / về sạc / về chờ, hiện thành thẻ xác nhận, bấm Xác nhận mới gửi. */
+  const REPLAY = ['go_to', 'go_charge', 'go_wait'];
+  const CT = {
+    vi: { title: (id) => `Vừa hủy lệnh của ${id}`, done: 'Đã làm xong', doing: 'Đang làm dở (chưa tới nơi)', todo: 'Chưa chạy', failed: 'Đã báo lỗi', none: 'Không thấy các bước trước đó của lượt này (lệnh gửi lẻ hoặc dữ liệu cũ).',
+          pos: (n, d) => `Vị trí: gần node ${n}` + (d != null ? ` (cách khoảng ${d} m theo tọa độ thực tế)` : ''), posLine: (n) => `Vị trí: node ${n}`, posNone: 'Vị trí: chưa rõ',
+          carry: 'Xe báo ĐANG CÓ HÀNG. Hãy kiểm tra thực tế trước khi cho xe đi tiếp.', maybeCarry: 'Xe có thể còn hàng trên xe (đang ở giai đoạn giao hàng/móc đang nâng). Hãy kiểm tra thực tế trước khi cho xe đi tiếp.',
+          offline: 'Xe đang offline hoặc mất tín hiệu nên chưa nên giao việc mới. Đưa xe về trạng thái ổn rồi hỏi lại.', alert: (m) => `Xe đang có cảnh báo: ${m}. Hãy xử lý cảnh báo trước khi giao việc mới.`,
+          next: 'Làm nốt phần còn lại (chọn các bước muốn gửi):', note: 'Chỉ cho xe di chuyển tới từng điểm theo thứ tự (không lặp lại các thao tác nâng/hạ móc hay chờ xác nhận). Nếu cần làm đủ như quy trình cũ, hãy tạo lại tác vụ.',
+          send: 'Gửi các bước đã chọn', skip: 'Không, để mình tự làm', sent: 'Đã gửi:', fail: 'Gửi chưa được: ', ask: 'Hỏi TOTO nên làm gì', nothing: 'Không còn bước nào cần làm tiếp.', cmd: { go_to: (n) => `đi tới node ${n}`, go_charge: () => 'về trạm sạc', go_wait: () => 'về khu chờ' } },
+    en: { title: (id) => `Command of ${id} was cancelled`, done: 'Completed', doing: 'In progress (not arrived)', todo: 'Not started', failed: 'Reported an error', none: 'No earlier steps found for this run (single command or old data).',
+          pos: (n, d) => `Position: near node ${n}` + (d != null ? ` (about ${d} m away by real coordinates)` : ''), posLine: (n) => `Position: node ${n}`, posNone: 'Position: unknown',
+          carry: 'The vehicle reports it IS CARRYING a load. Check physically before sending it on.', maybeCarry: 'The vehicle may still carry a load (delivery phase / hook raised). Check physically before sending it on.',
+          offline: 'The vehicle is offline or lost signal, so do not give it new work yet. Bring it back to a stable state and ask again.', alert: (m) => `The vehicle has an alert: ${m}. Resolve it before new work.`,
+          next: 'Finish the rest (pick the steps to send):', note: 'This only moves the vehicle to each point in order (it does not repeat hook raise/lower or wait-for-confirmation actions). Recreate the task if you need the full old workflow.',
+          send: 'Send selected steps', skip: 'No, I will handle it', sent: 'Sent:', fail: 'Could not send: ', ask: 'Ask TOTO what to do', nothing: 'No steps left to continue.', cmd: { go_to: (n) => `go to node ${n}`, go_charge: () => 'go to the charging station', go_wait: () => 'go to the waiting area' } },
+  };
+  let _lastCancel = {};
+  async function cancelData(id) {
+    const q = encodeURIComponent(id);
+    const [list, hist] = await Promise.all([getJson('/api/execute/agv-list'), getJson('/api/execute/history?limit=60&agv_id=' + q).catch(() => ({}))]);
+    const x = (list.agvs || []).find((v) => v.agv_id === id);
+    if (!x) throw new Error('không thấy xe ' + id);
+    const rows = (hist.history || []).filter((h) => h.agv_id === id);               // mới nhất trước
+    const now = Date.now() / 1000;
+    const last = rows.find((h) => h.status === 'cancelled' && h.completed_at && now - h.completed_at < 900);
+    let group = [];
+    if (last) group = (last.session_id ? rows.filter((h) => h.session_id === last.session_id)
+                                       : rows.filter((h) => h.status === 'cancelled' && h.completed_at && Math.abs(h.completed_at - last.completed_at) < 8)).slice().reverse();
+    const kind = (h) => (h.status === 'completed' ? 'done' : h.status === 'failed' ? 'failed' : (h.status === 'cancelled' || h.status === 'running' || h.status === 'queued') ? (h.started_at ? 'doing' : 'todo') : 'other');
+    const steps = group.map((h) => ({ id: h.cmd_id, command: h.command, label: h.command_label || h.command, dest: h.dest_node && h.command === 'go_to' ? String(h.dest_node) : null, kind: kind(h) }));
+    // vị trí: xe SLAM có toạ độ thực → node gần nhất; xe Line dùng node thẻ đang đọc
+    let near = x.current_node != null && x.current_node !== '' ? { node: String(x.current_node), dist: null } : null;
+    if (typeof x.x === 'number' && typeof x.y === 'number' && x.map_id) {
+      try {
+        const m = await getJson('/api/maps/' + encodeURIComponent(x.map_id));
+        let best = null;
+        for (const p of m.robot_points || []) { const d = Math.hypot(Number(p.x) - x.x, Number(p.y) - x.y); if (!best || d < best.d) best = { d, n: String(p.name_id) }; }
+        if (best && best.d < 200) near = { node: best.n, dist: Math.round(best.d * 10) / 10 };
+      } catch (e) {}
+    }
+    const slam = typeof x.x === 'number';
+    const maybeCarry = !slam && (x.task_lifecycle === 'delivering' || x.hook_state === 'raised');
+    return { agv_id: id, online: x.connection === 'ONLINE', alert: x.alert ? scrub(x.alert.message) : null, vi_tri: near, carrying: !!x.carrying, maybe_carry: maybeCarry, lifecycle: x.task_lifecycle || null, steps };
+  }
+  TOOLS.get_cancel_summary = { vi: 'Đang xem phần việc đã làm của lệnh vừa hủy…', en: 'Checking what the cancelled task had done…', run: async (a) => {
+    const d = await cancelData(agvId(a));
+    const lab = { done: 'da_xong', doing: 'dang_do', todo: 'chua_chay', failed: 'bao_loi', other: 'khac' };
+    return { xe: d.agv_id, ket_noi_on: d.online, canh_bao: d.alert, vi_tri_gan_node: d.vi_tri, xe_bao_dang_co_hang: d.carrying, co_the_con_hang: d.maybe_carry, giai_doan: d.lifecycle,
+             cac_buoc: d.steps.map((s2) => ({ lenh: s2.label, diem_den: s2.dest, tinh_trang: lab[s2.kind] })) };
+  } };
+  async function cancelReport(id) {
+    const t = Date.now(); if (_lastCancel[id] && t - _lastCancel[id] < 8000) return; _lastCancel[id] = t;
+    const c = CT[lang]; let d;
+    try { d = await cancelData(id); } catch (e) { return; }
+    box.classList.add('on'); setMood('serious');
+    const card = document.createElement('div'); card.className = 'tma-card';
+    const names = (kind) => d.steps.filter((s2) => s2.kind === kind).map((s2) => esc(s2.dest ? s2.label + ' → ' + s2.dest : s2.label));
+    const sec = (title, arr) => (arr.length ? `<div class="st"><b>${esc(title)}:</b> ${arr.join(' · ')}</div>` : '');
+    const pos = d.vi_tri ? (d.vi_tri.dist != null ? c.pos(d.vi_tri.node, d.vi_tri.dist) : c.posLine(d.vi_tri.node)) : c.posNone;
+    // đề xuất làm tiếp: chỉ khi xe online, không cảnh báo; bỏ điểm đến trùng vị trí hiện tại và trùng nhau
+    const seen = new Set(), todo = [];
+    for (const s2 of d.steps) {
+      if (s2.kind !== 'doing' && s2.kind !== 'todo') continue;
+      if (!REPLAY.includes(s2.command) || (s2.command === 'go_to' && !s2.dest)) continue;
+      const key = s2.command + '|' + (s2.dest || '');
+      if (seen.has(key)) continue; seen.add(key);
+      if (s2.command === 'go_to' && d.vi_tri && d.vi_tri.node === s2.dest && (d.vi_tri.dist == null || d.vi_tri.dist < 0.6)) continue;
+      todo.push(s2);
+    }
+    const canResume = d.online && !d.alert;
+    card.innerHTML = `<b class="t">${esc(c.title(id))}</b>` +
+      (d.steps.length ? sec(c.done, names('done')) + sec(c.doing, names('doing')) + sec(c.todo, names('todo')) + sec(c.failed, names('failed')) : `<div class="st">${esc(c.none)}</div>`) +
+      `<div class="st">${esc(pos)}</div>` +
+      (d.carrying ? `<div class="warn">${esc(c.carry)}</div>` : d.maybe_carry ? `<div class="warn">${esc(c.maybeCarry)}</div>` : '') +
+      (!d.online ? `<div class="warn">${esc(c.offline)}</div>` : d.alert ? `<div class="warn">${esc(c.alert(d.alert))}</div>` : '') +
+      (canResume && todo.length ? `<div class="st" style="margin-top:8px"><b>${esc(c.next)}</b></div>` + todo.map((s2, i) => `<label style="display:block;font-size:12px;margin-top:3px"><input type="checkbox" data-i="${i}" checked> ${esc(c.cmd[s2.command](s2.dest))}</label>`).join('') + `<div class="st">${esc(c.note)}</div>` : (canResume && d.steps.length ? `<div class="st">${esc(c.nothing)}</div>` : '')) +
+      `<div class="row">${canResume && todo.length ? `<button class="go">${esc(c.send)}</button>` : ''}<button class="ask">${esc(c.ask)}</button><button class="no">${esc(c.skip)}</button></div>`;
+    msgs.appendChild(card); msgs.scrollTop = msgs.scrollHeight;
+    const lock = (txt) => { card.querySelectorAll('button,input').forEach((b) => { b.disabled = true; }); const r = document.createElement('div'); r.className = 'res'; r.textContent = txt; card.appendChild(r); msgs.scrollTop = msgs.scrollHeight; };
+    card.querySelector('.no').onclick = () => lock(lang === 'en' ? 'Dismissed.' : 'Đã bỏ qua.');
+    card.querySelector('.ask').onclick = () => { lock('…'); window.TOTO_ASK(lang === 'en' ? `${id} was just cancelled. Based on what it already did, what should it do next?` : `${id} vừa bị hủy lệnh. Dựa trên phần đã làm được, xe nên làm gì tiếp theo?`); };
+    const go = card.querySelector('.go');
+    if (go) go.onclick = async () => {
+      const pick = [...card.querySelectorAll('input[type=checkbox]')].filter((b) => b.checked).map((b) => todo[+b.dataset.i]);
+      if (!pick.length) return;
+      go.disabled = true; const sent = [];
+      try {
+        for (const s2 of pick) {
+          await postJson('/api/execute/dispatch', { agv_id: id, command: s2.command, dest_node: s2.command === 'go_to' ? s2.dest : null, session_label: 'Làm tiếp sau khi hủy (trợ lý ảo)', ...(s2.command === 'go_to' ? { mission: 'point' } : {}), operator_name: OPERATOR });
+          sent.push(c.cmd[s2.command](s2.dest));
+        }
+        lock(c.sent + ' ' + sent.join(' → ')); setMood('happy');
+      } catch (e) { lock((sent.length ? c.sent + ' ' + sent.join(' → ') + '. ' : '') + c.fail + (e && e.message ? e.message : e)); setMood('sad'); }
+    };
+  }
+  // Nhận biết trang vừa hủy lệnh thành công (mọi trang, kể cả khi chính TOTO đề xuất hủy)
+  (function watchCancel() {
+    const RE = /\/api\/execute\/cancel-(?:all|running)\/([^/?#]+)/, orig = window.fetch.bind(window);
+    window.fetch = function (input, init) {
+      const p = orig(input, init);
+      try {
+        const url = typeof input === 'string' ? input : (input && input.url) || '', m = RE.exec(url);
+        if (m && String((init && init.method) || (input && input.method) || 'GET').toUpperCase() === 'DELETE')
+          p.then((r) => { if (r && r.ok) setTimeout(() => cancelReport(decodeURIComponent(m[1])), 1200); }, () => {});
+      } catch (e) {}
+      return p;
+    };
+  })();
+
   async function proposalCard(p) {
     if (p && p.action === 'guide') return guideCard(p);
     let a = ACT[p && p.action]; const c = CARD[lang];
@@ -644,8 +809,9 @@ ${compact ? '' : `<g transform="translate(128,30)"><circle cx="22" cy="22" r="24
       if (!body.answer) throw new Error(L().err);
       const live = used.length ? ` · ${L().live}` : '';
       const src = (body.sources && body.sources.length) || live ? `<div class="tma-src">${L().source}: ${(body.sources || []).map((s2) => esc(s2.title)).join(' · ')}${live}</div>` : '';
-      chat.push({ role: 'assistant', text: body.answer, sources: body.sources || [], live: !!used.length });
-      add('bot', md(body.answer), src);
+      const mine = { role: 'assistant', text: body.answer, sources: body.sources || [], live: !!used.length };
+      chat.push(mine);
+      feedbackRow(add('bot', md(body.answer), src), mine, chat.length - 1);
       const speak = Math.min(5000, Math.max(1200, body.answer.length * 28));
       setMood(body.proposal ? 'serious' : 'happy'); talkAll(speak);    // trả lời xong: vui + mấp máy môi; có đề xuất lệnh thì nghiêm túc
       if (!body.proposal) calmLater(speak + 1800);
@@ -659,6 +825,8 @@ ${compact ? '' : `<g transform="translate(128,30)"><circle cx="22" cy="22" r="24
     save(); busy = false; send.disabled = false; input.focus();
   }
 
+  // Cho trang khác gọi (nút "Hỏi TOTO về lỗi này" trên thẻ cảnh báo): mở khung chat và gửi câu hỏi
+  window.TOTO_ASK = (question) => { box.classList.add('on'); ask(String(question || '').slice(0, 600)); };
   /* kéo nút TOTO đi chỗ khác nếu nó che thứ gì đó; nhớ vị trí; khung chat và bong bóng đi theo */
   const fab = $('tma-fab');
   const place = (r, b) => {

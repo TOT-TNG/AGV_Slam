@@ -6445,6 +6445,11 @@ async def execute_agv_list():
                 "dns":              dns_val     or None,
                 "map_id":           str(map_id_val) if map_id_val else None,
                 "can_reverse":      bool(can_reverse_val),
+                # Toạ độ thực tế do xe SLAM báo (cùng hệ toạ độ với node bản đồ) + hàng đang chở — trợ lý dùng để biết xe đang ở đâu sau khi huỷ lệnh
+                "x":                st.get("x") if st else None,
+                "y":                st.get("y") if st else None,
+                "theta":            st.get("theta") if st else None,
+                "carrying":         bool(st.get("load")) if st else False,
             })
 
     return {"agvs": result, "total": len(result)}

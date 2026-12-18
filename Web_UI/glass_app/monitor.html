@@ -1172,6 +1172,7 @@ function renderAgvs(){
     const alertHtml=alert?`<div class="agv-alert-row">
       <span class="material-symbols-outlined">warning</span>
       <span>${alert.message}${alert.elapsed_sec!=null?` <span style="color:#f87171">(${Math.round(alert.elapsed_sec)}s)</span>`:''}</span>
+      ${_askTotoBtn(a.agv_id)}
     </div>`:'';
     return `
       <div class="agv-card${!online?' offline':''}${isSel?' selected':''}${alert?' has-alert':''}"
@@ -1765,6 +1766,18 @@ function _updateAgvPopLive(){
     row('Đích của đường đi',dest!==''?_popEsc(_popNodeLabel(dest)):'—')+
     (a.ip?row('IP',_popEsc(a.ip)):'')+
     (al?`<div style="margin-top:5px;padding:4px 6px;border-radius:5px;background:rgba(239,68,68,.12);color:#fca5a5">⚠ ${_popEsc(al.message)}${al.elapsed_sec!=null?` (${Math.round(al.elapsed_sec)}s)`:''}</div>`:'');
+}
+// Nút "Hỏi TOTO về lỗi này" trên thẻ cảnh báo: mở khung chat TOTO và nhờ chẩn đoán xe (TOTO chỉ đọc dữ liệu rồi giải thích)
+function _askTotoBtn(id){
+  if(!window.TOTO_ASK) return '';
+  const en=(localStorage.getItem('glassLang')||'vi')==='en';
+  return `<button type="button" onclick="event.stopPropagation();totoAskAlert('${String(id).replace(/[^A-Za-z0-9_-]/g,'')}')" style="margin-left:auto;flex:none;border:1px solid rgba(252,165,165,.5);background:transparent;color:#fca5a5;border-radius:999px;padding:1px 8px;font-size:10px;cursor:pointer">${en?'Ask TOTO':'Hỏi TOTO'}</button>`;
+}
+function totoAskAlert(id){
+  const a=(typeof agvs!=='undefined'&&agvs||[]).find(x=>x.agv_id===id)||{};
+  const en=(localStorage.getItem('glassLang')||'vi')==='en';
+  const msg=a.alert&&a.alert.message?String(a.alert.message).replace(/[\r\n]+/g,' ').slice(0,200):'';
+  window.TOTO_ASK(en?`Diagnose ${id}: ${msg||'it stopped or reported an error'}. Why did it happen and how do I fix it quickly?`:`Chẩn đoán ${id}: ${msg||'xe đang dừng hoặc báo lỗi'}. Vì sao xảy ra và cách xử lý nhanh là gì?`);
 }
 async function _popSend(cmd){
   const id=_selRouteAgv; if(!id) return;
@@ -2891,6 +2904,7 @@ function updateFsAgvPanel(){
       ${alert?`<div class="agv-alert-row" style="margin-left:12px">
         <span class="material-symbols-outlined">warning</span>
         <span>${alert.message}${alert.elapsed_sec!=null?` <span style="color:#f87171">(${Math.round(alert.elapsed_sec)}s)</span>`:''}</span>
+        ${_askTotoBtn(a.agv_id)}
       </div>`:''}
     </div>`;
   }).join('');

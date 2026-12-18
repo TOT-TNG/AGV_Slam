@@ -67,3 +67,11 @@ Khi bạn hỏi **"... ở đâu / mở chỗ nào / làm sao tìm"** một mụ
 
 Tính năng này chỉ có trên web, chưa có trên app điện thoại.
 
+### TOTO rà soát cấu hình, chẩn đoán lỗi và nhận phản hồi
+
+- **Kiểm tra cấu hình trước khi chạy:** hỏi TOTO "Kiểm tra giúp mình cấu hình trước khi chạy" (có sẵn trong gợi ý ở trang Bản đồ và Quản lý AGV). TOTO rà soát bằng quy tắc cố định: xe chưa gán bản đồ hoặc đang offline, bản đồ bị đứt thành nhiều cụm, đường một chiều làm xe vào mà không ra được (hoặc ra không quay lại), node chưa nối đường, trùng tên node, thiếu trạm sạc hoặc trạm sạc dành riêng cho loại xe khác, node cửa chưa có số cửa, node thang chưa chọn thang. TOTO nói rõ đã kiểm tra gì và chưa kiểm tra gì, rồi đề nghị chỉ chỗ sửa. TOTO chỉ đọc, không tự sửa.
+- **Hỏi TOTO về lỗi này:** trên thẻ cảnh báo của xe (trang Thực hiện tác vụ) có nút **Hỏi TOTO**. Bấm vào, TOTO đọc trạng thái, cảnh báo, hàng đợi, lệnh gần đây và các dòng nhật ký gần nhất của xe đó rồi tóm tắt: chuyện gì đang xảy ra, nguyên nhân có khả năng nhất, cách xử lý nhanh. Địa chỉ mạng và mật khẩu được ẩn trước khi gửi đi. Bạn cũng có thể gõ "Chẩn đoán AGV01".
+- **Thích / Không thích:** dưới mỗi câu trả lời có nút 👍 và 👎. Khi bấm 👎 bạn có thể nhập cách xử lý đúng. Phản hồi vào hàng chờ để quản trị viên xem; chỉ nội dung đã được duyệt mới được bổ sung vào kho kiến thức của TOTO.
+- **Sau khi hủy lệnh của xe:** ngay khi bạn hủy lệnh (hủy lệnh đang chạy hoặc hủy tất cả), TOTO tự mở thẻ tóm tắt: các bước của lượt đó **đã làm xong**, **đang làm dở** (chưa tới nơi), **chưa chạy**, vị trí hiện tại của xe (xe SLAM: node gần nhất theo tọa độ thực tế; xe Line: node thẻ đang đọc) và cảnh báo nếu xe có thể đang chở hàng. Nếu xe đang online và không có cảnh báo, thẻ có danh sách "làm nốt phần còn lại" (đi tới điểm, về sạc, về khu chờ); chọn các bước rồi bấm **Gửi các bước đã chọn** thì mới gửi. Các bước này chỉ cho xe **di chuyển** tới từng điểm, không lặp lại thao tác nâng/hạ móc hay chờ xác nhận; muốn làm đủ như quy trình cũ thì tạo lại tác vụ. Lệnh gửi lẻ (không thuộc quy trình) thì TOTO chỉ biết lệnh đó dang dở. Xe offline hoặc đang có cảnh báo thì TOTO không đề xuất việc mới. Bạn cũng có thể hỏi TOTO "xe AGV02 vừa hủy, nên làm gì tiếp".
+- **Thực hành với mô phỏng:** hỏi "Hướng dẫn mình thực hành với mô phỏng" để TOTO dẫn từng bài trên trang Mô phỏng Fleet (không ảnh hưởng xe thật).
+
