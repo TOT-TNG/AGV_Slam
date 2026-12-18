@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:speech_to_text/speech_to_text.dart' as stt;
+import 'package:speech_to_text/speech_recognition_error.dart';
 import 'package:app_tot/services/api_service.dart';
 import 'package:app_tot/services/assistant_service.dart';
 import 'package:app_tot/widgets/assistant_fab.dart';
@@ -30,6 +32,93 @@ class _AssistantScreenState extends State<AssistantScreen> {
   final _face = TotoFaceController();
   bool _busy = false;
   String _status = '';
+
+  // ── Nhập bằng giọng nói ──
+  final _stt = stt.SpeechToText();
+  bool _sttReady = false; // đã khởi tạo được (có quyền micro + máy hỗ trợ)
+  bool _sttTried = false;
+  bool _listening = false;
+  String _sttBase = ''; // phần chữ có sẵn trong ô trước khi bấm mic
+
+  Future<bool> _initStt() async {
+    if (_sttTried) return _sttReady;
+    _sttTried = true;
+    try {
+      _sttReady = await _stt.initialize(
+        onStatus: (s) {
+          if ((s == 'done' || s == 'notListening') && mounted && _listening) _stopListenUi();
+        },
+        onError: (SpeechRecognitionError e) {
+          if (!mounted) return;
+          _stopListenUi();
+          final m = e.errorMsg;
+          if (m == 'error_no_match' || m == 'error_speech_timeout') {
+            _toast('Mình chưa nghe rõ, bạn thử nói lại nhé.');
+          } else if (m == 'error_permission' || m == 'error_language_not_supported') {
+            _toast(m == 'error_permission' ? 'Chưa được cấp quyền micro.' : 'Máy chưa hỗ trợ nhận dạng tiếng Việt.');
+          } else if (m == 'error_network' || m == 'error_network_timeout') {
+            _toast('Nhận dạng giọng nói cần có mạng.');
+          }
+        },
+      );
+    } catch (_) {
+      _sttReady = false;
+    }
+    if (mounted) setState(() {});
+    return _sttReady;
+  }
+
+  void _toast(String t) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(t), duration: const Duration(seconds: 3)));
+  }
+
+  void _stopListenUi() {
+    if (!mounted) return;
+    setState(() => _listening = false);
+    _face.set(TotoMood.neutral);
+  }
+
+  Future<void> _toggleListen() async {
+    if (_busy) return;
+    if (_listening) {
+      await _stt.stop();
+      _stopListenUi();
+      return;
+    }
+    if (!await _initStt()) {
+      _toast('Không dùng được micro. Hãy cấp quyền micro cho ứng dụng trong Cài đặt của máy.');
+      return;
+    }
+    if (!mounted) return;
+    FocusScope.of(context).unfocus();
+    _sttBase = _ctl.text.trim();
+    setState(() => _listening = true);
+    _face.set(TotoMood.listening);
+    String locale = 'vi_VN';
+    try {
+      final ls = await _stt.locales();
+      final vi = ls.where((l) => l.localeId.toLowerCase().replaceAll('-', '_').startsWith('vi'));
+      if (vi.isNotEmpty) locale = vi.first.localeId;
+    } catch (_) {}
+    await _stt.listen(
+      localeId: locale,
+      listenFor: const Duration(seconds: 40),
+      pauseFor: const Duration(seconds: 4),
+      listenOptions: stt.SpeechListenOptions(partialResults: true, cancelOnError: true, listenMode: stt.ListenMode.dictation),
+      onResult: (r) {
+        if (!mounted) return;
+        final txt = r.recognizedWords.trim();
+        setState(() {
+          _ctl.text = _sttBase.isEmpty ? txt : '$_sttBase $txt';
+          _ctl.selection = TextSelection.collapsed(offset: _ctl.text.length);
+        });
+        if (r.finalResult) _stopListenUi(); // chỉ điền vào ô — người dùng xem lại rồi bấm gửi
+      },
+    );
+  }
 
   static const _chips = ['Nhập hàng', 'Hiện giờ xe nào đang chạy?', 'Xe nào pin thấp?', 'Hôm nay có lệnh nào thất bại không?', 'Thêm một AGV mới thế nào?'];
 
@@ -132,6 +221,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
   @override
   void dispose() {
     AssistantFab.show();
+    _stt.cancel();
     _face.dispose();
     _ctl.dispose();
     _scroll.dispose();
@@ -210,10 +300,15 @@ class _AssistantScreenState extends State<AssistantScreen> {
                         _face.calmAfter(1800);
                       }
                     },
-                    decoration: const InputDecoration(hintText: 'Hỏi trợ lý…', counterText: '', border: InputBorder.none),
+                    decoration: InputDecoration(hintText: _listening ? 'Đang nghe… hãy nói' : 'Hỏi trợ lý…', counterText: '', border: InputBorder.none),
                   ),
                 ),
-                IconButton(icon: Icon(Icons.send_rounded, color: Colors.blue[800]), onPressed: _busy ? null : () => _send()),
+                IconButton(
+                  tooltip: _listening ? 'Dừng nghe' : 'Nói để nhập',
+                  icon: Icon(_listening ? Icons.mic : Icons.mic_none_rounded, color: _listening ? Colors.red[600] : Colors.blue[800]),
+                  onPressed: _busy ? null : _toggleListen,
+                ),
+                IconButton(icon: Icon(Icons.send_rounded, color: Colors.blue[800]), onPressed: _busy ? null : () { if (_listening) { _stt.stop(); _stopListenUi(); } _send(); }),
               ]),
             ),
           ),
