@@ -15,15 +15,32 @@ class ReceiptTable extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final head = TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Colors.blueGrey[700]);
+    // Cột nhỏ (Cỡ, Màu, SL) chỉ rộng vừa đủ điền số; Thời gian đủ rộng để nằm trên 1 dòng;
+    // Người nhập lấy phần còn lại (chỉ tên rất dài mới xuống 2 dòng).
+    final hasWho = columns.contains('Người nhập');
     Widget cell(String t, int col, {TextStyle? style}) {
-      final isQty = columns[col] == 'SL';
-      return Expanded(
-        flex: isQty ? 3 : (columns[col] == 'Thời gian' ? 4 : (columns[col] == 'Cỡ' ? 2 : 3)),
-        child: Padding(
-          padding: EdgeInsets.only(left: col == 0 ? 0 : 6, right: isQty ? 8 : 0),
-          child: Text(t, textAlign: isQty ? TextAlign.right : TextAlign.left, maxLines: isQty ? 1 : 2, softWrap: !isQty, overflow: TextOverflow.ellipsis, style: style ?? const TextStyle(fontSize: 12.5)),
+      final name = columns[col];
+      final isQty = name == 'SL';
+      final isTime = name == 'Thời gian';
+      final isWho = name == 'Người nhập';
+      final text = Padding(
+        padding: EdgeInsets.only(left: col == 0 ? 0 : 6, right: isQty ? 6 : 0),
+        child: Text(
+          t,
+          textAlign: isQty ? TextAlign.right : TextAlign.left,
+          maxLines: isWho ? 2 : 1,
+          softWrap: isWho,
+          overflow: TextOverflow.ellipsis,
+          style: style ?? const TextStyle(fontSize: 12.5),
         ),
       );
+      double? w;
+      if (name == 'Cỡ') w = 30;
+      if (name == 'Màu') w = 42;
+      if (isQty) w = 42;
+      if (isTime && hasWho) w = 106; // "dd/mm/yy hh:mm" trên 1 dòng
+      if (w != null) return SizedBox(width: w, child: text);
+      return Expanded(flex: isWho ? 1 : 3, child: text);
     }
 
     return Container(
