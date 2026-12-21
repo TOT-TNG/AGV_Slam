@@ -109,6 +109,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
   bool _webWanted = false; // người dùng còn muốn nghe (chưa bấm dừng)
   int _webSessions = 0;
   bool _webGotInSession = false;
+  bool _webSessionStarted = false;
   DateTime _webStartedAt = DateTime.now();
 
   void _toggleListenWeb() {
@@ -142,10 +143,28 @@ class _AssistantScreenState extends State<AssistantScreen> {
   bool _webStartSession() {
     _sttBase = _ctl.text.trim();
     _webGotInSession = false;
+    _webSessionStarted = false;
     _webSessions++;
+    final n = _webSessions;
+    // Safari có thể nuốt im lặng lệnh mở phiên nối tiếp (không nằm trong thao tác chạm): không có sự kiện 'start' sau 1,5 giây thì dừng
+    // hẳn, giữ chữ đã nhận, để người dùng bấm mic lại (mỗi lần bấm = một câu, luôn chạy được).
+    if (n > 1) {
+      Future.delayed(const Duration(milliseconds: 1500), () {
+        if (!mounted || !_webWanted || _webSessions != n || _webSessionStarted) return;
+        _sttTrace.add('phiên $n không khởi động');
+        _webWanted = false;
+        _web.abort();
+        _stopListenUi();
+        _toast('Bấm mic lần nữa để nói tiếp.');
+      });
+    }
     return _web.start(
       lang: 'vi-VN',
-      onEvent: (e) => _sttTrace.add(e),
+      onEvent: (e) {
+        _sttTrace.add(e);
+        if (e == 'start') _webSessionStarted = true;
+        if (mounted) setState(() {});
+      },
       onText: (t, fin) {
         if (!mounted) return;
         final txt = t.trim();
@@ -288,7 +307,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
       _msgs.add(_Msg('user', q));
       _ctl.clear();
       _busy = true;
-      _status = 'TOTO đang suy nghĩ…';
+      _status = 'TOT đang suy nghĩ…';
     });
     _face.set(TotoMood.thinking);
     _toBottom();
@@ -377,7 +396,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
         title: Row(children: [
           GestureDetector(onTap: () => _face.blink(wink: true), child: TotoFace(controller: _face, size: 56)),
           const SizedBox(width: 8),
-          const Text('TOTO', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, letterSpacing: 1.2)),
+          const Text('TOT', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, letterSpacing: 1.2)),
         ]),
         backgroundColor: Colors.blue[800],
         iconTheme: const IconThemeData(color: Colors.white),
@@ -397,7 +416,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
               padding: const EdgeInsets.all(12),
               children: [
                 _bubble(_Msg('assistant',
-                    'Xin chào! Mình là TOTO. Mình giải đáp cách dùng hệ thống TOT ACS và xem được tình trạng xe, lệnh, thống kê, thang máy hiện tại. '
+                    'Xin chào! Mình là TOT. Mình giải đáp cách dùng hệ thống TOT ACS và xem được tình trạng xe, lệnh, thống kê, thang máy hiện tại. '
                     'Mình chỉ đề xuất thao tác (về sạc, gửi xe tới Tổ, dừng, hủy lệnh); xe chỉ chạy khi bạn bấm Xác nhận. Bạn cũng có thể nhắn \"nhập hàng\" để ghi hàng vừa nhập vào sổ.')),
                 for (final m in _msgs) m.role == 'form' ? _ReceiptForm(key: ObjectKey(m), onSubmit: _submitForm) : _bubble(m),
                 if (_busy)
@@ -424,7 +443,14 @@ class _AssistantScreenState extends State<AssistantScreen> {
             child: Container(
               color: Colors.white,
               padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
-              child: Row(children: [
+              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              // Dòng chẩn đoán nhập giọng nói (chỉ web): các bước trình duyệt đã đi qua ở lần nghe gần nhất
+              if (kIsWeb && _sttTrace.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Text('mic: ${_sttTrace.join(' → ')}', style: TextStyle(fontSize: 10.5, color: Colors.grey[600])),
+                ),
+              Row(children: [
                 Expanded(
                   child: TextField(
                     controller: _ctl,
@@ -449,6 +475,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
                   onPressed: _busy ? null : _toggleListen,
                 ),
                 IconButton(icon: Icon(Icons.send_rounded, color: Colors.blue[800]), onPressed: _busy ? null : () { if (_listening) { if (kIsWeb) { _webWanted = false; _web.abort(); } else { _stt.stop(); } _stopListenUi(); } _send(); }),
+              ]),
               ]),
             ),
           ),

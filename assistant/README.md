@@ -68,15 +68,15 @@ Xem phần đầu `assistant.py`: `GEMINI_API_KEY`, `GEMINI_MODEL` (đổi khi G
 - Request có thêm `client`: `web` (mặc định) hoặc `mobile`. Với `mobile`, trợ lý được dặn hướng dẫn theo thao tác trên app và tài liệu `knowledge/dung-tren-app-dien-thoai.md` được ưu tiên; với `web` tài liệu đó bị giảm điểm.
 - Khi app điện thoại đổi giao diện/chức năng, cập nhật `knowledge/dung-tren-app-dien-thoai.md` (chỉ ghi những gì có thật trên màn hình).
 
-## TOTO: tên và khuôn mặt
-- Trợ lý tên **TOTO**; khung chat chỉ ghi tên đó. Prompt máy chủ dặn xưng là TOTO.
+## TOT: tên và khuôn mặt
+- Trợ lý tên **TOT**; khung chat chỉ ghi tên đó. Prompt máy chủ dặn xưng là TOT.
 - Khuôn mặt (SVG ở web: `assistant.js`; `CustomPainter` ở app: `lib/widgets/toto_face.dart`) dùng chung bộ biểu cảm: bình thường, vui, suy nghĩ, lắng nghe, nghiêm túc, buồn; tự nháy mắt, liếc, mấp máy môi khi trả lời; logo TOT ở đỉnh đầu xoay chậm và phát sáng khi đang bận. Chạm vào mặt: nháy một mắt.
 - Biểu cảm gắn với trạng thái thật, không cần AI quyết định: đang chờ/gọi công cụ → suy nghĩ; trả lời xong → vui + mấp máy môi; có thẻ xác nhận lệnh → nghiêm túc; gõ chữ → lắng nghe; gửi lệnh xong → vui + nháy mắt; lỗi → buồn.
 - Tôn trọng chế độ giảm chuyển động của hệ thống (`prefers-reduced-motion` / tắt hoạt ảnh trên điện thoại). Chưa có giọng nói (đọc to/nhận diện giọng).
 
-## TOTO chủ động (bong bóng gợi ý, chỉ có trên web)
-- Sau khoảng 20 giây mở trang, TOTO hiện một bong bóng chào ("Xin chào! TOTO có thể giúp gì cho bạn không?"); các lần sau cách 2,5–4 phút hiện một **câu hỏi gợi ý** theo trang đang mở (danh sách `TIPS` trong `assistant.js`). Bấm vào bong bóng = hỏi TOTO đúng câu đó; bấm × để đóng.
-- Hạn chế làm phiền: tối đa 6 bong bóng mỗi phiên, đóng 2 lần thì không hiện nữa, không hiện khi khung chat đang mở hoặc TOTO đang trả lời, tự ẩn sau 16 giây.
+## TOT chủ động (bong bóng gợi ý, chỉ có trên web)
+- Sau khoảng 20 giây mở trang, TOT hiện một bong bóng chào ("Xin chào! TOT có thể giúp gì cho bạn không?"); các lần sau cách 2,5–4 phút hiện một **câu hỏi gợi ý** theo trang đang mở (danh sách `TIPS` trong `assistant.js`). Bấm vào bong bóng = hỏi TOT đúng câu đó; bấm × để đóng.
+- Hạn chế làm phiền: tối đa 6 bong bóng mỗi phiên, đóng 2 lần thì không hiện nữa, không hiện khi khung chat đang mở hoặc TOT đang trả lời, tự ẩn sau 16 giây.
 - Chỉ nên đưa vào `TIPS` những câu mà tài liệu trong `knowledge/` trả lời được (hoặc câu hỏi về tình trạng thật).
 
 ## Sổ nhập hàng (chỉ app điện thoại)
@@ -92,16 +92,16 @@ Xem phần đầu `assistant.py`: `GEMINI_API_KEY`, `GEMINI_MODEL` (đổi khi G
 - Trình duyệt (assistant.js) và app (assistant_fab.dart) đọc trường `alert` của `GET /api/execute/agv-list` mỗi 10 giây (chỉ khi trang/app đang mở); không cần sửa server, và không gửi gì lên dịch vụ trợ lý cho tới khi người dùng bấm vào bong bóng để hỏi.
 - Mỗi lần lỗi (`agv|kind|since`) chỉ báo một lần mỗi phiên; mất kết nối (OFFLINE) chỉ báo khi xe đang online rồi mất, cách nhau tối thiểu 10 phút mỗi xe.
 
-## TOTO chỉ chỗ trên giao diện (propose_guide)
-TOTO có thể đề xuất dẫn người dùng tới đúng trang/ô cấu hình (chỉ chỉ chỗ, không đổi dữ liệu; người dùng phải bấm nút). Chỉ có trên web.
+## TOT chỉ chỗ trên giao diện (propose_guide)
+TOT có thể đề xuất dẫn người dùng tới đúng trang/ô cấu hình (chỉ chỉ chỗ, không đổi dữ liệu; người dùng phải bấm nút). Chỉ có trên web.
 
 - **Nguồn duy nhất của danh sách đích:** `Web_UI/glass_app/guide_targets.json` (~94 đích: ô node/đường trên bản đồ, nút lưu/tầng, các ô của Quản lý AGV, Thang máy & Cửa, Thực hiện tác vụ, Tạo/Danh sách tác vụ, Cài đặt, Mô phỏng, Nhật ký, Thống kê, và các trang). `assistant.py` đọc thẳng file này (không đọc được thì tính năng tự tắt); trình duyệt dùng bản sao nằm giữa `// GUIDE:BEGIN` và `// GUIDE:END` trong `assistant.js`.
 - **Thêm / sửa một đích:** sửa JSON (`id`, `page`, `kind` node/edge cho bản đồ, `el`, `bulk`, `need` nhắc điều kiện, `pre` bước mở thẻ/tab như `{"click": "<id nút>"}` hoặc `{"call": "<tên hàm>", "arg": ...}`), rồi chạy `python -I assistant/sync_guide.py` (cập nhật assistant.js) và `python -I assistant/check_guide.py` (báo lỗi nếu ô/hàm không còn trong trang, hoặc assistant.js lệch JSON). Máy chủ trợ lý chỉ cần `git pull` và chạy lại `update_assistant.sh`.
-- Với đích không cần chọn node/đường, sau khi được dẫn sang trang khác TOTO **tự chỉ** (thử lại tới ~8 giây); nếu còn thiếu điều kiện (ví dụ phải mở bảng của một xe) thì hiện nhắc nhỏ kèm nút "Chỉ cho tôi".
+- Với đích không cần chọn node/đường, sau khi được dẫn sang trang khác TOT **tự chỉ** (thử lại tới ~8 giây); nếu còn thiếu điều kiện (ví dụ phải mở bảng của một xe) thì hiện nhắc nhỏ kèm nút "Chỉ cho tôi".
 
-## Rà soát cấu hình, chẩn đoán lỗi, phản hồi (TOTO)
-- **check_config** (công cụ chỉ-đọc, chạy ở trình duyệt): `Web_UI/glass_app/assistant_check.js` đọc bản đồ/xe/thang từ máy chủ nhà máy (GET) rồi kiểm tra bằng quy tắc cố định (xe chưa gán bản đồ, bản đồ đứt mạng, đường một chiều bẫy xe, node trơ, trùng tên, thiếu trạm sạc, cửa/thang chưa khai báo). Mỗi vấn đề có `chi_cho` = mã trong `guide_targets.json` để TOTO đề nghị chỉ chỗ sửa. Thêm quy tắc mới: sửa `checkMap`/`run` trong file đó và thêm ca thử.
-- **diagnose_agv** (chỉ-đọc): gom trạng thái, cảnh báo, hàng đợi, lệnh gần đây, 25 dòng nhật ký nhắc tới xe; IP/mật khẩu bị thay `[ip]`/`[ẩn]` trước khi gửi lên. Nút **Hỏi TOTO** trên thẻ cảnh báo (trang Thực hiện tác vụ) gọi `window.TOTO_ASK(...)`.
+## Rà soát cấu hình, chẩn đoán lỗi, phản hồi (TOT)
+- **check_config** (công cụ chỉ-đọc, chạy ở trình duyệt): `Web_UI/glass_app/assistant_check.js` đọc bản đồ/xe/thang từ máy chủ nhà máy (GET) rồi kiểm tra bằng quy tắc cố định (xe chưa gán bản đồ, bản đồ đứt mạng, đường một chiều bẫy xe, node trơ, trùng tên, thiếu trạm sạc, cửa/thang chưa khai báo). Mỗi vấn đề có `chi_cho` = mã trong `guide_targets.json` để TOT đề nghị chỉ chỗ sửa. Thêm quy tắc mới: sửa `checkMap`/`run` trong file đó và thêm ca thử.
+- **diagnose_agv** (chỉ-đọc): gom trạng thái, cảnh báo, hàng đợi, lệnh gần đây, 25 dòng nhật ký nhắc tới xe; IP/mật khẩu bị thay `[ip]`/`[ẩn]` trước khi gửi lên. Nút **Hỏi TOT** trên thẻ cảnh báo (trang Thực hiện tác vụ) gọi `window.TOTO_ASK(...)`.
 - **Phản hồi 👍/👎**: trình duyệt gửi `POST /feedback` (cần nginx cho đi qua cùng tiền tố với `/ask`). Ghi vào `assistant/feedback/feedback.jsonl` trên VPS (không vào git, không lưu IP, giới hạn tần suất và dung lượng). **Không tự đưa vào kho kiến thức.** Quản trị viên duyệt bằng: `python -I assistant/review_feedback.py list | show <id> | promote <id> | reject <id> | stats`. `promote` ghi vào `knowledge/phan-hoi-ky-su.md` (chặn nội dung giống IP/mật khẩu/khóa; `--force` để bỏ qua), trợ lý tự nạp lại; nhớ commit file đó nếu muốn giữ.
 - **Thực hành**: tài liệu `knowledge/thuc-hanh-voi-mo-phong.md` + gợi ý "Hướng dẫn mình thực hành với mô phỏng" trên trang Mô phỏng Fleet.
 - **Sau khi hủy lệnh** (`cancelReport` trong `assistant.js`): trình duyệt bọc `fetch` để nhận biết `DELETE /api/execute/cancel-all|cancel-running/{xe}` thành công, rồi đọc `agv-list` + `history` (có `session_id`) để dựng thẻ "đã xong / đang dở / chưa chạy" và vị trí xe (xe SLAM: node gần nhất theo `x,y` thực). Đề xuất làm tiếp chỉ gồm go_to / go_charge / go_wait, gửi qua `dispatch` khi người dùng bấm Xác nhận. Công cụ cho mô hình: `get_cancel_summary`. Phía máy chủ nhà máy: `agv-list` thêm `x,y,theta,carrying` cho xe SLAM; `history` thêm `session_id,session_label`.

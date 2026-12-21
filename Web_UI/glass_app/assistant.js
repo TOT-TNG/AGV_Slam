@@ -10,12 +10,12 @@
   const KEY = 'assistantChat';
 
   const T = {
-    vi: { title: 'TOTO', ph: 'Nhập câu hỏi…', send: 'Gửi', open: 'Mở TOTO', close: 'Đóng', clear: 'Cuộc trò chuyện mới',
-      hello: 'Xin chào! Mình là TOTO. Mình giải đáp cách dùng hệ thống TOT ACS và xem được tình trạng xe, lệnh, thống kê, thang máy hiện tại để giải thích. Mình chỉ đề xuất thao tác điều khiển (đi tới node, về sạc, dừng, hủy lệnh); xe chỉ chạy khi bạn bấm Xác nhận.',
-      thinking: 'TOTO đang suy nghĩ…', fbUp: 'Câu trả lời hữu ích', fbDown: 'Câu trả lời chưa đúng', fbAsk: 'Cách xử lý đúng là gì? (nếu bạn biết, kỹ sư quản trị sẽ xem và bổ sung vào kho kiến thức)', fbSend: 'Gửi', fbSkip: 'Bỏ qua', fbThanks: 'Cảm ơn bạn đã phản hồi.', fbFail: 'Chưa gửi được phản hồi, thử lại sau.', source: 'Nguồn', live: 'dữ liệu trực tiếp từ nhà máy', net: 'Không kết nối được trợ lý. Kiểm tra máy đang mở web có ra internet không; nếu vẫn lỗi, báo quản trị viên kiểm tra dịch vụ trợ lý trên VPS.', err: 'Có lỗi, thử lại sau.', hint: 'Gợi ý' },
-    en: { title: 'TOTO', ph: 'Type your question…', send: 'Send', open: 'Open TOTO', close: 'Close', clear: 'New conversation',
-      hello: 'Hi! I am TOTO. I answer questions about using TOT ACS and can look at the current state of vehicles, commands, statistics and elevators to explain things. I can only propose control actions (go to node, charge, stop, cancel); a vehicle moves only after you press Confirm.',
-      thinking: 'TOTO is thinking…', fbUp: 'Helpful answer', fbDown: 'Wrong answer', fbAsk: 'What is the correct fix? (if you know it, an administrator engineer will review it and add it to the knowledge base)', fbSend: 'Send', fbSkip: 'Skip', fbThanks: 'Thanks for your feedback.', fbFail: 'Could not send feedback, try again later.', source: 'Sources', live: 'live factory data', net: 'Cannot reach the assistant. Check that this computer has internet; if it still fails, ask the administrator to check the assistant service on the VPS.', err: 'Something went wrong, try again later.', hint: 'Suggestions' },
+    vi: { title: 'TOT', ph: 'Nhập câu hỏi…', send: 'Gửi', open: 'Mở TOT', close: 'Đóng', clear: 'Cuộc trò chuyện mới',
+      hello: 'Xin chào! Mình là TOT. Mình giải đáp cách dùng hệ thống TOT ACS và xem được tình trạng xe, lệnh, thống kê, thang máy hiện tại để giải thích. Mình chỉ đề xuất thao tác điều khiển (đi tới node, về sạc, dừng, hủy lệnh); xe chỉ chạy khi bạn bấm Xác nhận.',
+      thinking: 'TOT đang suy nghĩ…', fbUp: 'Câu trả lời hữu ích', fbDown: 'Câu trả lời chưa đúng', fbAsk: 'Cách xử lý đúng là gì? (nếu bạn biết, kỹ sư quản trị sẽ xem và bổ sung vào kho kiến thức)', fbSend: 'Gửi', fbSkip: 'Bỏ qua', fbThanks: 'Cảm ơn bạn đã phản hồi.', fbFail: 'Chưa gửi được phản hồi, thử lại sau.', source: 'Nguồn', live: 'dữ liệu trực tiếp từ nhà máy', net: 'Không kết nối được trợ lý. Kiểm tra máy đang mở web có ra internet không; nếu vẫn lỗi, báo quản trị viên kiểm tra dịch vụ trợ lý trên VPS.', err: 'Có lỗi, thử lại sau.', hint: 'Gợi ý' },
+    en: { title: 'TOT', ph: 'Type your question…', send: 'Send', open: 'Open TOT', close: 'Close', clear: 'New conversation',
+      hello: 'Hi! I am TOT. I answer questions about using TOT ACS and can look at the current state of vehicles, commands, statistics and elevators to explain things. I can only propose control actions (go to node, charge, stop, cancel); a vehicle moves only after you press Confirm.',
+      thinking: 'TOT is thinking…', fbUp: 'Helpful answer', fbDown: 'Wrong answer', fbAsk: 'What is the correct fix? (if you know it, an administrator engineer will review it and add it to the knowledge base)', fbSend: 'Send', fbSkip: 'Skip', fbThanks: 'Thanks for your feedback.', fbFail: 'Could not send feedback, try again later.', source: 'Sources', live: 'live factory data', net: 'Cannot reach the assistant. Check that this computer has internet; if it still fails, ask the administrator to check the assistant service on the VPS.', err: 'Something went wrong, try again later.', hint: 'Suggestions' },
   };
   const SUGGEST = {
     vi: { map: ['Kiểm tra giúp mình cấu hình trước khi chạy', 'Làm sao vẽ khu vực và căn ngang các khối?', 'Cấm một loại xe đi vào khu vực thế nào?'], agv: ['Kiểm tra giúp mình cấu hình trước khi chạy', 'Xe nào đang offline?', 'Thêm một AGV mới thế nào?'],
@@ -195,7 +195,7 @@ html[data-theme="day"] #tma { --tma-bg: rgba(244,248,244,.96); --tma-fg: #1e2925
   root.innerHTML = `
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><g id="tma-logo"><circle cx="50" cy="50" r="46" fill="#fff"/><circle cx="50" cy="50" r="44" fill="none" stroke="#0834a6" stroke-width="6.5"/><path d="M 61 13 L 28 46 Q 21 53 28 60 L 32 63" fill="none" stroke="#0834a6" stroke-width="7.2" stroke-linecap="round" stroke-linejoin="round"/><line x1="43" y1="17" x2="58" y2="32" stroke="#0834a6" stroke-width="7.2" stroke-linecap="round"/><path d="M 39 87 L 72 54 Q 79 47 72 40 L 68 37" fill="none" stroke="#0834a6" stroke-width="7.2" stroke-linecap="round" stroke-linejoin="round"/><line x1="42" y1="68" x2="57" y2="83" stroke="#0834a6" stroke-width="7.2" stroke-linecap="round"/></g></defs></svg>
 <button type="button" id="tma-fab"><span id="tma-ffacehost"></span></button>
-<div id="tma-tip" role="button" tabindex="0"><small>TOTO</small><span id="tma-tip-t"></span><i id="tma-tip-x" title="×">×</i></div>
+<div id="tma-tip" role="button" tabindex="0"><small>TOT</small><span id="tma-tip-t"></span><i id="tma-tip-x" title="×">×</i></div>
 <section id="tma-box" role="dialog" aria-modal="false">
   <div id="tma-head"><span id="tma-hface"></span><div><b id="tma-title"></b></div>
     <button type="button" id="tma-clear"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7M3 4v5h5"/></svg></button>
@@ -209,7 +209,7 @@ html[data-theme="day"] #tma { --tma-bg: rgba(244,248,244,.96); --tma-fg: #1e2925
   const $ = (id) => root.querySelector('#' + id);
   const box = $('tma-box'), msgs = $('tma-msgs'), input = $('tma-in'), send = $('tma-send');
 
-  /* ── Khuôn mặt TOTO (SVG): nháy mắt, liếc, biểu cảm theo trạng thái thật, mấp máy môi khi trả lời ─────────────
+  /* ── Khuôn mặt TOT (SVG): nháy mắt, liếc, biểu cảm theo trạng thái thật, mấp máy môi khi trả lời ─────────────
      Dùng chung cho nút nổi (compact) và đầu khung chat. Không phụ thuộc thư viện ngoài. */
   const REDUCED = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
   const MOUTH = {
@@ -418,7 +418,7 @@ ${compact ? '' : `<g transform="translate(128,30)"><circle cx="22" cy="22" r="24
   // ── Dẫn người dùng tới đúng trang / ô cấu hình: CHỈ chỉ chỗ (cuộn tới ô và làm nổi bật), không đổi giá trị, không chọn hộ node ──
   // Dữ liệu đích nằm ở Web_UI/glass_app/guide_targets.json (assistant.py đọc cùng file); khối dưới do assistant/sync_guide.py tạo.
   // GUIDE:BEGIN (tạo bởi assistant/sync_guide.py từ guide_targets.json — đừng sửa tay)
-  const GUIDE_NEEDS = {"rfid": {"vi": "Ô này chỉ hiện khi \"Tương thích AGV\" của node là RFID hoặc BOTH.", "en": "This field only shows when the node's \"AGV compatibility\" is RFID or BOTH."}, "station": {"vi": "Ô này chỉ hiện khi Loại vị trí của node là trạm sạc hoặc điểm chờ.", "en": "This field only shows when the node's type is a charger or a wait point."}, "team": {"vi": "Ô này chỉ hiện với node điểm thả hàng (Dropoff) hoặc node có Tổ cấp hàng.", "en": "This field only shows for Dropoff nodes or nodes that supply a team."}, "door": {"vi": "Ô này chỉ hiện khi Loại vị trí của node là Door (cửa tự động).", "en": "This field only shows when the node's type is Door."}, "elev": {"vi": "Ô này chỉ hiện khi Loại vị trí của node là Elevator (thang máy).", "en": "This field only shows when the node's type is Elevator."}, "agv_panel": {"vi": "Hãy bấm vào một xe trong danh sách để mở bảng điều khiển của xe, rồi bấm lại nút này.", "en": "Click a vehicle in the list to open its panel, then press this button again."}, "tow": {"vi": "Ô này chỉ hiện với xe loại kéo (tow) hoặc rơ-moóc (trailer). Hãy mở một xe loại đó.", "en": "This field only shows for tow or trailer vehicles. Open a vehicle of that type."}, "elev_pick": {"vi": "Hãy bấm chọn một thang trong danh mục bên trái, rồi bấm lại nút này.", "en": "Click an elevator in the list on the left, then press this button again."}};
+  const GUIDE_NEEDS = {"slam_bg": {"vi": "Nút này chỉ hiện khi bản đồ đang mở có ảnh nền SLAM (hãy mở một bản đồ SLAM trước).", "en": "This button only shows when the open map has a SLAM background image (open a SLAM map first)."}, "rfid": {"vi": "Ô này chỉ hiện khi \"Tương thích AGV\" của node là RFID hoặc BOTH.", "en": "This field only shows when the node's \"AGV compatibility\" is RFID or BOTH."}, "station": {"vi": "Ô này chỉ hiện khi Loại vị trí của node là trạm sạc hoặc điểm chờ.", "en": "This field only shows when the node's type is a charger or a wait point."}, "team": {"vi": "Ô này chỉ hiện với node điểm thả hàng (Dropoff) hoặc node có Tổ cấp hàng.", "en": "This field only shows for Dropoff nodes or nodes that supply a team."}, "door": {"vi": "Ô này chỉ hiện khi Loại vị trí của node là Door (cửa tự động).", "en": "This field only shows when the node's type is Door."}, "elev": {"vi": "Ô này chỉ hiện khi Loại vị trí của node là Elevator (thang máy).", "en": "This field only shows when the node's type is Elevator."}, "agv_panel": {"vi": "Hãy bấm vào một xe trong danh sách để mở bảng điều khiển của xe, rồi bấm lại nút này.", "en": "Click a vehicle in the list to open its panel, then press this button again."}, "tow": {"vi": "Ô này chỉ hiện với xe loại kéo (tow) hoặc rơ-moóc (trailer). Hãy mở một xe loại đó.", "en": "This field only shows for tow or trailer vehicles. Open a vehicle of that type."}, "elev_pick": {"vi": "Hãy bấm chọn một thang trong danh mục bên trái, rồi bấm lại nút này.", "en": "Click an elevator in the list on the left, then press this button again."}};
   const GUIDE = {
     "map.node.lidar": {"page": "map", "kind": "node", "el": "pn-lidar-off", "vi": "ô \"LIDAR vật cản\" của node", "en": "the node's \"LIDAR\" field", "bulk": "bulk-n-lidarOff", "need": "rfid"},
     "map.node.arrival_action": {"page": "map", "kind": "node", "el": "pn-arrival-action", "vi": "ô \"Hành động khi đến nơi\" của node (WAIT_SYS / WAIT_USER / WAIT_CHARGE)", "en": "the node's \"Arrival action\" field", "bulk": "bulk-n-arrivalAction"},
@@ -431,7 +431,6 @@ ${compact ? '' : `<g transform="translate(128,30)"><circle cx="22" cy="22" r="24
     "map.node.junction_turn": {"page": "map", "kind": "node", "el": "pn-tm-from", "vi": "bảng \"Junction Turn Map\" (rẽ gì tại ngã ba theo node trước/sau)", "en": "the \"Junction Turn Map\" table", "need": "rfid"},
     "map.node.bwd_route": {"page": "map", "kind": "node", "el": "pn-bwd-route", "vi": "ô \"Lùi theo lệnh\" của node", "en": "the node's \"Reverse by command\" field", "bulk": "bulk-n-bwdRoute"},
     "map.node.default_action": {"page": "map", "kind": "node", "el": "pn-action", "vi": "ô \"Hành động mặc định\" của node (PICKUP / DROP)", "en": "the node's \"Default action\" field", "bulk": "bulk-n-action"},
-    "map.node.speed": {"page": "map", "kind": "node", "el": "pn-speed", "vi": "ô \"Tốc độ tối đa\" của node", "en": "the node's max speed field", "bulk": "bulk-n-speed"},
     "map.node.name": {"page": "map", "kind": "node", "el": "pn-name", "vi": "ô \"Tên / Nhãn\" của node", "en": "the node's name field"},
     "map.node.id": {"page": "map", "kind": "node", "el": "pn-id", "vi": "ô \"ID Node (số thẻ RFID)\"", "en": "the node ID (RFID tag) field"},
     "map.node.station_priority": {"page": "map", "kind": "node", "el": "pn-station-priority", "vi": "ô \"Mức ưu tiên\" của trạm sạc / điểm chờ", "en": "the station \"Priority\" field", "need": "station"},
@@ -451,6 +450,7 @@ ${compact ? '' : `<g transform="translate(128,30)"><circle cx="22" cy="22" r="24
     "map.node.cabin_door": {"page": "map", "kind": "node", "el": "pn-cabin-door", "vi": "ô \"Cạnh có cửa của cabin ở tầng này\"", "en": "the \"Cabin door side on this floor\" field", "need": "elev"},
     "map.node.elev_role": {"page": "map", "kind": "node", "el": "pn-elev-role", "vi": "ô \"Vai trò quanh thang\" (điểm chờ, mở cửa, bật/tắt lidar)", "en": "the \"Role around the elevator\" field", "need": "elev"},
     "map.edge.lidar": {"page": "map", "kind": "edge", "el": "pe-lidar-off", "vi": "ô \"LIDAR vật cản\" của đường", "en": "the edge's \"LIDAR\" field", "bulk": "bulk-e-lidarOff"},
+    "map.node.speed": {"page": "map", "kind": "node", "el": "pn-speed", "vi": "ô \"Tốc độ tối đa\" của node", "en": "the node's max speed field", "bulk": "bulk-n-speed"},
     "map.edge.speed": {"page": "map", "kind": "edge", "el": "pe-speed", "vi": "ô \"Tốc độ chiều đi\" của đường", "en": "the edge's forward speed field", "bulk": "bulk-e-speed"},
     "map.edge.speed_bwd": {"page": "map", "kind": "edge", "el": "pe-speed-bwd", "vi": "ô \"Tốc độ chiều về\" của đường", "en": "the edge's return speed field", "bulk": "bulk-e-speedBwd"},
     "map.edge.direction": {"page": "map", "kind": "edge", "el": "pe-dir", "vi": "ô \"Hướng di chuyển\" của đường (một chiều / hai chiều)", "en": "the edge's direction field", "bulk": "bulk-e-direction"},
@@ -460,6 +460,8 @@ ${compact ? '' : `<g transform="translate(128,30)"><circle cx="22" cy="22" r="24
     "map.save": {"page": "map", "kind": "", "el": "btn-save", "vi": "nút \"Lưu\" bản đồ", "en": "the map \"Save\" button"},
     "map.select_map": {"page": "map", "kind": "", "el": "map-select", "vi": "ô chọn bản đồ (tải bản đồ đã lưu)", "en": "the map picker"},
     "map.copy_map": {"page": "map", "kind": "", "el": "btn-copy-map", "vi": "nút \"Sao chép\" bản đồ (tạo bản đồ mới y hệt để tập)", "en": "the map \"Copy\" button (makes an identical new map for practice)"},
+    "map.move_lock": {"page": "map", "kind": "", "el": "tool-move", "need": "slam_bg", "vi": "nút \"Khóa vị trí\" (mở khóa để di chuyển node/cạnh trên bản đồ SLAM, cần mật khẩu)", "en": "the \"Lock position\" button (unlock to move nodes/edges on a SLAM map, needs the password)"},
+    "map.slam_bg_menu": {"page": "map", "kind": "", "el": "btn-slam-toggle", "need": "slam_bg", "vi": "nút \"Ảnh nền\" (hiện/ẩn ảnh nền, độ mờ, cỡ node)", "en": "the \"Background\" button (show/hide the background, opacity, node size)"},
     "map.new_map": {"page": "map", "kind": "", "el": "btn-new", "vi": "nút tạo bản đồ mới", "en": "the \"New map\" button"},
     "map.floors": {"page": "map", "kind": "", "el": "floor-btn", "vi": "nút chọn / thêm / sửa tầng", "en": "the floor picker (add or edit floors)"},
     "agv.add": {"page": "agv", "kind": "", "el": "btn-add-agv", "vi": "nút thêm xe mới", "en": "the \"Add vehicle\" button"},
@@ -527,7 +529,7 @@ ${compact ? '' : `<g transform="translate(128,30)"><circle cx="22" cy="22" r="24
           hidden: 'Ô này đang ẩn.', hiddenFor: 'Ô này đang ẩn với phần tử bạn chọn.', panel: 'Bảng thuộc tính chưa hiện. Hãy chọn một phần tử trên bản đồ.',
           single: 'Ô này chỉ chỉnh được khi chọn MỘT phần tử. Hãy chọn một phần tử rồi bấm lại.',
           ok: 'Đã chỉ ô đó (viền cam nhấp nháy).', okBulk: 'Đã chỉ ô đó (đang chọn nhiều phần tử: thay đổi ở ô này sẽ áp cho TẤT CẢ phần tử đã chọn).',
-          toast: 'TOTO: hãy làm theo hướng dẫn rồi bấm nút bên cạnh để mình chỉ ô.' },
+          toast: 'TOT: hãy làm theo hướng dẫn rồi bấm nút bên cạnh để mình chỉ ô.' },
     en: { title: 'Let me show you', show: 'Show me', go: 'Take me there', no: 'Dismiss', cancelled: 'Dismissed.', here: 'You are already on the right page.',
           open: (l) => `Open ${l}`, find: (l) => `Point to ${l}. It only points, nothing is changed.`,
           lose: 'The map has UNSAVED changes: changing page will lose them. Save the map first if needed.',
@@ -536,7 +538,7 @@ ${compact ? '' : `<g transform="translate(128,30)"><circle cx="22" cy="22" r="24
           hidden: 'This field is hidden.', hiddenFor: 'This field is hidden for the selected element.', panel: 'The properties panel is not showing. Select an element on the map.',
           single: 'This field can only be edited with ONE element selected. Select one element, then press again.',
           ok: 'Pointed to that field (orange pulsing outline).', okBulk: 'Pointed to that field (several elements are selected: changes here apply to ALL of them).',
-          toast: 'TOTO: follow the hint, then press the button beside this so I can point to the field.' },
+          toast: 'TOT: follow the hint, then press the button beside this so I can point to the field.' },
   };
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const uiCtx = () => { let u = {}; try { u = (window.TMA_UI && window.TMA_UI()) || {}; } catch (e) {} return { page, nodes: u.nodes | 0, edges: u.edges | 0 }; };
@@ -637,13 +639,13 @@ ${compact ? '' : `<g transform="translate(128,30)"><circle cx="22" cy="22" r="24
           carry: 'Xe báo ĐANG CÓ HÀNG. Hãy kiểm tra thực tế trước khi cho xe đi tiếp.', maybeCarry: 'Xe có thể còn hàng trên xe (đang ở giai đoạn giao hàng/móc đang nâng). Hãy kiểm tra thực tế trước khi cho xe đi tiếp.',
           offline: 'Xe đang offline hoặc mất tín hiệu nên chưa nên giao việc mới. Đưa xe về trạng thái ổn rồi hỏi lại.', alert: (m) => `Xe đang có cảnh báo: ${m}. Hãy xử lý cảnh báo trước khi giao việc mới.`,
           next: 'Làm nốt phần còn lại (chọn các bước muốn gửi):', note: 'Chỉ cho xe di chuyển tới từng điểm theo thứ tự (không lặp lại các thao tác nâng/hạ móc hay chờ xác nhận). Nếu cần làm đủ như quy trình cũ, hãy tạo lại tác vụ.',
-          send: 'Gửi các bước đã chọn', skip: 'Không, để mình tự làm', sent: 'Đã gửi:', fail: 'Gửi chưa được: ', ask: 'Hỏi TOTO nên làm gì', nothing: 'Không còn bước nào cần làm tiếp.', cmd: { go_to: (n) => `đi tới node ${n}`, go_charge: () => 'về trạm sạc', go_wait: () => 'về khu chờ' } },
+          send: 'Gửi các bước đã chọn', skip: 'Không, để mình tự làm', sent: 'Đã gửi:', fail: 'Gửi chưa được: ', ask: 'Hỏi TOT nên làm gì', nothing: 'Không còn bước nào cần làm tiếp.', cmd: { go_to: (n) => `đi tới node ${n}`, go_charge: () => 'về trạm sạc', go_wait: () => 'về khu chờ' } },
     en: { title: (id) => `Command of ${id} was cancelled`, done: 'Completed', doing: 'In progress (not arrived)', todo: 'Not started', failed: 'Reported an error', none: 'No earlier steps found for this run (single command or old data).',
           pos: (n, d) => `Position: near node ${n}` + (d != null ? ` (about ${d} m away by real coordinates)` : ''), posLine: (n) => `Position: node ${n}`, posNone: 'Position: unknown',
           carry: 'The vehicle reports it IS CARRYING a load. Check physically before sending it on.', maybeCarry: 'The vehicle may still carry a load (delivery phase / hook raised). Check physically before sending it on.',
           offline: 'The vehicle is offline or lost signal, so do not give it new work yet. Bring it back to a stable state and ask again.', alert: (m) => `The vehicle has an alert: ${m}. Resolve it before new work.`,
           next: 'Finish the rest (pick the steps to send):', note: 'This only moves the vehicle to each point in order (it does not repeat hook raise/lower or wait-for-confirmation actions). Recreate the task if you need the full old workflow.',
-          send: 'Send selected steps', skip: 'No, I will handle it', sent: 'Sent:', fail: 'Could not send: ', ask: 'Ask TOTO what to do', nothing: 'No steps left to continue.', cmd: { go_to: (n) => `go to node ${n}`, go_charge: () => 'go to the charging station', go_wait: () => 'go to the waiting area' } },
+          send: 'Send selected steps', skip: 'No, I will handle it', sent: 'Sent:', fail: 'Could not send: ', ask: 'Ask TOT what to do', nothing: 'No steps left to continue.', cmd: { go_to: (n) => `go to node ${n}`, go_charge: () => 'go to the charging station', go_wait: () => 'go to the waiting area' } },
   };
   let _lastCancel = {};
   async function cancelData(id) {
@@ -724,7 +726,7 @@ ${compact ? '' : `<g transform="translate(128,30)"><circle cx="22" cy="22" r="24
       } catch (e) { lock((sent.length ? c.sent + ' ' + sent.join(' → ') + '. ' : '') + c.fail + (e && e.message ? e.message : e)); setMood('sad'); }
     };
   }
-  // Nhận biết trang vừa hủy lệnh thành công (mọi trang, kể cả khi chính TOTO đề xuất hủy)
+  // Nhận biết trang vừa hủy lệnh thành công (mọi trang, kể cả khi chính TOT đề xuất hủy)
   (function watchCancel() {
     const RE = /\/api\/execute\/cancel-(?:all|running)\/([^/?#]+)/, orig = window.fetch.bind(window);
     window.fetch = function (input, init) {
@@ -825,9 +827,9 @@ ${compact ? '' : `<g transform="translate(128,30)"><circle cx="22" cy="22" r="24
     save(); busy = false; send.disabled = false; input.focus();
   }
 
-  // Cho trang khác gọi (nút "Hỏi TOTO về lỗi này" trên thẻ cảnh báo): mở khung chat và gửi câu hỏi
+  // Cho trang khác gọi (nút "Hỏi TOT về lỗi này" trên thẻ cảnh báo): mở khung chat và gửi câu hỏi
   window.TOTO_ASK = (question) => { box.classList.add('on'); ask(String(question || '').slice(0, 600)); };
-  /* kéo nút TOTO đi chỗ khác nếu nó che thứ gì đó; nhớ vị trí; khung chat và bong bóng đi theo */
+  /* kéo nút TOT đi chỗ khác nếu nó che thứ gì đó; nhớ vị trí; khung chat và bong bóng đi theo */
   const fab = $('tma-fab');
   const place = (r, b) => {
     r = Math.max(6, Math.min(innerWidth - 68, r)); b = Math.max(6, Math.min(innerHeight - 140, b));
@@ -866,15 +868,15 @@ ${compact ? '' : `<g transform="translate(128,30)"><circle cx="22" cy="22" r="24
   window.setPageLang = function (l) { if (base) base.apply(this, arguments); lang = l === 'en' ? 'en' : 'vi'; texts(); render(); };
   window.addEventListener('storage', (e) => { if (e.key === 'glassLang' && e.newValue) { lang = e.newValue === 'en' ? 'en' : 'vi'; texts(); render(); } });
 
-  /* ── TOTO chủ động: thỉnh thoảng hiện bong bóng chào hỏi / mẹo dưới dạng CÂU HỎI; bấm vào là coi như người dùng hỏi TOTO ── */
+  /* ── TOT chủ động: thỉnh thoảng hiện bong bóng chào hỏi / mẹo dưới dạng CÂU HỎI; bấm vào là coi như người dùng hỏi TOT ── */
   const TIPS = {
-    vi: { hello: 'Xin chào! TOTO có thể giúp gì cho bạn không?',
+    vi: { hello: 'Xin chào! TOT có thể giúp gì cho bạn không?',
       def: ['Xe nào đang offline ngay lúc này?', 'Hôm nay có lệnh nào thất bại không?', 'Giao lệnh trực tiếp cho một xe thế nào?', 'Tìm nhanh một tác vụ, AGV hay node thế nào?', 'Có phím tắt nào dùng cho nhanh không?', 'Đổi giao diện sáng/tối ở đâu?', 'Xe đang offline thì lệnh đã giao có mất không?'],
       agv: ['Xe hiện cảnh báo đỏ thì tôi làm gì?', 'Thêm hoặc sửa thông tin một AGV thế nào?'], statistics: ['Đọc biểu đồ trong trang Thống kê thế nào?', 'Tháng này bao nhiêu lệnh thất bại?'],
       elevator: ['Thang máy báo lỗi, xe bị kẹt giữa đường thì sao?', 'Xe đi sang tầng khác bằng thang máy thế nào?'], journal: ['Xem lại lịch sử các lệnh đã chạy ở đâu?'],
       tasklist: ['Quy trình đã lưu có chứa điểm đến không?'], taskcreate: ['Tạo một quy trình tác vụ thế nào?'], settings: ['Kết nối WMS/ERP thế nào?'],
       simfleet: ['Thử nghiệm mà không ảnh hưởng hệ thống thật thế nào?'], home: ['Số liệu trang chủ hoặc Thống kê bị trống thì sao?', 'Xe nào đang pin thấp?'] },
-    en: { hello: 'Hi! Can TOTO help you with anything?',
+    en: { hello: 'Hi! Can TOT help you with anything?',
       def: ['Which vehicles are offline right now?', 'Did any command fail today?', 'How do I send a command straight to a vehicle?', 'How do I quickly find a task, AGV or node?', 'Are there keyboard shortcuts?', 'Where do I switch the light/dark theme?', 'If a vehicle is offline, are its commands lost?'],
       agv: ['A vehicle shows a red alert, what do I do?', 'How do I add or edit an AGV?'], statistics: ['How do I read the Statistics charts?', 'How many commands failed this month?'],
       elevator: ['The elevator shows an error and a vehicle is stuck, what now?', 'How does a vehicle change floors by elevator?'], journal: ['Where can I see the history of past commands?'],
@@ -905,7 +907,7 @@ ${compact ? '' : `<g transform="translate(128,30)"><circle cx="22" cy="22" r="24
       tipKind = 'q'; st.seen = seen.concat(text).slice(-20);
     }
     st.n = (st.n || 0) + 1; st.last = now; tipSave(st);
-    tip.querySelector('small').textContent = 'TOTO'; tipT.textContent = text; tip.classList.add('on');
+    tip.querySelector('small').textContent = 'TOT'; tipT.textContent = text; tip.classList.add('on');
     setMood('happy'); faceFab.blink(true); faceFab.talk(1100); calmLater(2600);
     clearTimeout(tipHide); tipHide = setTimeout(hideTip, 16000);
     return true;
@@ -919,7 +921,7 @@ ${compact ? '' : `<g transform="translate(128,30)"><circle cx="22" cy="22" r="24
     if (tipKind !== 'alert') { const st = tipState(); st.closed = 0; tipSave(st); }       // bấm vào = đang cần, xóa đếm "đóng liên tiếp"
     open(true);
     if (tipKind === 'q') ask(tipT.textContent);
-    if (tipKind === 'alert' && tip.dataset.q) ask(tip.dataset.q);        // bấm vào cảnh báo = hỏi TOTO xe lỗi gì, nên làm gì                      // bấm vào gợi ý = hỏi TOTO câu đó
+    if (tipKind === 'alert' && tip.dataset.q) ask(tip.dataset.q);        // bấm vào cảnh báo = hỏi TOT xe lỗi gì, nên làm gì                      // bấm vào gợi ý = hỏi TOT câu đó
   });
   tip.addEventListener('keydown', (e) => { if (e.key === 'Enter') tip.click(); });
   (function schedule(delay) {                                         // lần đầu sau ~20 giây (nếu đã đủ cách lần trước), rồi mỗi 2,5–4 phút; chưa hợp lúc thì thử lại sau 30 giây
@@ -930,10 +932,10 @@ ${compact ? '' : `<g transform="translate(128,30)"><circle cx="22" cy="22" r="24
   })(Math.max(20000, (tipState().last || 0) + TIP_GAP - Date.now()));
   $('tma-fab').addEventListener('click', hideTip);
 
-  /* ── Xe báo lỗi về server -> TOTO hiện bong bóng cảnh báo (đọc trường "alert" của danh sách xe; không gửi gì lên dịch vụ trợ lý cho tới khi người dùng bấm hỏi) ── */
+  /* ── Xe báo lỗi về server -> TOT hiện bong bóng cảnh báo (đọc trường "alert" của danh sách xe; không gửi gì lên dịch vụ trợ lý cho tới khi người dùng bấm hỏi) ── */
   const AL = {
-    vi: { title: 'TOTO · XE BÁO LỖI', off: 'Mất kết nối', more: (n) => ` (và ${n} xe khác)`, cta: 'Bấm để hỏi TOTO nên làm gì', q1: (id) => `${id} đang báo lỗi gì và tôi nên làm gì?`, qn: 'Các xe đang báo lỗi là gì và tôi nên làm gì?', note: (id, m) => `⚠ ${id} báo lỗi: ${m}` },
-    en: { title: 'TOTO · VEHICLE ERROR', off: 'Connection lost', more: (n) => ` (and ${n} more)`, cta: 'Click to ask TOTO what to do', q1: (id) => `What error is ${id} reporting and what should I do?`, qn: 'What errors are the vehicles reporting and what should I do?', note: (id, m) => `⚠ ${id} error: ${m}` },
+    vi: { title: 'TOT · XE BÁO LỖI', off: 'Mất kết nối', more: (n) => ` (và ${n} xe khác)`, cta: 'Bấm để hỏi TOT nên làm gì', q1: (id) => `${id} đang báo lỗi gì và tôi nên làm gì?`, qn: 'Các xe đang báo lỗi là gì và tôi nên làm gì?', note: (id, m) => `⚠ ${id} báo lỗi: ${m}` },
+    en: { title: 'TOT · VEHICLE ERROR', off: 'Connection lost', more: (n) => ` (and ${n} more)`, cta: 'Click to ask TOT what to do', q1: (id) => `What error is ${id} reporting and what should I do?`, qn: 'What errors are the vehicles reporting and what should I do?', note: (id, m) => `⚠ ${id} error: ${m}` },
   };
   const prevOnline = new Set(), lastOff = {};
   const alertsSeen = () => { try { return new Set(JSON.parse(sessionStorage.getItem('assistantAlertsSeen') || '[]')); } catch (e) { return new Set(); } };

@@ -1,4 +1,4 @@
-"""Đồng bộ danh sách đích của "TOTO chỉ chỗ" từ Web_UI/glass_app/guide_targets.json vào Web_UI/glass_app/assistant.js.
+"""Đồng bộ danh sách đích của "TOT chỉ chỗ" từ Web_UI/glass_app/guide_targets.json vào Web_UI/glass_app/assistant.js.
 
   python -I assistant/sync_guide.py          # ghi lại khối dữ liệu giữa hai dấu // GUIDE:BEGIN và // GUIDE:END
   python -I assistant/sync_guide.py --check  # chỉ kiểm tra có lệch không (thoát mã 1 nếu lệch)

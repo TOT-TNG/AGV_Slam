@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 /// Một bảng nhập hàng của MỘT mã hàng: tiêu đề là mã hàng, các dòng nhập, và dòng "Tổng đã nhập" ở cuối.
-/// Dùng chung cho thẻ xác nhận của TOTO và màn hình Nhận hàng.
+/// Dùng chung cho thẻ xác nhận của TOT và màn hình Nhận hàng.
 class ReceiptTable extends StatelessWidget {
   final String code;
   final List<String> columns; // tên cột (không gồm cột số lượng, luôn là cột thứ 3 trở đi)

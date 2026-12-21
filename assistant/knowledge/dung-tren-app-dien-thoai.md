@@ -62,25 +62,25 @@ Chọn **Thống Kê** ở thanh dưới: xem thời gian hoạt động và s�
 
 **Giao Hàng**: danh sách đơn hàng cần cấp (tìm theo mã hàng, mẫu, kích cỡ, tổ; lọc theo tổ). Chạm vào một đơn để xem chi tiết, nhập **Số lượng cấp**, chọn **Kiểu cấp hàng**, **Chọn AGV** rồi **Lưu Dữ Liệu**. Số lượng cấp phải từ 1 đến số còn lại của đơn.
 **Lịch Sử Giao Hàng**: xem các đơn đã cấp trong ngày hoặc trong một khoảng thời gian (**Lọc dữ liệu**), chạm vào đơn để xem chi tiết, **Xuất Excel** để lưu file.
-## Trên app điện thoại: Nhận Hàng (sổ nhập hàng) và nhập hàng bằng TOTO
+## Trên app điện thoại: Nhận Hàng (sổ nhập hàng) và nhập hàng bằng TOT
 
 Ô **Nhận Hàng** là sổ các lần nhập hàng. Mỗi **mã hàng** là một bảng, gồm các cột **Cỡ**, **Màu**, **SL** (số lượng), **Thời gian**, **Người nhập**; cuối bảng có dòng **Tổng đã nhập**. Ô tìm kiếm để tìm theo mã hàng, nút lịch để lọc theo ngày; kéo xuống để tải lại. Chạm vào một dòng để **Sửa** (mã hàng, cỡ, màu, số lượng) hoặc **Xóa** dòng nhập nhầm. Muốn sửa cả bảng cùng lúc thì bấm biểu tượng **bút chì** ở thanh tiêu đề của bảng: đổi **Mã hàng** (đổi sang mã đã có thì các dòng gộp vào bảng đó), sửa cỡ, màu, số lượng, thời gian nhập từng dòng, xóa dòng, **Thêm dòng**, rồi bấm **Lưu** một lần. Muốn bỏ cả một bảng (nhập nhầm cả mã hàng) thì bấm biểu tượng **thùng rác** ở thanh tiêu đề của bảng đó, xác nhận **Xóa cả bảng**; xóa rồi không khôi phục được.
 
 Cách nhập hàng:
-1. Mở TOTO (biểu tượng nổi ở góc màn hình), bấm gợi ý **Nhập hàng**, hoặc ở màn **Nhận Hàng** bấm nút **Nhập hàng**. TOTO hiện một form có sẵn các ô **Mã hàng**, **Cỡ**, **Màu**, **Số lượng**, **Thời gian** (mặc định là "Bây giờ", chạm để chọn ngày giờ khác).
+1. Mở TOT (biểu tượng nổi ở góc màn hình), bấm gợi ý **Nhập hàng**, hoặc ở màn **Nhận Hàng** bấm nút **Nhập hàng**. TOT hiện một form có sẵn các ô **Mã hàng**, **Cỡ**, **Màu**, **Số lượng**, **Thời gian** (mặc định là "Bây giờ", chạm để chọn ngày giờ khác).
 2. Điền thông tin: mã hàng và số lượng là bắt buộc; cỡ, màu có thể bỏ trống. Bấm **Thêm dòng** để nhập nhiều cỡ, màu hoặc mã hàng trong một lần (dòng mới tự lấy sẵn mã hàng của dòng trước). Bấm **Tổng hợp bảng**.
-3. Cũng có thể nhắn tự do thay vì dùng form, ví dụ: "nhập hàng mã AB12 cỡ L màu đen 200 cái, lúc 14h"; khi thiếu thông tin TOTO sẽ hỏi lại. TOTO tổng hợp thành bảng theo từng mã hàng, có dòng tổng. Kiểm tra rồi bấm **Xác nhận ghi sổ**; chưa bấm thì chưa ghi gì. Mã hàng viết hoa thường khác nhau vẫn gom vào cùng một bảng.
+3. Cũng có thể nhắn tự do thay vì dùng form, ví dụ: "nhập hàng mã AB12 cỡ L màu đen 200 cái, lúc 14h"; khi thiếu thông tin TOT sẽ hỏi lại. TOT tổng hợp thành bảng theo từng mã hàng, có dòng tổng. Kiểm tra rồi bấm **Xác nhận ghi sổ**; chưa bấm thì chưa ghi gì. Mã hàng viết hoa thường khác nhau vẫn gom vào cùng một bảng.
 4. Mở ô **Nhận Hàng** để xem kết quả. Tên người nhập lấy từ tài khoản đang đăng nhập.
 
-Sổ nhập hàng chỉ xem được trên app điện thoại, và chỉ nhập được qua TOTO trên app.
+Sổ nhập hàng chỉ xem được trên app điện thoại, và chỉ nhập được qua TOT trên app.
 
 **Dữ liệu sổ nhập hàng được lưu bao lâu?** Lưu **lâu dài, không có thời hạn và không tự xóa**: dù để bao nhiêu tháng, bảng và các dòng đã ghi vẫn còn nguyên cho đến khi chính người dùng xóa (xóa một dòng, hoặc bấm biểu tượng thùng rác để xóa cả bảng của một mã hàng). Tắt máy, khởi động lại hay cập nhật hệ thống không làm mất sổ. Chỉ khi bấm **Xác nhận ghi sổ** thì dữ liệu mới được ghi vào sổ; thông tin mới nhắn hoặc điền form mà chưa xác nhận thì chưa được lưu (thẻ xác nhận hết hạn sau 5 phút). Ngoài ra hệ thống còn **sao lưu dữ liệu nhà máy mỗi ngày** sang nơi lưu riêng và giữ các bản sao trong khoảng 2 tháng gần nhất, nên nếu máy nhà máy hỏng vẫn khôi phục lại được sổ (việc khôi phục do người quản trị hệ thống thực hiện, có thể mất phần ghi sau lần sao lưu gần nhất). Muốn giữ bản cho mục đích riêng thì nên ghi chép thêm ngoài hệ thống.
 
 ## Trên app điện thoại: Trợ lý ảo
 
-Trợ lý ảo tên **TOTO**: biểu tượng khuôn mặt robot nhỏ nổi ở góc màn hình (hiện trên mọi màn hình sau khi đăng nhập; giữ và kéo để dời chỗ nếu che nút): chạm vào để hỏi cách dùng hệ thống, hỏi tình trạng xe hiện tại ("xe nào đang chạy", "xe nào pin thấp"). Trợ lý có thể đề xuất việc như gửi xe tới Tổ, về sạc, dừng, hủy lệnh nhưng luôn hiện thẻ **Xác nhận**; xe chỉ chạy khi bạn bấm **Xác nhận**, bấm **Bỏ qua** thì không gửi gì.
+Trợ lý ảo tên **TOT**: biểu tượng khuôn mặt robot nhỏ nổi ở góc màn hình (hiện trên mọi màn hình sau khi đăng nhập; giữ và kéo để dời chỗ nếu che nút): chạm vào để hỏi cách dùng hệ thống, hỏi tình trạng xe hiện tại ("xe nào đang chạy", "xe nào pin thấp"). Trợ lý có thể đề xuất việc như gửi xe tới Tổ, về sạc, dừng, hủy lệnh nhưng luôn hiện thẻ **Xác nhận**; xe chỉ chạy khi bạn bấm **Xác nhận**, bấm **Bỏ qua** thì không gửi gì.
 
-Khi có xe **báo lỗi về server** (dừng khẩn, lỗi firmware, vi phạm vùng an toàn, kẹt không rõ lý do, lỗi móc) hoặc xe đang online bỗng **mất kết nối**, TOTO hiện **bong bóng đỏ "TOTO · XE BÁO LỖI"** phía trên biểu tượng, kèm rung nhẹ. Bấm vào bong bóng để TOTO mở sẵn câu hỏi "xe đang báo lỗi gì và nên làm gì"; bấm **×** để đóng; tự ẩn sau khoảng 45 giây. Mỗi lần lỗi chỉ báo một lần; chỉ báo khi app đang mở. Web nhà máy cũng có thông báo này.
+Khi có xe **báo lỗi về server** (dừng khẩn, lỗi firmware, vi phạm vùng an toàn, kẹt không rõ lý do, lỗi móc) hoặc xe đang online bỗng **mất kết nối**, TOT hiện **bong bóng đỏ "TOT · XE BÁO LỖI"** phía trên biểu tượng, kèm rung nhẹ. Bấm vào bong bóng để TOT mở sẵn câu hỏi "xe đang báo lỗi gì và nên làm gì"; bấm **×** để đóng; tự ẩn sau khoảng 45 giây. Mỗi lần lỗi chỉ báo một lần; chỉ báo khi app đang mở. Web nhà máy cũng có thông báo này.
 
 ## Việc nào làm trên app, việc nào làm trên web
 

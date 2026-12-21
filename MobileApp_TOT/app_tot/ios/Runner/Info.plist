@@ -42,9 +42,9 @@
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Dùng micro để bạn nói chuyện với trợ lý TOTO thay vì gõ chữ.</string>
+	<string>Dùng micro để bạn nói chuyện với trợ lý TOT thay vì gõ chữ.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>Chuyển giọng nói của bạn thành chữ để hỏi trợ lý TOTO.</string>
+	<string>Chuyển giọng nói của bạn thành chữ để hỏi trợ lý TOT.</string>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>UIApplicationSupportsIndirectInputEvents</key>

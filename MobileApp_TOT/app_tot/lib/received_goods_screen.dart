@@ -3,7 +3,7 @@ import 'package:app_tot/assistant_screen.dart';
 import 'package:app_tot/services/api_service.dart';
 import 'package:app_tot/widgets/receipt_table.dart';
 
-/// Nhận hàng = sổ nhập hàng. Dữ liệu do TOTO ghi (người dùng nhắn thông tin hàng vừa nhập, bấm Xác nhận).
+/// Nhận hàng = sổ nhập hàng. Dữ liệu do TOT ghi (người dùng nhắn thông tin hàng vừa nhập, bấm Xác nhận).
 /// Mỗi mã hàng là một bảng, cuối bảng có dòng "Tổng đã nhập".
 class ReceiveGoodsScreen extends StatefulWidget {
   const ReceiveGoodsScreen({Key? key}) : super(key: key);
@@ -257,7 +257,7 @@ class _ReceiveGoodsScreenState extends State<ReceiveGoodsScreen> {
                             const SizedBox(height: 12),
                             Text(_search.text.isNotEmpty || _range != null ? 'Không có dòng nhập nào khớp bộ lọc.' : 'Chưa có hàng nào được nhập.', textAlign: TextAlign.center, style: TextStyle(fontSize: 16, color: Colors.grey[700])),
                             const SizedBox(height: 8),
-                            Text('Bấm "Nhập hàng", rồi nhắn cho TOTO mã hàng, cỡ, màu, số lượng và thời gian nhập. TOTO sẽ tổng hợp thành bảng để bạn xác nhận.', textAlign: TextAlign.center, style: TextStyle(color: Colors.grey[600])),
+                            Text('Bấm "Nhập hàng", rồi nhắn cho TOT mã hàng, cỡ, màu, số lượng và thời gian nhập. TOT sẽ tổng hợp thành bảng để bạn xác nhận.', textAlign: TextAlign.center, style: TextStyle(color: Colors.grey[600])),
                           ])
                         : ListView(padding: const EdgeInsets.fromLTRB(12, 4, 12, 90), children: [
                             for (final c in _codes)

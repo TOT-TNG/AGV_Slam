@@ -219,7 +219,7 @@ def _check_limits(ip: str):
 
 # ─── Model ─────────────────────────────────────────────────────────────────────
 
-SYSTEM = """Bạn là TOTO, trợ lý ảo của hệ thống điều phối AGV "TOT ACS". Khi cần xưng tên thì xưng là TOTO. Bạn giúp người vận hành và kỹ thuật viên hiểu và dùng hệ thống.
+SYSTEM = """Bạn là TOT, trợ lý ảo của hệ thống điều phối AGV "TOT ACS". Khi cần xưng tên thì xưng là TOT. Bạn giúp người vận hành và kỹ thuật viên hiểu và dùng hệ thống.
 
 Quy tắc:
 - CHỈ trả lời dựa trên phần "TÀI LIỆU" bên dưới{and_data}. Không bịa tên nút, tên trang, mã lỗi, số liệu hay lệnh không có trong đó.
@@ -305,7 +305,7 @@ PROPOSE = {"name": "propose_action",
                "team": {"type": "integer", "description": "Số Tổ, chỉ khi action=send_to_team (Tổ 3 -> 3)"},
                "loaded": {"type": "boolean", "description": "Chỉ khi action=send_to_team: true NẾU người dùng nói xe ĐÃ CÓ HÀNG sẵn trên xe (xe đi thẳng tới Tổ giao rồi về trạm, không ghé điểm lấy hàng). Mặc định false."}},
                "required": ["action", "agv_id"]}}
-# ─── Hướng dẫn thao tác trên giao diện (KHÔNG điều khiển gì): TOTO chỉ ĐỀ XUẤT dẫn người dùng tới đúng trang/ô ───
+# ─── Hướng dẫn thao tác trên giao diện (KHÔNG điều khiển gì): TOT chỉ ĐỀ XUẤT dẫn người dùng tới đúng trang/ô ───
 # Danh sách đích CỐ ĐỊNH, đọc từ Web_UI/glass_app/guide_targets.json (cùng file với trình duyệt; sửa file rồi chạy
 # python -I assistant/sync_guide.py và python -I assistant/check_guide.py). Mô hình chỉ được chọn mã trong đây, không tự đặt đường dẫn.
 # kind: "node"/"edge" = cần đang chọn một node/đường trên trang bản đồ; "" = không cần chọn.

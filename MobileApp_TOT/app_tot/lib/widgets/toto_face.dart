@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
-/// Biểu cảm của TOTO. Cùng bộ với bản web.
+/// Biểu cảm của TOT. Cùng bộ với bản web.
 enum TotoMood { neutral, happy, thinking, listening, serious, sad }
 
 /// Điều khiển khuôn mặt: đổi biểu cảm, nháy mắt, mấp máy môi. Mỗi khuôn mặt hiển thị dùng một controller.
@@ -112,7 +112,7 @@ class TotoFaceController extends ChangeNotifier {
   }
 }
 
-/// Khuôn mặt TOTO. [compact]: chỉ đầu + mặt (dùng trong nút nổi); không compact: có tai nghe và huy hiệu logo TOT trên đỉnh đầu.
+/// Khuôn mặt TOT. [compact]: chỉ đầu + mặt (dùng trong nút nổi); không compact: có tai nghe và huy hiệu logo TOT trên đỉnh đầu.
 class TotoFace extends StatefulWidget {
   final TotoFaceController controller;
   final double size;

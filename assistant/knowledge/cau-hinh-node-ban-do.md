@@ -67,6 +67,16 @@ Dành cho người thiết lập bản đồ. Mọi thay đổi chỉ có hiệu
 
 Có thể đánh dấu một nhánh phụ ít dùng làm **node chờ**: khi cả hệ thống đứng im vì các xe khóa chéo nhau, một xe sẽ tạm vào đây nhường đường.
 
+## Bản đồ SLAM (có ảnh nền) — khóa vị trí
+
+- Bản đồ SLAM chạy theo **tọa độ thật**: dời một node hoặc kéo một cạnh cong dù rất ít cũng làm xe đi sai. Vì vậy khi bản đồ đang mở có ảnh nền, **vị trí node và cạnh bị khóa**: bấm vào node chỉ để chọn và chỉnh cấu hình, kéo thì không di chuyển; ô X/Y chỉ để xem; căn hàng cũng bị chặn.
+- Muốn di chuyển: bấm nút **🔒 Khóa vị trí** trên thanh trên và nhập **mật khẩu đăng nhập hệ thống**. Được mở khóa 10 phút; nút chuyển sang "Đã mở khóa" (bấm lại để khóa ngay). Tải bản đồ khác hoặc **Lưu** xong thì tự khóa lại.
+- Thêm node/cạnh mới, xóa, và chỉnh mọi cấu hình (tốc độ, LIDAR, loại node…) **không bị khóa**.
+- Khóa này chống thao tác nhầm, không thay cho phân quyền.
+- Thanh trên có nút **🗺 Ảnh nền** (chỉ hiện khi có ảnh nền): hiện/ẩn ảnh nền, chỉnh độ mờ và **cỡ node**. Node trên bản đồ SLAM mặc định nhỏ hơn để không che các cạnh nằm gần nhau; kéo thanh "Cỡ node" nếu muốn to/nhỏ hơn.
+- Nạp bản đồ SLAM: mỗi đoạn hai chiều từng được lưu thành hai cạnh ngược chiều; trình soạn gộp lại thành một cạnh hai chiều cho khỏi bị vẽ chồng (thông báo ghi số cặp đã gộp; lưu lại để áp dụng).
+- Với node SLAM, tốc độ chỉ cài ở **từng cạnh** (xe đến node là coi như vào cạnh mới, chạy theo tốc độ cạnh đó); node SLAM không có ô tốc độ riêng. Node Line giữ nguyên như cũ. Ô thuộc tính của node có mục **Cạnh nối với node này** để chỉnh LIDAR từng cạnh ngay tại node.
+
 ## Lỗi hay gặp khi vẽ bản đồ
 
 - Xe không đi vào khu vực: kiểm tra loại xe được phép của node.

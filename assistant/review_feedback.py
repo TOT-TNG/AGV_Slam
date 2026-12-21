@@ -1,4 +1,4 @@
-"""Duyệt phản hồi Thích / Không thích của TOTO (chạy TRÊN VPS, người quản trị).
+"""Duyệt phản hồi Thích / Không thích của TOT (chạy TRÊN VPS, người quản trị).
 
   python -I assistant/review_feedback.py list            # các phản hồi "Không thích" chưa duyệt (ưu tiên có cách xử lý do kỹ sư nhập)
   python -I assistant/review_feedback.py show <id>       # xem đầy đủ

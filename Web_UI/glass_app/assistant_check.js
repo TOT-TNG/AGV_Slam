@@ -1,6 +1,6 @@
-/* Rà soát cấu hình (Pre-flight) cho TOTO — CHỈ ĐỌC.
+/* Rà soát cấu hình (Pre-flight) cho TOT — CHỈ ĐỌC.
    Chạy tại trình duyệt, đọc bản đồ/xe/thang từ máy chủ nhà máy (GET) rồi kiểm tra bằng code cố định (không để AI "đoán").
-   TOTO chỉ nhận danh sách vấn đề đã tìm được để giải thích và đề nghị chỉ chỗ sửa. Không ghi, không sửa gì.
+   TOT chỉ nhận danh sách vấn đề đã tìm được để giải thích và đề nghị chỉ chỗ sửa. Không ghi, không sửa gì.
    Dùng: await window.TOTO_CHECK.run(getJson) -> { da_kiem_tra, so_loi, so_canh_bao, van_de: [...] }  */
 (function () {
   const TYPE = ['normal', 'conveyor', 'charger', 'dropoff', 'home', 'buffer', 'parking', 'wait', 'door', 'elevator'];

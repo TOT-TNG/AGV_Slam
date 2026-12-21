@@ -28,7 +28,7 @@ class _AlertBubble {
 }
 
 class _AssistantFabState extends State<AssistantFab> with WidgetsBindingObserver {
-  // ── Xe báo lỗi về server -> TOTO hiện bong bóng cảnh báo (đọc trường "alert" của danh sách xe; bấm vào mới hỏi TOTO) ──
+  // ── Xe báo lỗi về server -> TOT hiện bong bóng cảnh báo (đọc trường "alert" của danh sách xe; bấm vào mới hỏi TOT) ──
   final _seen = <String>{};
   final _prevOnline = <String>{};
   final _lastOff = <String, DateTime>{};
@@ -135,11 +135,11 @@ class _AssistantFabState extends State<AssistantFab> with WidgetsBindingObserver
                 borderRadius: const BorderRadius.only(topLeft: Radius.circular(16), topRight: Radius.circular(16), bottomLeft: Radius.circular(16), bottomRight: Radius.circular(4)),
               ),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                const Text('TOTO · XE BÁO LỖI', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, letterSpacing: 0.8, color: Color(0xFFC01818))),
+                const Text('TOT · XE BÁO LỖI', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, letterSpacing: 0.8, color: Color(0xFFC01818))),
                 const SizedBox(height: 2),
                 Text(b.text, maxLines: 4, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13.5, height: 1.35, color: Color(0xFF5C1111))),
                 const SizedBox(height: 3),
-                const Text('Bấm để hỏi TOTO nên làm gì', style: TextStyle(fontSize: 11, color: Color(0xFF9A3412))),
+                const Text('Bấm để hỏi TOT nên làm gì', style: TextStyle(fontSize: 11, color: Color(0xFF9A3412))),
               ]),
             ),
             Positioned(

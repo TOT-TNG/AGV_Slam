@@ -1,6 +1,6 @@
 # Khái niệm cơ bản của hệ thống TOT ACS
 
-TOT ACS là hệ thống điều phối xe tự hành (AGV) trong nhà máy. Người vận hành giao lệnh trên **web** hoặc **app điện thoại**, hệ thống tự tìm đường, nhường đường giữa các xe, gọi thang máy, mở cửa tự động và theo dõi trạng thái từng xe. Trợ lý ảo **TOTO** trả lời câu hỏi và đề xuất lệnh.
+TOT ACS là hệ thống điều phối xe tự hành (AGV) trong nhà máy. Người vận hành giao lệnh trên **web** hoặc **app điện thoại**, hệ thống tự tìm đường, nhường đường giữa các xe, gọi thang máy, mở cửa tự động và theo dõi trạng thái từng xe. Trợ lý ảo **TOT** trả lời câu hỏi và đề xuất lệnh.
 
 ## Các từ thường gặp
 

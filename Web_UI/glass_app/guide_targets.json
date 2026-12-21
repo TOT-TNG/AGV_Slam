@@ -1,6 +1,10 @@
 {
- "_note": "Nguồn DUY NHẤT cho 'TOTO chỉ chỗ trên giao diện'. Sửa file này rồi chạy: python -I assistant/sync_guide.py (cập nhật assistant.js) và python -I assistant/check_guide.py (kiểm tra).",
+ "_note": "Nguồn DUY NHẤT cho 'TOT chỉ chỗ trên giao diện'. Sửa file này rồi chạy: python -I assistant/sync_guide.py (cập nhật assistant.js) và python -I assistant/check_guide.py (kiểm tra).",
  "needs": {
+  "slam_bg": {
+   "vi": "Nút này chỉ hiện khi bản đồ đang mở có ảnh nền SLAM (hãy mở một bản đồ SLAM trước).",
+   "en": "This button only shows when the open map has a SLAM background image (open a SLAM map first)."
+  },
   "rfid": {
    "vi": "Ô này chỉ hiện khi \"Tương thích AGV\" của node là RFID hoặc BOTH.",
    "en": "This field only shows when the node's \"AGV compatibility\" is RFID or BOTH."
@@ -137,15 +141,6 @@
    "vi": "ô \"Hành động mặc định\" của node (PICKUP / DROP)",
    "en": "the node's \"Default action\" field",
    "bulk": "bulk-n-action"
-  },
-  {
-   "id": "map.node.speed",
-   "page": "map",
-   "kind": "node",
-   "el": "pn-speed",
-   "vi": "ô \"Tốc độ tối đa\" của node",
-   "en": "the node's max speed field",
-   "bulk": "bulk-n-speed"
   },
   {
    "id": "map.node.name",
@@ -318,6 +313,15 @@
    "bulk": "bulk-e-lidarOff"
   },
   {
+   "id": "map.node.speed",
+   "page": "map",
+   "kind": "node",
+   "el": "pn-speed",
+   "vi": "ô \"Tốc độ tối đa\" của node",
+   "en": "the node's max speed field",
+   "bulk": "bulk-n-speed"
+  },
+  {
    "id": "map.edge.speed",
    "page": "map",
    "kind": "edge",
@@ -394,6 +398,24 @@
    "el": "btn-copy-map",
    "vi": "nút \"Sao chép\" bản đồ (tạo bản đồ mới y hệt để tập)",
    "en": "the map \"Copy\" button (makes an identical new map for practice)"
+  },
+  {
+   "id": "map.move_lock",
+   "page": "map",
+   "kind": "",
+   "el": "tool-move",
+   "need": "slam_bg",
+   "vi": "nút \"Khóa vị trí\" (mở khóa để di chuyển node/cạnh trên bản đồ SLAM, cần mật khẩu)",
+   "en": "the \"Lock position\" button (unlock to move nodes/edges on a SLAM map, needs the password)"
+  },
+  {
+   "id": "map.slam_bg_menu",
+   "page": "map",
+   "kind": "",
+   "el": "btn-slam-toggle",
+   "need": "slam_bg",
+   "vi": "nút \"Ảnh nền\" (hiện/ẩn ảnh nền, độ mờ, cỡ node)",
+   "en": "the \"Background\" button (show/hide the background, opacity, node size)"
   },
   {
    "id": "map.new_map",

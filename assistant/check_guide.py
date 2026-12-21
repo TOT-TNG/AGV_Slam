@@ -1,10 +1,10 @@
-"""Kiểm tra danh sách "TOTO chỉ chỗ trên giao diện" (chạy: python -I assistant/check_guide.py).
+"""Kiểm tra danh sách "TOT chỉ chỗ trên giao diện" (chạy: python -I assistant/check_guide.py).
 
 Nguồn duy nhất: Web_UI/glass_app/guide_targets.json. Bài này kiểm tra:
 - assistant.js đã đồng bộ với JSON (nếu lệch: python -I assistant/sync_guide.py);
 - mỗi đích có trang .html thật, mỗi ô (el, bulk) còn tồn tại trong trang đó, các bước chuẩn bị (click / call) còn tồn tại;
 - mã đích đúng dạng, không trùng; mã "need" có trong bảng needs.
-Sửa giao diện làm đổi mã ô thì bài này báo lỗi, tránh TOTO chỉ sai chỗ.
+Sửa giao diện làm đổi mã ô thì bài này báo lỗi, tránh TOT chỉ sai chỗ.
 """
 import json
 import re

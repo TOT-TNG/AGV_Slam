@@ -1,6 +1,6 @@
 # Thực hành an toàn với Mô phỏng Fleet (dành cho người mới)
 
-Trang **Mô phỏng Fleet** (trong menu Task Manager) cho phép tập tạo bản đồ, giao lệnh và xem cách điều phối tránh kẹt mà **không ảnh hưởng xe thật đang chạy dưới xưởng** và không ghi vào dữ liệu thật. Đây là nơi nên tập trước khi làm trên hệ thống thật. Khi người dùng nói "hướng dẫn mình thực hành", TOTO dẫn từng bài dưới đây, mỗi lần một bước, và có thể chỉ đúng ô trên trang mô phỏng.
+Trang **Mô phỏng Fleet** (trong menu Task Manager) cho phép tập tạo bản đồ, giao lệnh và xem cách điều phối tránh kẹt mà **không ảnh hưởng xe thật đang chạy dưới xưởng** và không ghi vào dữ liệu thật. Đây là nơi nên tập trước khi làm trên hệ thống thật. Khi người dùng nói "hướng dẫn mình thực hành", TOT dẫn từng bài dưới đây, mỗi lần một bước, và có thể chỉ đúng ô trên trang mô phỏng.
 
 ## Chuẩn bị
 
@@ -27,13 +27,13 @@ Trang **Mô phỏng Fleet** (trong menu Task Manager) cho phép tập tạo bả
 Làm trên **bản đồ sao chép**, không làm trên bản thật:
 1. Đổi hai đường liền nhau thành một chiều ngược nhau, chạy mô phỏng và quan sát xe bị kẹt hoặc không có đường ra.
 2. Quay lại bản đồ, sửa lại **Hướng di chuyển** của đường, chạy lại và so sánh kết quả.
-3. Hỏi TOTO "Kiểm tra giúp mình cấu hình trước khi chạy": TOTO rà soát và chỉ ra đúng chỗ bị đứt mạng hoặc đường một chiều làm xe mắc kẹt. Đây là cách luyện đọc lỗi cấu hình.
+3. Hỏi TOT "Kiểm tra giúp mình cấu hình trước khi chạy": TOT rà soát và chỉ ra đúng chỗ bị đứt mạng hoặc đường một chiều làm xe mắc kẹt. Đây là cách luyện đọc lỗi cấu hình.
 
 ## Bài 4 — Tập đọc sự cố
 
 1. Chạy mô phỏng cho tới khi có mục trong **Sự cố gần đây** (va chạm, kẹt).
 2. Với mỗi sự cố, xác định xe nào, ở node nào, và nguyên nhân có thể (ngược chiều, thiếu chỗ nhường, đường hẹp).
-3. Hỏi TOTO "Chẩn đoán" kèm tên xe để xem cách TOTO đọc trạng thái và nhật ký.
+3. Hỏi TOT "Chẩn đoán" kèm tên xe để xem cách TOT đọc trạng thái và nhật ký.
 
 ## Lưu ý
 
