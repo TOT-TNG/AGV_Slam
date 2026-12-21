@@ -1779,6 +1779,29 @@ select option { background: var(--pop-bg) !important; color: var(--text-heading)
 /* command bar */
 #topbar { position: relative; z-index: 40; min-height: 48px; }
 #topbar-tools { align-items: center; }
+/* Thanh trên luôn 1 hàng: thêm nút (vd. ảnh nền SLAM) không làm thanh bị xuống dòng / cao thêm; thiếu chỗ thì cuộn ngang */
+#topbar-tools { flex-wrap: nowrap !important; overflow-x: auto !important; overflow-y: hidden !important; }
+#topbar-tools > * { flex-shrink: 0; }
+#topbar-tools { scrollbar-width: none; }
+#topbar-tools::-webkit-scrollbar { display: none; }
+@media (max-width: 1240px) { #tool-move .sm-lbl { display: none; } }
+/* Ô chọn bản đồ: gọn hơn (≈2/3) */
+#map-select { width: 205px !important; min-width: 0 !important; max-width: 205px !important; text-overflow: ellipsis; }
+#slam-menu{display:none;position:fixed;z-index:10001;background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:12px 14px;box-shadow:0 8px 30px rgba(0,0,0,.5);min-width:230px;font-size:12px;color:var(--text)}
+#slam-menu .sm-row{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+#slam-menu .sm-row:last-child{margin-bottom:0}
+#slam-menu .sm-row > span:first-child{flex:0 0 70px;color:var(--muted)}
+#slam-menu input[type=range]{flex:1;accent-color:var(--accent)}
+#tool-move{display:inline-flex;align-items:center;gap:5px}
+#tool-move.locked{color:#f59e0b;border-color:rgba(245,158,11,.5)}
+#tool-move.unlocked{color:#22c55e;background:rgba(34,197,94,.14);border-color:rgba(34,197,94,.45)}
+#unlock-overlay{position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:9996;display:none;align-items:center;justify-content:center}
+#unlock-overlay.open{display:flex}
+#unlock-box{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:22px 24px;width:360px;max-width:92vw;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+#unlock-box h3{font-size:15px;font-weight:700;margin:0 0 6px}
+#unlock-box p{color:var(--muted);font-size:12px;margin:0 0 12px;line-height:1.5}
+#unlock-pass{width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:8px;color:var(--text);padding:8px 12px;font-size:14px;outline:none;box-sizing:border-box}
+#unlock-err{color:var(--danger);font-size:12px;min-height:16px;margin-top:6px}
 .tb-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 32px; min-width: 32px; font-size: 12.5px; }
 .tb-btn svg, .tool-btn svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 #map-select { height: 32px; }
@@ -2024,20 +2047,8 @@ select option { background: var(--pop-bg) !important; color: var(--text-heading)
     <button class="tb-btn" id="btn-junction-menu" title="Công cụ junction (bảng rẽ): tự tạo bảng rẽ / kiểm tra junction">⤵ Junction ▾</button>
   </div>
   <div class="tb-sep"></div>
-  <label style="display:flex;align-items:center;gap:5px;cursor:pointer;color:var(--muted);font-size:12px">
-    <input type="checkbox" id="snap-grid" style="accent-color:var(--accent)"/> Snap grid
-  </label>
-  <button class="tb-btn" id="btn-slam-toggle" title="Bật/tắt ảnh nền map"
-    onclick="_toggleSlamBg()" style="display:none">🗺 Ảnh nền</button>
-  <span id="slam-opacity-wrap" style="display:none;align-items:center;gap:4px;color:var(--muted);font-size:11px">
-    <span>Mờ:</span>
-    <input type="range" min="0.05" max="1" step="0.05" value="0.35"
-      style="width:70px;accent-color:var(--accent)"
-      oninput="_setSlamOpacity(this.value)"/>
-  </span>
-  <div class="tb-sep"></div>
-  <button class="tb-btn" onclick="_rotateWorld(-90)" title="Xoay ngược chiều kim đồng hồ 90°">↺ 90°</button>
-  <button class="tb-btn" onclick="_rotateWorld(90)" title="Xoay theo chiều kim đồng hồ 90°">↻ 90°</button>
+  <button class="tb-btn" id="btn-slam-toggle" title="Ảnh nền, độ mờ, cỡ node" style="display:none">Ảnh nền ▾</button>
+  <button class="tb-btn locked" id="tool-move" title="Bản đồ SLAM: vị trí node/cạnh đang KHÓA. Bấm để mở khóa (cần mật khẩu)" style="display:none"></button>
   </div>
   <button class="tb-btn danger" id="btn-clear" title="Xóa toàn bộ" style="flex-shrink:0" data-i18n="btn_clear">🗑 Xóa hết</button>
   <button class="tb-btn success" id="btn-save" title="Lưu bản đồ (Ctrl+S)" style="flex-shrink:0" data-i18n="btn_save">💾 Lưu</button>
@@ -2161,13 +2172,6 @@ select option { background: var(--pop-bg) !important; color: var(--text-heading)
           <select id="pn-turn-allowed" style="font-size:11px">
             <option value="yes">✓ Cho phép quay tại node này</option>
             <option value="no">✗ Không cho phép quay</option>
-          </select>
-        </div>
-        <div class="field" style="margin-bottom:0">
-          <label style="font-size:11px">LIDAR vật cản</label>
-          <select id="pn-lidar-off" style="font-size:11px">
-            <option value="no">🟢 Bật — Bình thường</option>
-            <option value="yes">🔴 Tắt — Vô hiệu hóa khi qua node này</option>
           </select>
         </div>
         <div style="border-top:1px solid rgba(249,115,22,.25);margin-top:8px;padding-top:8px">
@@ -2506,12 +2510,25 @@ select option { background: var(--pop-bg) !important; color: var(--text-heading)
           <option value="WAIT">WAIT — Chờ tín hiệu</option>
         </select>
       </div>
-      <div class="field"><label data-i18n="max_speed">Tốc độ tối đa (m/s)</label><input id="pn-speed" type="number" min="0.1" max="3" step="0.1" value="0.5"/></div>
+      <div class="field">
+        <label>LIDAR vật cản</label>
+        <select id="pn-lidar-off" style="font-size:11px">
+          <option value="no">🟢 Bật — Bình thường</option>
+          <option value="yes">🔴 Tắt — Vô hiệu hóa khi qua node này</option>
+        </select>
+      </div>
+      <div class="field" id="pn-speed-field"><label data-i18n="max_speed">Tốc độ tối đa (m/s)</label><input id="pn-speed" type="number" min="0.1" max="3" step="0.1" value="0.5"/></div>
       <div class="field"><label data-i18n="coords">Tọa độ (X, Y)</label>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
           <input id="pn-x" type="number" step="1" placeholder="X"/>
           <input id="pn-y" type="number" step="1" placeholder="Y"/>
         </div>
+      </div>
+      <!-- Tốc độ + LIDAR của TỪNG cạnh nối với node này — sửa ngay tại đây, bấm "Áp dụng" để lưu cùng node -->
+      <div class="field" id="pn-edges-wrap" style="display:none;border-left:3px solid #38bdf8;padding-left:8px">
+        <label style="color:#38bdf8">🔗 Cạnh nối với node này</label>
+        <div id="pn-edges-list" style="display:grid;grid-template-columns:1fr 1.4fr;gap:4px 6px;align-items:center;margin-top:4px"></div>
+        <div style="font-size:10px;color:var(--muted);margin-top:4px">LIDAR (và tốc độ chiều đi, với node Line) của từng cạnh. Tốc độ SLAM, chiều về, bề rộng, khoảng cách: chọn cạnh đó để chỉnh.</div>
       </div>
     </div>
     <div id="props-edge" style="display:none">
@@ -2536,7 +2553,7 @@ select option { background: var(--pop-bg) !important; color: var(--text-heading)
            độ vẽ trên canvas (vốn KHÔNG có nghĩa mét thật với map schematic vẽ tay,
            chỉ đúng mét khi map có ảnh nền SLAM đã hiệu chỉnh resolution). Dùng cho
            điều hướng chọn đường ngắn nhất VÀ so sánh né/chờ giao thông chính xác. -->
-      <div class="field" style="border-left:3px solid #22c55e;padding-left:8px">
+      <div class="field" id="pe-distance-field" style="border-left:3px solid #22c55e;padding-left:8px">
         <label style="color:#22c55e">📏 Khoảng cách thật (m) — ghi đè tự động</label>
         <input id="pe-distance" type="number" min="0" step="0.1" placeholder="Để trống = tự tính theo toạ độ vẽ"/>
         <div style="font-size:10px;color:var(--muted);margin-top:3px">
@@ -2601,6 +2618,11 @@ select option { background: var(--pop-bg) !important; color: var(--text-heading)
 </div>
 
 <!-- ── CONTEXT MENU ── -->
+<div id="slam-menu">
+  <div class="sm-row"><span>Ảnh nền</span><label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" id="slam-show" checked style="accent-color:var(--accent)"/> Hiện ảnh nền</label></div>
+  <div class="sm-row"><span>Độ mờ</span><input type="range" id="slam-opacity" min="0.05" max="1" step="0.05" value="0.35"/></div>
+  <div class="sm-row"><span>Cỡ node</span><input type="range" id="slam-nodek" min="0.25" max="1.2" step="0.05" value="0.5"/></div>
+</div>
 <div id="junction-menu">
   <div class="ctx-item" id="btn-auto-turn" title="Tự tạo bảng rẽ (Junction Turn Map) từ hình học bản đồ cho các node đang chọn (không chọn = cả bản đồ). Có xem trước, không ghi đè phần đã nhập tay.">⤵ Tự tạo bảng rẽ</div>
   <div class="ctx-item" id="btn-check-turn" title="Tô viền đỏ các nút giao / góc cua còn thiếu bảng rẽ, viền vàng các ca góc mơ hồ cần xem lại.">🔍 Kiểm tra junction</div>
@@ -2627,6 +2649,20 @@ select option { background: var(--pop-bg) !important; color: var(--text-heading)
     <div class="modal-btns">
       <button class="props-btn" id="modal-cancel" data-i18n="modal_cancel">Hủy</button>
       <button class="props-btn danger" id="modal-confirm">Xác nhận</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── MỞ KHÓA DI CHUYỂN NODE/CẠNH (bản đồ SLAM) ── -->
+<div id="unlock-overlay">
+  <div id="unlock-box">
+    <h3>🔓 Cho phép di chuyển node / cạnh</h3>
+    <p>Bản đồ SLAM chạy theo tọa độ thật: dời node hoặc kéo cạnh dù rất ít cũng làm xe đi sai. Nhập mật khẩu để mở khóa trong 10 phút (tự khóa lại khi tải bản đồ khác hoặc sau khi lưu).</p>
+    <input id="unlock-pass" type="password" placeholder="Mật khẩu" autocomplete="current-password"/>
+    <div id="unlock-err"></div>
+    <div class="modal-btns" style="margin-top:10px">
+      <button id="unlock-cancel" class="props-btn" type="button">Hủy</button>
+      <button id="unlock-ok" class="props-btn primary" type="button">Mở khóa</button>
     </div>
   </div>
 </div>
@@ -2816,6 +2852,10 @@ let undoStack = [], redoStack = [];
 let activeTool = 'select';
 let zoom = 1, panX = 0, panY = 0;
 let isDragging = false, isPanning = false;
+// ── Khóa di chuyển node/cạnh trên bản đồ có ảnh nền SLAM (tọa độ thật) + cỡ node ──
+let _moveUntil = 0, _moveTimer = null, _lockAttempt = null, _lockHintAt = 0;
+let _slamNodeK = (()=>{ try{ const v = parseFloat(localStorage.getItem('mapSlamNodeK')); return (v>=0.25 && v<=1.2) ? v : 0.5; }catch(e){ return 0.5; } })();
+const UNLOCK_USER = 'admin';   // tài khoản đăng nhập duy nhất của hệ thống (xem /auth/login)
 let dragNodeId = null, dragOffX = 0, dragOffY = 0;
 let edgeSrc = null;
 let bzSrc = null; // bezier tool: chờ node đích
@@ -3532,18 +3572,18 @@ function renderEdges(){
     if(isBez){
       const ts = { x: e.cp1.x - na.x, y: e.cp1.y - na.y };
       const ls = Math.sqrt(ts.x*ts.x + ts.y*ts.y) || 1;
-      sx = na.x + (ts.x/ls)*(NODE_R+3);  sy = na.y + (ts.y/ls)*(NODE_R+3);
+      sx = na.x + (ts.x/ls)*(_nr()+3);  sy = na.y + (ts.y/ls)*(_nr()+3);
       const te = { x: nb.x - e.cp2.x, y: nb.y - e.cp2.y };
       const le = Math.sqrt(te.x*te.x + te.y*te.y) || 1;
-      ex = nb.x - (te.x/le)*(NODE_R+3);  ey = nb.y - (te.y/le)*(NODE_R+3);
+      ex = nb.x - (te.x/le)*(_nr()+3);  ey = nb.y - (te.y/le)*(_nr()+3);
     } else {
-      sx = na.x + ux*(NODE_R+3);  sy = na.y + uy*(NODE_R+3);
-      ex = nb.x - ux*(NODE_R+3);  ey = nb.y - uy*(NODE_R+3);
+      sx = na.x + ux*(_nr()+3);  sy = na.y + uy*(_nr()+3);
+      ex = nb.x - ux*(_nr()+3);  ey = nb.y - uy*(_nr()+3);
     }
     const laneLen = Math.sqrt((ex-sx)**2+(ey-sy)**2);
-    if(laneLen < 8) continue;
+    if(laneLen < (_nk()<1 ? 3 : 8)) continue;
 
-    const LANE_W = 9;
+    const LANE_W = _nk()<1 ? 6 : 9;   // bản đồ SLAM: cạnh mảnh hơn cho khỏi che ảnh
     const col = sel ? '#f59e0b' : '#3b82f6';
     const isBlocked = e.direction === 'blocked';
 
@@ -3710,7 +3750,7 @@ function renderEdges(){
       }
     }
 
-    if(e.speed && e.speed !== 0.5){
+    if(false){   // nhãn tốc độ trên cạnh đã bỏ: bấm vào cạnh để xem tốc độ
       const mx=(sx+ex)/2, my=(sy+ey)/2;
       // perp offset so label sits above the lane
       const lx = mx - uy*(LANE_W*0.9), ly = my + ux*(LANE_W*0.9);
@@ -3749,7 +3789,8 @@ function renderEdges(){
       if(activeTool==='select'){ toggleSelEdge(_eid, ev); }
       // Cho phép drag bezier ở cả select và bezier mode
       if(_isBez && activeTool!=='node' && activeTool!=='edge' && activeTool!=='delete'){
-        dragEdgeId = _eid;
+        if(_posLocked()) _lockAttempt = {x:ev.clientX, y:ev.clientY};
+        else dragEdgeId = _eid;
       }
     });
     hit.addEventListener('contextmenu', ev=>{
@@ -3784,7 +3825,7 @@ function renderNodes(){
 
     const g = document.createElementNS('http://www.w3.org/2000/svg','g');
     g.setAttribute('data-nid', id);
-    g.setAttribute('transform', `translate(${n.x},${n.y})`);
+    g.setAttribute('transform', `translate(${n.x},${n.y})` + (_nk()!==1 ? ` scale(${_nk()})` : ''));
     g.style.cursor = activeTool==='edge' ? 'crosshair' : 'grab';
 
     const R = NODE_R;
@@ -3927,6 +3968,7 @@ function onNodeMouseDown(ev, id){
       if(!ev.shiftKey){ selNodes.clear(); selEdges.clear(); }
       selNodes.add(id);
     }
+    if(_posLocked()){ dragNodeId = null; isDragging = false; _lockAttempt = {x:ev.clientX, y:ev.clientY}; updateProps(); renderAll(); return; }
     dragNodeId = id;
     const p = worldPt(ev.clientX,ev.clientY);
     const n = state.nodes[id];
@@ -4038,6 +4080,7 @@ svg.addEventListener('mousedown', ev=>{
 });
 
 svg.addEventListener('mousemove', ev=>{
+  if(_lockAttempt && Math.hypot(ev.clientX-_lockAttempt.x, ev.clientY-_lockAttempt.y) > 5){ _lockAttempt = null; _lockHint(); }
   const p = worldPt(ev.clientX,ev.clientY);
   document.getElementById('sb-pos').textContent = `x: ${Math.round(p.x)}  y: ${Math.round(p.y)}`;
 
@@ -4103,6 +4146,7 @@ svg.addEventListener('mousemove', ev=>{
 });
 
 svg.addEventListener('mouseup', ev=>{
+  _lockAttempt = null;
   if(isPanning){ isPanning=false; wrap.style.cursor = activeTool==='pan'?'grab':'default'; return; }
   if(dragEdgeId){ saveSnapshot(); dragEdgeId=null; renderAll(); return; }
   if(isDragging && dragNodeId){ saveSnapshot(); isDragging=false; dragNodeId=null; renderAll(); return; }
@@ -4188,6 +4232,36 @@ function _parseTypeDirs(raw){
   });
   return out;
 }
+// ── Danh sách cạnh nối với node đang chọn: sửa LIDAR từng cạnh ngay trong ô thuộc tính node ──
+// Cạnh thuộc node SLAM (agvCompat slam_qr) — khoảng cách luôn tự tính từ tọa độ thực
+function _edgeIsSlam(e){ const n = e && state.nodes[e.src]; return !!n && (n.agvCompat||'slam_qr') === 'slam_qr'; }
+function _renderNodeEdges(nodeId){
+  const wrap = document.getElementById('pn-edges-wrap'), list = document.getElementById('pn-edges-list');
+  if(!wrap || !list) return;
+  const es = state.edges.filter(e=>e.src===nodeId || e.dst===nodeId);
+  wrap.style.display = es.length ? '' : 'none';
+  const opt = (v, t, cur) => `<option value="${v}"${cur===v?' selected':''}>${t}</option>`;
+  const nodeIsSlam = ((state.nodes[nodeId]||{}).agvCompat||'slam_qr') === 'slam_qr';
+  list.style.gridTemplateColumns = nodeIsSlam ? '1fr 1.4fr' : '1fr 62px 1.25fr';
+  list.innerHTML = es.map(e=>{
+    const arrow = e.direction==='both' ? '↔' : (e.direction==='backward' ? '←' : (e.direction==='blocked' ? '✕' : '→'));
+    const cur = e.lidarOff || 'none';
+    const spd = nodeIsSlam ? '' : `<input type="number" class="pn-edge-speed" data-eid="${e.id}" min="0" max="3" step="0.1" value="${e.speed||0.5}" title="Tốc độ chiều đi (m/s)" style="font-size:11px;padding:3px 5px"/>`;
+    return `<span style="font-size:11px" title="Cạnh ${e.src} → ${e.dst}">${e.src} ${arrow} ${e.dst}</span>` + spd
+      + `<select class="pn-edge-lidar" data-eid="${e.id}" style="font-size:11px;padding:3px 4px" title="LIDAR vật cản">`
+      + opt('none','🟢 Bật',cur) + opt('fwd','🔴 Tắt chiều tiến',cur) + opt('bwd','🔴 Tắt chiều lùi',cur) + opt('both','🔴 Tắt 2 chiều',cur) + `</select>`;
+  }).join('');
+}
+function _applyNodeEdges(){
+  document.querySelectorAll('#pn-edges-list .pn-edge-speed').forEach(inp=>{
+    const e = state.edges.find(x=>x.id===inp.dataset.eid); if(!e) return;
+    const v = parseFloat(inp.value); if(!isNaN(v) && v > 0) e.speed = v;
+  });
+  document.querySelectorAll('#pn-edges-list .pn-edge-lidar').forEach(sel=>{
+    const e = state.edges.find(x=>x.id===sel.dataset.eid); if(e) e.lidarOff = sel.value || 'none';
+  });
+}
+
 function updateProps(){
   const pEmpty=document.getElementById('props-empty');
   const pNode=document.getElementById('props-node');
@@ -4225,7 +4299,10 @@ function updateProps(){
     if(trailerRoleEl) trailerRoleEl.value = n.trailerRole || 'none';
     onNodeTypeChange();
     document.getElementById('pn-speed').value=n.speed||0.5;
+    const spF = document.getElementById('pn-speed-field'); if(spF) spF.style.display = (compat==='slam_qr') ? 'none' : '';   // node SLAM: tốc độ chỉ cài ở cạnh
+    _renderNodeEdges(id);
     document.getElementById('pn-x').value=Math.round(n.x);
+    _refreshMoveBtn();
     document.getElementById('pn-y').value=Math.round(n.y);
     // Load turn config
     document.getElementById('pn-fwd-turn').value      = n.fwdTurn      || 'none';
@@ -4282,6 +4359,8 @@ function updateProps(){
     document.getElementById('pe-speed-bwd').value= (e.speedBwd!=null) ? e.speedBwd : '';
     document.getElementById('pe-width').value    = e.width||0.95;
     document.getElementById('pe-distance').value = (e.distanceOverride!=null) ? e.distanceOverride : '';
+    // Cạnh SLAM: khoảng cách luôn tự tính từ tọa độ thực → không cần nhập
+    const _dF = document.getElementById('pe-distance-field'); if(_dF) _dF.style.display = _edgeIsSlam(e) ? 'none' : '';
     document.getElementById('pe-lidar-off').value= e.lidarOff||'none';
     _initTypeDirSelects();
     ['carry','tow','trailer'].forEach(t => {
@@ -4354,7 +4433,8 @@ document.getElementById('btn-apply').onclick = ()=>{
     n.team = (_showTeamNum && _teamVal) ? parseInt(_teamVal,10) : null;
     n.teamAgvType = document.getElementById('pn-team-agv-type')?.value || 'none';
     n.trailerRole = document.getElementById('pn-trailer-role')?.value || 'none';
-    n.speed  = parseFloat(document.getElementById('pn-speed').value)||0.5;
+    if((n.agvCompat||'slam_qr')!=='slam_qr') n.speed = parseFloat(document.getElementById('pn-speed').value)||0.5;
+    _applyNodeEdges();
     // Lưu cấu hình rẽ (chỉ có ý nghĩa với RFID/both)
     n.fwdTurn     = document.getElementById('pn-fwd-turn').value      || 'none';
     n.bwdTurn     = document.getElementById('pn-bwd-turn').value      || 'none';
@@ -4383,7 +4463,7 @@ document.getElementById('btn-apply').onclick = ()=>{
     n.turnMap       = Object.assign({}, currentNodeTurnMap);
     const nx = parseFloat(document.getElementById('pn-x').value);
     const ny = parseFloat(document.getElementById('pn-y').value);
-    if(!isNaN(nx)) n.x=nx; if(!isNaN(ny)) n.y=ny;
+    if(!_posLocked()){ if(!isNaN(nx)) n.x=nx; if(!isNaN(ny)) n.y=ny; }
     renderAll(); updateProps(); toast('Đã cập nhật node','success');
   } else if(selEdges.size===1){
     const eid=[...selEdges][0], e=state.edges.find(x=>x.id===eid); if(!e) return;
@@ -4394,7 +4474,7 @@ document.getElementById('btn-apply').onclick = ()=>{
     e.speedBwd  = (_peSpdBwd!=null && _peSpdBwd!=='') ? (parseFloat(_peSpdBwd)||null) : null;
     e.width     = parseFloat(document.getElementById('pe-width').value)||0.95;
     const _peDist = document.getElementById('pe-distance').value;
-    e.distanceOverride = (_peDist!=null && _peDist!=='' && parseFloat(_peDist) > 0)
+    if(!_edgeIsSlam(e)) e.distanceOverride = (_peDist!=null && _peDist!=='' && parseFloat(_peDist) > 0)
       ? parseFloat(_peDist) : null;
     e.lidarOff  = document.getElementById('pe-lidar-off').value||'none';
     const _td = {};
@@ -4808,6 +4888,7 @@ function onAgvCompatChange(){
   if(turnSec) turnSec.style.display = (v==='RFID'||v==='both') ? 'block' : 'none';
   const vdaSec = document.getElementById('pn-vda-section');
   if(vdaSec) vdaSec.style.display = (v==='slam_qr'||v==='both') ? 'block' : 'none';
+  const spF2 = document.getElementById('pn-speed-field'); if(spF2) spF2.style.display = (v==='slam_qr') ? 'none' : '';
   // 'Hành động mặc định' (PICKUP/DROP...) chỉ AGV VDA5050 dùng — ẩn với node RFID thuần. Giá trị đã lưu giữ nguyên, không bị xoá.
   const daFld = document.getElementById('pn-default-action-field');
   if(daFld) daFld.style.display = (v==='RFID') ? 'none' : '';
@@ -5136,6 +5217,7 @@ document.getElementById('btn-check-turn').onclick = checkJunctions;
 // ═══════════════════════════════════════════════════
 function alignH(){
   if(selNodes.size<2) return;
+  if(_posLocked()){ _lockHint(); return; }
   const ids=[...selNodes]; saveSnapshot();
   const refY = state.nodes[ids[0]].y;   // node chọn đầu tiên làm mốc
   ids.slice(1).forEach(id=>state.nodes[id].y=snap(refY));
@@ -5143,6 +5225,7 @@ function alignH(){
 }
 function alignV(){
   if(selNodes.size<2) return;
+  if(_posLocked()){ _lockHint(); return; }
   const ids=[...selNodes]; saveSnapshot();
   const refX = state.nodes[ids[0]].x;   // node chọn đầu tiên làm mốc
   ids.slice(1).forEach(id=>state.nodes[id].x=snap(refX));
@@ -5245,7 +5328,6 @@ document.getElementById('btn-redo').onclick   = redo;
 document.getElementById('btn-fit').onclick     = fitView;
 document.getElementById('btn-zoom-in').onclick  = ()=>{ zoom=Math.min(8,zoom*1.2); applyTransform(); };
 document.getElementById('btn-zoom-out').onclick = ()=>{ zoom=Math.max(0.08,zoom/1.2); applyTransform(); };
-document.getElementById('snap-grid').onchange  = ev=>{ snapGrid=ev.target.checked; };
 document.getElementById('btn-clear').onclick   = ()=>{
   glassDelete([`Xóa toàn bộ "${curFloor().name}"?`, `Clear the whole floor "${curFloor().name}"?`],
       ['Tất cả node, cạnh và khu vực của tầng này sẽ bị xóa, các tầng khác giữ nguyên.', 'All nodes, edges and zones of this floor are deleted; other floors stay.'], {ok:['Xóa hết','Clear all']}).then(yes=>{
@@ -5476,9 +5558,10 @@ function _autoDetectPPM(rawPoints) {
 
 function _w2d(wx, wy, tr) {
   if(tr.natW > 0 && tr.resolution > 0){
-    // Flip toàn bộ quanh trục Y tâm ảnh: x = wy/res (không có natW-)
+    // Lật trái–phải quanh trục dọc giữa ảnh (x = natW − wy/res) để hiển thị ĐÚNG chiều thực tế.
+    // Ảnh nền cũng được lật cùng (xem _updateSlamBackground) nên node vẫn nằm đúng chỗ trên ảnh.
     return {
-      x: (wy - tr.originY) / tr.resolution,
+      x: tr.natW - (wy - tr.originY) / tr.resolution,
       y: (wx - tr.originX) / tr.resolution
     };
   }
@@ -5486,10 +5569,10 @@ function _w2d(wx, wy, tr) {
 }
 function _d2w(dx, dy, tr) {
   if(tr.natW > 0 && tr.resolution > 0){
-    // Inverse: dx = wy/res → wy = originY + dx*res
+    // Inverse: dx = natW − wy/res → wy = originY + (natW − dx)*res
     return {
       x: tr.originX + dy * tr.resolution,   // wx
-      y: tr.originY + dx * tr.resolution    // wy
+      y: tr.originY + (tr.natW - dx) * tr.resolution    // wy
     };
   }
   return { x: tr.originX + dx/tr.ppm, y: tr.originY + dy/tr.ppm };
@@ -5555,6 +5638,8 @@ function _updateSlamBackground(tr) {
     el.setAttribute('opacity', String(_slamBgOpacity));
     el.setAttribute('pointer-events','none');
     el.setAttribute('preserveAspectRatio','xMidYMid meet');
+    // Bản đồ có hiệu chuẩn (tọa độ thật): lật trái–phải cùng với node (xem _w2d)
+    if(tr.natW > 0 && tr.resolution > 0) el.setAttribute('transform', `translate(${natW},0) scale(-1,1)`);
 
     const world = document.getElementById('world');
     world.insertBefore(el, world.firstChild);
@@ -5566,8 +5651,7 @@ function _updateSlamBackground(tr) {
 
 function _toggleSlamBg(){
   _slamBgVisible = !_slamBgVisible;
-  const btn = document.getElementById('btn-slam-toggle');
-  if(btn) btn.style.opacity = _slamBgVisible ? '1' : '0.4';
+  const cb = document.getElementById('slam-show'); if(cb) cb.checked = _slamBgVisible;
   const el = document.getElementById('slam-bg');
   if(el) el.style.display = _slamBgVisible ? '' : 'none';
   if(_slamBgVisible && state.transform?.imagePath && !document.getElementById('slam-bg')){
@@ -5584,11 +5668,88 @@ function _setSlamOpacity(val){
 function _updateSlamToggleBtn(hasImage){
   const btn = document.getElementById('btn-slam-toggle');
   if(btn) btn.style.display = hasImage ? '' : 'none';
-  const slider = document.getElementById('slam-opacity-wrap');
-  if(slider) slider.style.display = hasImage ? '' : 'none';
+  if(!hasImage){ const m = document.getElementById('slam-menu'); if(m) m.style.display = 'none'; }
+  _refreshMoveBtn();
 }
 
+// ── Cỡ node: bản đồ có ảnh nền SLAM dùng node nhỏ hơn để không che cạnh/ảnh ──
+function _nk(){ return (state && state.transform && state.transform.imagePath) ? _slamNodeK : 1; }
+function _nr(){ return NODE_R * _nk(); }
+
+// ── Khóa di chuyển node/cạnh (chỉ khi tầng đang xem có ảnh nền SLAM = tọa độ thật) ──
+function _posLocked(){ return !!(state && state.transform && state.transform.imagePath) && Date.now() >= _moveUntil; }
+function _lockHint(){
+  const now = Date.now(); if(now - _lockHintAt < 2500) return; _lockHintAt = now;
+  toast('Vị trí node/cạnh đang KHÓA (bản đồ SLAM chạy theo tọa độ thật). Bấm nút 🔒 "Khóa vị trí" trên thanh trên và nhập mật khẩu để di chuyển.', 'error');
+}
+const _LOCK_SVG = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+const _UNLOCK_SVG = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 7.5-2"/></svg>';
+function _refreshMoveBtn(){
+  const btn = document.getElementById('tool-move'); if(!btn) return;
+  const has = !!(state && state.transform && state.transform.imagePath);
+  btn.style.display = has ? '' : 'none';
+  const locked = _posLocked();
+  btn.classList.toggle('locked', locked); btn.classList.toggle('unlocked', !locked);
+  btn.innerHTML = (locked ? _LOCK_SVG : _UNLOCK_SVG) + `<span class="sm-lbl">${locked ? 'Khóa vị trí' : 'Đã mở khóa'}</span>`;
+  btn.title = locked ? 'Bản đồ SLAM: vị trí node/cạnh đang KHÓA. Bấm để mở khóa (cần mật khẩu)'
+                     : 'Đang cho phép di chuyển node/cạnh. Bấm để khóa lại';
+  ['pn-x','pn-y'].forEach(i=>{ const el = document.getElementById(i); if(el){ el.readOnly = locked; el.title = locked ? 'Vị trí đang khóa — mở khóa bằng nút 🔒 trên thanh trên' : ''; } });
+}
+function _relockMove(){ _moveUntil = 0; clearTimeout(_moveTimer); _refreshMoveBtn(); }
+function _grantMove(){
+  _moveUntil = Date.now() + 10*60*1000;
+  clearTimeout(_moveTimer); _moveTimer = setTimeout(()=>{ _relockMove(); toast('Đã tự khóa lại vị trí node/cạnh (hết 10 phút).'); }, 10*60*1000 + 50);
+  _refreshMoveBtn();
+}
+function _askUnlock(){
+  const ov = document.getElementById('unlock-overlay'), inp = document.getElementById('unlock-pass');
+  document.getElementById('unlock-err').textContent = ''; inp.value = '';
+  ov.classList.add('open'); setTimeout(()=>inp.focus(), 30);
+}
+async function _submitUnlock(){
+  const inp = document.getElementById('unlock-pass'), err = document.getElementById('unlock-err'), ok = document.getElementById('unlock-ok');
+  const pw = inp.value; if(!pw){ err.textContent = 'Nhập mật khẩu.'; return; }
+  ok.disabled = true; err.textContent = '';
+  try{
+    // Dùng chính mật khẩu đăng nhập của hệ thống (kiểm tra ở máy chủ, không lưu mật khẩu ở trình duyệt)
+    const r = await fetch('/auth/login', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ username: UNLOCK_USER, password: pw }) });
+    const d = await r.json().catch(()=>({}));
+    if(d && d.ok){ document.getElementById('unlock-overlay').classList.remove('open'); inp.value = ''; _grantMove(); toast('Đã mở khóa: được phép di chuyển node/cạnh trong 10 phút.', 'success'); }
+    else { err.textContent = 'Sai mật khẩu.'; inp.select(); }
+  }catch(e){ err.textContent = 'Không kiểm tra được mật khẩu (mất kết nối máy chủ).'; }
+  finally{ ok.disabled = false; }
+}
+document.getElementById('tool-move').onclick = ()=>{ if(_posLocked()) _askUnlock(); else { _relockMove(); toast('Đã khóa lại vị trí node/cạnh.'); } };
+document.getElementById('unlock-cancel').onclick = ()=>document.getElementById('unlock-overlay').classList.remove('open');
+document.getElementById('unlock-ok').onclick = _submitUnlock;
+document.getElementById('unlock-pass').addEventListener('keydown', e=>{ if(e.key==='Enter') _submitUnlock(); if(e.key==='Escape') document.getElementById('unlock-overlay').classList.remove('open'); });
+
+// ── Menu ảnh nền: hiện/ẩn, độ mờ, cỡ node ──
+(function(){
+  const btn = document.getElementById('btn-slam-toggle'), menu = document.getElementById('slam-menu');
+  btn.onclick = ev=>{
+    ev.stopPropagation();
+    if(menu.style.display === 'block'){ menu.style.display = 'none'; return; }
+    const r = btn.getBoundingClientRect();
+    menu.style.left = Math.max(8, Math.min(r.left, window.innerWidth - 250)) + 'px';
+    menu.style.top = (r.bottom + 4) + 'px';
+    document.getElementById('slam-show').checked = _slamBgVisible;
+    document.getElementById('slam-opacity').value = _slamBgOpacity;
+    document.getElementById('slam-nodek').value = _slamNodeK;
+    menu.style.display = 'block';
+  };
+  document.addEventListener('mousedown', ev=>{ if(!menu.contains(ev.target) && ev.target !== btn) menu.style.display = 'none'; });
+  document.getElementById('slam-show').onchange = ()=>_toggleSlamBg();
+  document.getElementById('slam-opacity').oninput = e=>_setSlamOpacity(e.target.value);
+  document.getElementById('slam-nodek').oninput = e=>{
+    _slamNodeK = parseFloat(e.target.value) || 0.5;
+    try{ localStorage.setItem('mapSlamNodeK', String(_slamNodeK)); }catch(_){}
+    renderAll();
+  };
+})();
+
 function _rotateWorld(deg){
+  if(_posLocked()){ _lockHint(); return; }
   const ns = floorNodeList();
   if(!ns.length){ toast('Không có node để xoay','error'); return; }
 
@@ -5791,6 +5952,32 @@ async function _parseMapData(data){
       lidarOff: (b.lidar_off_dir && b.lidar_off_dir !== 'none') ? b.lidar_off_dir : (b.lidar_off ? 'both' : 'none'),
       typeDirs: _parseTypeDirs(b.type_directions) });
   }
+  // ── Bản đồ SLAM lưu mỗi đoạn hai chiều thành HAI cạnh có hướng (A→B và B→A, đều "hai chiều") → editor vẽ chồng lên nhau,
+  //    trông như cạnh bị nhân đôi. Server tự thêm cả hai chiều cho cạnh "hai chiều" nên giữ MỘT cạnh là đủ. Chỉ gộp khi cả hai
+  //    đều "hai chiều" và cùng cấu hình (tốc độ, bề rộng, lidar, hướng theo loại xe, khoảng cách nhập tay) — khác nhau thì giữ
+  //    nguyên để không mất cấu hình riêng của từng chiều.
+  let mergedPairs = 0;
+  {
+    const byId = new Map(edges.map(e=>[e.id, e]));
+    const drop = new Set();
+    // Bản đồ quét SLAM hay lệch nhẹ giữa 2 chiều (vd bề rộng 0.925 / 0.95, tốc độ 0.70 / 0.75) → coi là cùng cấu hình khi lệch ≤ 0.1
+    // và lấy giá trị an toàn hơn (chậm hơn, hẹp hơn). Lệch lớn hơn (vd bề rộng 0.3 / 0.975) là cấu hình thật → không gộp.
+    const near = (x, y) => Math.abs((x||0) - (y||0)) <= 0.1;
+    const sameCfg = (a, b) => near(a.speed, b.speed) && near(a.width, b.width) && (a.speedBwd??null)===(b.speedBwd??null)
+      && a.lidarOff===b.lidarOff && (a.distanceOverride??null)===(b.distanceOverride??null)
+      && JSON.stringify(a.typeDirs||null)===JSON.stringify(b.typeDirs||null);
+    for(const e of edges){
+      if(drop.has(e.id) || e.direction!=='both') continue;
+      const r = byId.get(`e_${e.dst}_${e.src}`);
+      if(!r || r===e || drop.has(r.id) || r.direction!=='both' || !sameCfg(e, r)) continue;
+      const keep = (!e.cp1 && r.cp1) ? r : e;   // giữ cạnh cong nếu có, còn lại giữ cạnh gặp trước
+      const gone = keep === e ? r : e;
+      keep.speed = Math.min(e.speed, r.speed); keep.width = Math.min(e.width, r.width);
+      drop.add(gone.id);
+      mergedPairs++;
+    }
+    if(drop.size){ for(let i=edges.length-1; i>=0; i--) if(drop.has(edges[i].id)) edges.splice(i, 1); }
+  }
   // ── Cabin thang DÙNG CHUNG: DB chỉ có 1 node (1 thẻ RFID) nối node chờ của nhiều tầng. Editor vẽ theo từng tầng
   //    nên tách thành "mặt" cabin trên mỗi tầng (id "<thẻ>@<tầng>", cabinTag=<thẻ>); lúc lưu gộp lại (xem _mergeCabinFacets).
   for(const id of Object.keys(nodes)){
@@ -5821,7 +6008,7 @@ async function _parseMapData(data){
   const elevators = (Array.isArray(data.elevators) ? data.elevators : [])
     .map(e=>({ id:String(e.id), name:e.name || String(e.id), note:e.note || '' }));
   const zones = window.zonesFromServer ? zonesFromServer(data.zones, trOf, floorIdOf) : [];
-  return { floors, nodes, edges, nextId, elevators, zones };
+  return { floors, nodes, edges, nextId, elevators, zones, mergedPairs };
 }
 
 async function loadMap(mapId){
@@ -5836,6 +6023,7 @@ async function loadMap(mapId){
     _overlayFlipCX = null;
     state = { mapId, nodes:parsed.nodes, edges:parsed.edges, zones:parsed.zones, nextId:parsed.nextId,
               floors:parsed.floors, elevators:parsed.elevators, activeFloor:parsed.floors[0].id, transform:parsed.floors[0].transform };
+    _relockMove();   // tải bản đồ khác → khóa lại vị trí
 
     // ── Hiển thị ảnh SLAM (server-side flip = giống AgvMap CSS scale(-1,1)) ─
     _updateSlamBackground(state.transform);
@@ -5844,7 +6032,7 @@ async function loadMap(mapId){
     mapChanged=false; document.getElementById('sb-map').textContent=`Đã tải: ${data.name}`;
     undoStack=[]; redoStack=[]; selNodes.clear(); selEdges.clear();
 
-    toast(`Đã tải: ${data.name} · ${state.floors.length} tầng`, 'success');
+    toast(`Đã tải: ${data.name} · ${state.floors.length} tầng` + (parsed.mergedPairs ? ` · gộp ${parsed.mergedPairs} cặp cạnh hai chiều bị trùng (lưu lại để áp dụng)` : ''), 'success');
     renderFloorTabs();
     renderAll(); updateProps();
     setTimeout(fitView, 80);
@@ -6030,8 +6218,17 @@ async function _doSaveMap(name){
     // tiên hơn khoảng cách tự tính theo toạ độ vẽ — tránh mỗi lần lưu map lại
     // ghi đè mất số đo thật chỉ vì node bị kéo lệch nhẹ. Chỉ dùng dist tự tính
     // làm mặc định cho cạnh CHƯA TỪNG nhập tay (distanceOverride null).
-    const distAuto = ns&&nd ? Math.round(Math.sqrt((we.x-ws.x)**2+(we.y-ws.y)**2)*100)/100 : 0;
-    const _distManual = (e.distanceOverride!=null);
+    let distAuto = ns&&nd ? Math.round(Math.sqrt((we.x-ws.x)**2+(we.y-ws.y)**2)*100)/100 : 0;
+    const _slamEdge = _edgeIsSlam(e);
+    if(_slamEdge && ns && nd && e.cp1 && e.cp2){
+      // Cạnh SLAM cong: dùng chiều dài đường cong thật (không phải dây cung)
+      const c1=_d2w(e.cp1.x,e.cp1.y,etr), c2=_d2w(e.cp2.x,e.cp2.y,etr); let L=0, pv=ws;
+      for(let i=1;i<=32;i++){ const t=i/32, m=1-t;
+        const q={x:m*m*m*ws.x+3*m*m*t*c1.x+3*m*t*t*c2.x+t*t*t*we.x, y:m*m*m*ws.y+3*m*m*t*c1.y+3*m*t*t*c2.y+t*t*t*we.y};
+        L+=Math.hypot(q.x-pv.x,q.y-pv.y); pv=q; }
+      distAuto = Math.round(L*100)/100;
+    }
+    const _distManual = !_slamEdge && (e.distanceOverride!=null);   // SLAM: bỏ qua số nhập tay cũ, luôn tự tính
     const dist = _distManual ? e.distanceOverride : distAuto;
     if(e.cp1 && e.cp2){
       // Bezier edge → robot_benziers (dùng array format để server đọc đúng)
@@ -6086,6 +6283,7 @@ async function _doSaveMap(name){
     const res=await r.json();
     const savedId=res.map_id||mapId;
     state.mapId=savedId;
+    _relockMove();   // lưu xong → khóa lại vị trí
     state.floors.forEach(f=>{ f.transform.pendingImage = null; });   // ảnh đã lên server
     mapChanged=false;
     document.getElementById('sb-map').textContent=`Đã lưu: ${name}`;
@@ -7261,7 +7459,7 @@ setTimeout(()=>{ panX=wrap.clientWidth/2; panY=wrap.clientHeight/2; applyTransfo
 </script>
 <script src="/app/glass_i18n.js"></script>
 <script src="/app/glass_lang.js"></script>
-<script>/* TOTO: cho trợ lý biết đang chọn mấy node/đường (chỉ đọc) để chỉ đúng ô trong bảng thuộc tính */window.TMA_UI = () => ({ nodes: selNodes.size, edges: selEdges.size });</script>
+<script>/* TOT: cho trợ lý biết đang chọn mấy node/đường (chỉ đọc) để chỉ đúng ô trong bảng thuộc tính */window.TMA_UI = () => ({ nodes: selNodes.size, edges: selEdges.size });</script>
 <script src="/app/assistant.js"></script>
 </body>
 </html>

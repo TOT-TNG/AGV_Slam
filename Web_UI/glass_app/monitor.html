@@ -1767,11 +1767,11 @@ function _updateAgvPopLive(){
     (a.ip?row('IP',_popEsc(a.ip)):'')+
     (al?`<div style="margin-top:5px;padding:4px 6px;border-radius:5px;background:rgba(239,68,68,.12);color:#fca5a5">⚠ ${_popEsc(al.message)}${al.elapsed_sec!=null?` (${Math.round(al.elapsed_sec)}s)`:''}</div>`:'');
 }
-// Nút "Hỏi TOTO về lỗi này" trên thẻ cảnh báo: mở khung chat TOTO và nhờ chẩn đoán xe (TOTO chỉ đọc dữ liệu rồi giải thích)
+// Nút "Hỏi TOT về lỗi này" trên thẻ cảnh báo: mở khung chat TOT và nhờ chẩn đoán xe (TOT chỉ đọc dữ liệu rồi giải thích)
 function _askTotoBtn(id){
   if(!window.TOTO_ASK) return '';
   const en=(localStorage.getItem('glassLang')||'vi')==='en';
-  return `<button type="button" onclick="event.stopPropagation();totoAskAlert('${String(id).replace(/[^A-Za-z0-9_-]/g,'')}')" style="margin-left:auto;flex:none;border:1px solid rgba(252,165,165,.5);background:transparent;color:#fca5a5;border-radius:999px;padding:1px 8px;font-size:10px;cursor:pointer">${en?'Ask TOTO':'Hỏi TOTO'}</button>`;
+  return `<button type="button" onclick="event.stopPropagation();totoAskAlert('${String(id).replace(/[^A-Za-z0-9_-]/g,'')}')" style="margin-left:auto;flex:none;border:1px solid rgba(252,165,165,.5);background:transparent;color:#fca5a5;border-radius:999px;padding:1px 8px;font-size:10px;cursor:pointer">${en?'Ask TOT':'Hỏi TOT'}</button>`;
 }
 function totoAskAlert(id){
   const a=(typeof agvs!=='undefined'&&agvs||[]).find(x=>x.agv_id===id)||{};
@@ -2127,7 +2127,8 @@ function worldToPixel(wx,wy){
   if(isSchematic) return {x:wx, y:wy};
   const pxRel=(wx-originX)/resolution;
   const pyRel=(wy-originY)/resolution;
-  return {x:pyRel, y:pxRel};
+  // Lật trái–phải quanh trục dọc giữa ảnh để đúng chiều thực tế (ảnh nền lật cùng, xem renderMapSingle)
+  return {x:(mapImgUrl&&imgNatW>1)?imgNatW-pyRel:pyRel, y:pxRel};
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -2544,6 +2545,7 @@ function renderMapSingle(){
     imgEl.setAttribute('width',imgNatW); imgEl.setAttribute('height',imgNatH);
     imgEl.setAttribute('opacity','0.55');
     imgEl.setAttribute('pointer-events','none');
+    if(!isSchematic) imgEl.setAttribute('transform',`translate(${imgNatW},0) scale(-1,1)`);
     g.appendChild(imgEl);
   }
 

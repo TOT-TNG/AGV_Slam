@@ -459,7 +459,34 @@
 "Broker từ chối: sai user/password hoặc không được phép": "Broker refused: wrong user/password or not allowed",
 "Không đọc được cấu hình factory từ server (server cũ chưa restart?)": "Could not read the factory setting from the server (old server not restarted?)",
 "Server mô phỏng không được đổi cấu hình broker (file dùng chung với server thật)": "The simulation server cannot change the broker setting (file shared with the real server)",
-"Server mô phỏng không được đổi factory (file dùng chung với server thật)": "The simulation server cannot change the factory (file shared with the real server)"
+"Server mô phỏng không được đổi factory (file dùng chung với server thật)": "The simulation server cannot change the factory (file shared with the real server)",
+"LIDAR vật cản": "LIDAR obstacle detection",
+"🔗 Cạnh nối với node này": "🔗 Edges connected to this node",
+"Tốc độ chiều đi (m/s) và LIDAR của từng cạnh. Tốc độ chiều về, bề rộng, khoảng cách: chọn cạnh đó để chỉnh.": "Forward speed (m/s) and LIDAR of each edge. For return speed, width and distance, select that edge.",
+"🟢 Bật": "🟢 On",
+"🔴 Tắt chiều tiến": "🔴 Off, forward",
+"🔴 Tắt chiều lùi": "🔴 Off, backward",
+"🔴 Tắt 2 chiều": "🔴 Off, both ways",
+"Ảnh nền": "Background",
+"Hiện ảnh nền": "Show background",
+"Độ mờ": "Opacity",
+"Cỡ node": "Node size",
+"Khóa vị trí": "Lock position",
+"Đã mở khóa": "Unlocked",
+"🔓 Cho phép di chuyển node / cạnh": "🔓 Allow moving nodes / edges",
+"Bản đồ SLAM chạy theo tọa độ thật: dời node hoặc kéo cạnh dù rất ít cũng làm xe đi sai. Nhập mật khẩu để mở khóa trong 10 phút (tự khóa lại khi tải bản đồ khác hoặc sau khi lưu).": "A SLAM map runs on real coordinates: moving a node or dragging an edge even slightly makes the vehicle drive wrong. Enter the password to unlock for 10 minutes (it locks again when another map is loaded or after saving).",
+"Mật khẩu": "Password",
+"Mở khóa": "Unlock",
+"Sai mật khẩu.": "Wrong password.",
+"Nhập mật khẩu.": "Enter the password.",
+"Không kiểm tra được mật khẩu (mất kết nối máy chủ).": "Could not check the password (server unreachable).",
+"Đã mở khóa: được phép di chuyển node/cạnh trong 10 phút.": "Unlocked: you may move nodes/edges for 10 minutes.",
+"Đã khóa lại vị trí node/cạnh.": "Node/edge positions locked again.",
+"Đã tự khóa lại vị trí node/cạnh (hết 10 phút).": "Node/edge positions locked again automatically (10 minutes elapsed).",
+"Vị trí node/cạnh đang KHÓA (bản đồ SLAM chạy theo tọa độ thật). Bấm nút 🔒 \"Khóa vị trí\" trên thanh trên và nhập mật khẩu để di chuyển.": "Node/edge positions are LOCKED (a SLAM map runs on real coordinates). Click the 🔒 \"Lock position\" button in the top bar and enter the password to move them.",
+"Bản đồ SLAM: vị trí node/cạnh đang KHÓA. Bấm để mở khóa (cần mật khẩu)": "SLAM map: node/edge positions are LOCKED. Click to unlock (password needed)",
+"Đang cho phép di chuyển node/cạnh. Bấm để khóa lại": "Moving nodes/edges is allowed. Click to lock again",
+"Ảnh nền, độ mờ, cỡ node": "Background, opacity, node size"
 };
   var RULES = [
 [
@@ -658,7 +685,15 @@
   };
   ['confirm', 'alert', 'prompt'].forEach(function (name) {
     var real = window[name].bind(window);
-    window[name] = function (text, value) { return real(window.glassI18n.t(text), value); };
+    // Chuyển TOÀN BỘ đối số cho hàm gốc: trang map.html/monitor.html/elevator.html tự định nghĩa confirm(tiêu đề, nội dung, hàm_gọi_lại)
+    // — trước đây bản bọc chỉ giữ 2 đối số nên hàm gọi lại bị mất ("cb is not a function"), hộp "Thay đổi chưa lưu sẽ mất → Xác nhận" không làm gì.
+    window[name] = function () {
+      var a = Array.prototype.slice.call(arguments);
+      if (typeof a[0] === 'string') a[0] = window.glassI18n.t(a[0]);
+      // confirm kiểu hộp tự vẽ (có hàm gọi lại): đối số 2 là nội dung hiển thị → dịch luôn; hàm gốc của trình duyệt thì đối số 2 không có nghĩa
+      if (name === 'confirm' && a.length >= 3 && typeof a[1] === 'string') a[1] = window.glassI18n.t(a[1]);
+      return real.apply(window, a);
+    };
   });
   new MutationObserver(function (list) {
     list.forEach(function (m) {
