@@ -2808,7 +2808,7 @@ loadList();
       const now = (await (await fetch(`${API_}/api/config/mqtt-mode`)).json()).mode || 'local';
       const next = now === 'local' ? 'cloud' : 'local';
       if (!confirm(s('settings.broker.confirm').replace('{mode}', next.toUpperCase()))) return;
-      const r = await fetch(`${API_}/api/config/mqtt-mode`, { method: 'POST', body: JSON.stringify({ mode: next }) });
+      const r = await fetch(`${API_}/api/config/mqtt-mode`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: next }) });
       if (!r.ok) { const d = (await r.json()).detail || r.status; say('bk-switch-result', false, () => `✗ ${s('settings.broker.error')}: ${server(d)}`); return; }
       say('bk-switch-result', true, () => `✓ ${s('settings.broker.switched')} ${next.toUpperCase()}`);
       await refreshMode();
@@ -2818,7 +2818,7 @@ loadList();
   const form = () => ({ host: node('bk-host').value.trim(), port: Number(node('bk-port').value) || 0, user: node('bk-user').value.trim(), password: node('bk-pass').value || null });
   async function localAction(test) {
     try {
-      const r = await fetch(`${API_}/api/config/mqtt-local${test ? '/test' : ''}`, { method: 'POST', body: JSON.stringify(form()) });
+      const r = await fetch(`${API_}/api/config/mqtt-local${test ? '/test' : ''}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(form()) });
       const d = await r.json();
       if (!r.ok) { say('bk-local-result', false, () => `✗ ${s('settings.broker.error')}: ${server(d.detail || r.status)}`); return; }
       if (test) say('bk-local-result', !!d.ok, () => (d.ok ? '✓ ' : '✗ ') + server(d.detail || ''));
@@ -2851,7 +2851,7 @@ loadList();
   }
   node('fac-save').addEventListener('click', (e) => busy(e.currentTarget, async () => {
     try {
-      const r = await fetch(`${API_}/api/config/factory`, { method: 'POST', body: JSON.stringify({ factory: node('fac-input').value.trim(), apply_agvs: node('fac-apply').checked }) });
+      const r = await fetch(`${API_}/api/config/factory`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ factory: node('fac-input').value.trim(), apply_agvs: node('fac-apply').checked }) });
       const d = await r.json();
       if (!r.ok) say('fac-result', false, () => `✗ ${server(d.detail || r.status)}`);
       else { say('fac-result', true, () => s('fac_done')(d)); await readFactory(); }
