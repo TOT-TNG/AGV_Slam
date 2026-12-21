@@ -12,35 +12,104 @@ class ReceiptTable extends StatelessWidget {
   final VoidCallback? onEdit; // sửa cả bảng
   const ReceiptTable({super.key, required this.code, required this.columns, required this.rows, required this.total, this.onRowTap, this.onDelete, this.onEdit});
 
+  // Chỉ cột "Thời gian" bị đẩy xuống cuối (dễ căn chỉnh); các cột còn lại giữ thứ tự gọi vào.
+  List<int> _order() {
+    final idx = [for (var i = 0; i < columns.length; i++) i];
+    final t = columns.indexOf('Thời gian');
+    if (t >= 0) {
+      idx.remove(t);
+      idx.add(t);
+    }
+    return idx;
+  }
+
+  static const double _gap = 6; // khoảng cách bên trái mỗi cột (trừ cột đầu)
+  static const double _qtyPadRight = 6; // cột SL căn phải, chừa lề
+  static const double _margin = 6; // dự phòng sai số đo chữ giữa các trình duyệt
+
+  /// Độ rộng từng cột theo dữ liệu: cột nào chữ dài thì rộng, cột nào ngắn thì hẹp. Dư chỗ thì chia thêm theo tỉ lệ nội dung;
+  /// thiếu chỗ thì chỉ các cột chữ (Người nhập, Màu, Cỡ) được co lại và xuống tối đa 2 dòng — Thời gian và SL luôn 1 dòng.
+  List<double> _widths(BuildContext context, double avail, List<int> order, TextStyle head, TextStyle body) {
+    final scaler = MediaQuery.textScalerOf(context);
+    final base = DefaultTextStyle.of(context).style;
+    head = base.merge(head);
+    body = base.merge(body);
+    double measure(String t, TextStyle st) {
+      final tp = TextPainter(text: TextSpan(text: t, style: st), textDirection: TextDirection.ltr, textScaler: scaler, maxLines: 1)..layout();
+      return tp.width;
+    }
+
+    final natural = <double>[];
+    final minimum = <double>[];
+    for (var k = 0; k < order.length; k++) {
+      final c = order[k];
+      final name = columns[c];
+      var w = measure(columns[c], head);
+      var longestWord = 0.0;
+      for (final r in rows) {
+        final t = r[c];
+        w = w < measure(t, body) ? measure(t, body) : w;
+        for (final word in t.split(RegExp(r'\s+'))) {
+          final ww = measure(word, body);
+          if (ww > longestWord) longestWord = ww;
+        }
+      }
+      final pad = (k == 0 ? 0 : _gap) + (name == 'SL' ? _qtyPadRight : 0) + _margin;
+      natural.add(w + pad);
+      final canShrink = name != 'SL' && name != 'Thời gian';
+      minimum.add(canShrink ? (longestWord + pad).clamp(0, w + pad).toDouble() : w + pad);
+    }
+
+    final total = natural.fold<double>(0, (a, b) => a + b);
+    if (total <= avail) {
+      final extra = avail - total;
+      return [for (final n in natural) n + extra * (n / total)];
+    }
+    var deficit = total - avail;
+    final out = List<double>.from(natural);
+    for (var pass = 0; pass < 4 && deficit > 0.5; pass++) {
+      final room = [for (var k = 0; k < out.length; k++) out[k] - minimum[k]];
+      final sum = room.fold<double>(0, (a, b) => a + b);
+      if (sum <= 0.5) break;
+      final take = deficit < sum ? deficit : sum;
+      for (var k = 0; k < out.length; k++) {
+        out[k] -= take * (room[k] / sum);
+      }
+      deficit -= take;
+    }
+    if (deficit > 0.5) {
+      final sum = out.fold<double>(0, (a, b) => a + b);
+      for (var k = 0; k < out.length; k++) {
+        out[k] -= deficit * (out[k] / sum);
+      }
+    }
+    return out;
+  }
+
   @override
   Widget build(BuildContext context) {
     final head = TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Colors.blueGrey[700]);
-    // Cột nhỏ (Cỡ, Màu, SL) chỉ rộng vừa đủ điền số; Thời gian đủ rộng để nằm trên 1 dòng;
-    // Người nhập lấy phần còn lại (chỉ tên rất dài mới xuống 2 dòng).
-    final hasWho = columns.contains('Người nhập');
-    Widget cell(String t, int col, {TextStyle? style}) {
-      final name = columns[col];
-      final isQty = name == 'SL';
-      final isTime = name == 'Thời gian';
-      final isWho = name == 'Người nhập';
-      final text = Padding(
-        padding: EdgeInsets.only(left: col == 0 ? 0 : 6, right: isQty ? 6 : 0),
-        child: Text(
-          t,
-          textAlign: isQty ? TextAlign.right : TextAlign.left,
-          maxLines: isWho ? 2 : 1,
-          softWrap: isWho,
-          overflow: TextOverflow.ellipsis,
-          style: style ?? const TextStyle(fontSize: 12.5),
-        ),
-      );
-      double? w;
-      if (name == 'Cỡ') w = 30;
-      if (name == 'Màu') w = 42;
-      if (isQty) w = 42;
-      if (isTime && hasWho) w = 106; // "dd/mm/yy hh:mm" trên 1 dòng
-      if (w != null) return SizedBox(width: w, child: text);
-      return Expanded(flex: isWho ? 1 : 3, child: text);
+    const body = TextStyle(fontSize: 12.5);
+    final order = _order();
+
+    Widget line(List<String> cells, List<double> w, {TextStyle? style}) {
+      return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        for (var k = 0; k < order.length; k++)
+          SizedBox(
+            width: w[k],
+            child: Padding(
+              padding: EdgeInsets.only(left: k == 0 ? 0 : _gap, right: columns[order[k]] == 'SL' ? _qtyPadRight : 0),
+              child: Text(
+                cells[order[k]],
+                textAlign: columns[order[k]] == 'SL' ? TextAlign.right : TextAlign.left,
+                maxLines: (columns[order[k]] == 'SL' || columns[order[k]] == 'Thời gian') ? 1 : 2,
+                softWrap: columns[order[k]] != 'SL' && columns[order[k]] != 'Thời gian',
+                overflow: TextOverflow.ellipsis,
+                style: style ?? body,
+              ),
+            ),
+          ),
+      ]);
     }
 
     return Container(
@@ -76,7 +145,7 @@ class ReceiptTable extends StatelessWidget {
         Container(
           color: Colors.blue[50],
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-          child: Row(children: [for (var i = 0; i < columns.length; i++) cell(columns[i], i, style: head)]),
+          child: LayoutBuilder(builder: (ctx, bc) => line(columns, _widths(ctx, bc.maxWidth, order, head, body), style: head)),
         ),
         for (var r = 0; r < rows.length; r++)
           InkWell(
@@ -84,7 +153,7 @@ class ReceiptTable extends StatelessWidget {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(border: Border(bottom: BorderSide(color: Colors.grey.shade200))),
-              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [for (var i = 0; i < columns.length; i++) cell(rows[r][i], i)]),
+              child: LayoutBuilder(builder: (ctx, bc) => line(rows[r], _widths(ctx, bc.maxWidth, order, head, body))),
             ),
           ),
         Container(
