@@ -1,10 +1,9 @@
-import 'dart:io';
+import 'dart:typed_data';
 import 'package:excel/excel.dart';
-import 'package:path_provider/path_provider.dart';
-import 'package:share_plus/share_plus.dart';
+import 'package:app_tot/services/file_save.dart';
 import 'package:app_tot/widgets/receipt_table.dart';
 
-/// Xuất sổ nhập hàng ra file Excel rồi mở bảng chia sẻ của điện thoại (lưu vào Files/Drive, gửi Zalo, mail...).
+/// Xuất sổ nhập hàng ra file Excel: trên web tải file xuống, trên app điện thoại mở bảng chia sẻ.
 /// `code` có dạng của API /api/goods-receipts: {item_code, total, entries:[{size,color,qty,received_at,operator_name}]}.
 class ReceiptExcel {
   static const _head = ['Cỡ', 'Màu', 'SL', 'Thời gian', 'Người nhập'];
@@ -44,10 +43,7 @@ class ReceiptExcel {
   static Future<void> _share(Excel x, String fileName) async {
     final bytes = x.encode();
     if (bytes == null) throw Exception('Không tạo được file Excel');
-    final dir = await getTemporaryDirectory();
-    final f = File('${dir.path}/$fileName');
-    await f.writeAsBytes(bytes, flush: true);
-    await Share.shareXFiles([XFile(f.path, mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')], subject: fileName);
+    await saveBytes(Uint8List.fromList(bytes), fileName, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
   }
 
   /// Một bảng (một mã hàng).
