@@ -2,6 +2,36 @@ import 'package:flutter/material.dart';
 import 'package:app_tot/assistant_screen.dart';
 import 'package:app_tot/services/api_service.dart';
 import 'package:app_tot/widgets/receipt_table.dart';
+import 'package:app_tot/services/receipt_excel.dart';
+
+/// Lịch/đồng hồ chỉ hai màu: xanh dương và trắng.
+Widget _blueWhiteDatePicker(BuildContext context, Widget? child) {
+  final blue = Colors.blue[800]!;
+  final base = Theme.of(context);
+  return Theme(
+    data: base.copyWith(
+      colorScheme: ColorScheme.light(primary: blue, onPrimary: Colors.white, surface: Colors.white, onSurface: Colors.black87),
+      datePickerTheme: DatePickerThemeData(
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.transparent,
+        headerBackgroundColor: blue,
+        headerForegroundColor: Colors.white,
+        todayForegroundColor: WidgetStatePropertyAll(blue),
+        todayBorder: BorderSide(color: blue),
+      ),
+      timePickerTheme: TimePickerThemeData(
+        backgroundColor: Colors.white,
+        hourMinuteColor: WidgetStateColor.resolveWith((st) => st.contains(WidgetState.selected) ? blue : Colors.white),
+        hourMinuteTextColor: WidgetStateColor.resolveWith((st) => st.contains(WidgetState.selected) ? Colors.white : blue),
+        dialBackgroundColor: Colors.white,
+        dialHandColor: blue,
+        entryModeIconColor: blue,
+      ),
+      textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(foregroundColor: blue)),
+    ),
+    child: child!,
+  );
+}
 
 /// Nhận hàng = sổ nhập hàng. Dữ liệu do TOT ghi (người dùng nhắn thông tin hàng vừa nhập, bấm Xác nhận).
 /// Mỗi mã hàng là một bảng, cuối bảng có dòng "Tổng đã nhập".
@@ -176,10 +206,42 @@ class _ReceiveGoodsScreenState extends State<ReceiveGoodsScreen> {
 
   Future<void> _pickRange() async {
     final now = DateTime.now();
-    final r = await showDateRangePicker(context: context, firstDate: DateTime(now.year - 3), lastDate: now.add(const Duration(days: 1)), initialDateRange: _range);
-    if (r != null) {
-      setState(() => _range = r);
+    final d = await showDatePicker(
+      context: context,
+      firstDate: DateTime(now.year - 3),
+      lastDate: now.add(const Duration(days: 1)),
+      initialDate: _range?.start ?? now,
+      builder: _blueWhiteDatePicker,
+    );
+    if (d != null) {
+      setState(() => _range = DateTimeRange(start: d, end: d));
       _load();
+    }
+  }
+
+  Future<void> _exportTable(Map<String, dynamic> c) async {
+    try {
+      await ReceiptExcel.exportTable(c);
+    } catch (e) {
+      _snack('Không xuất được file Excel: $e', Colors.red);
+    }
+  }
+
+  /// File tổng: mọi bảng của ngày đang lọc (không lọc ngày thì lấy hôm nay), không phụ thuộc ô tìm kiếm.
+  Future<void> _exportDay() async {
+    final day = _range?.start ?? DateTime.now();
+    try {
+      final r = await ApiService.rawJson('GET', '/api/goods-receipts?date_from=${_d(day)}&date_to=${_d(day)}');
+      final codes = (r['codes'] as List? ?? []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+      if (codes.isEmpty) {
+        _snack('Ngày ${_d(day)} chưa có hàng nào được nhập.', Colors.orange);
+        return;
+      }
+      await ReceiptExcel.exportDay(day, codes, (r['grand_total'] as num?)?.toInt() ?? 0);
+    } on ApiException catch (e) {
+      _snack('Không tải được dữ liệu để xuất: ${e.message}', Colors.red);
+    } catch (e) {
+      _snack('Không xuất được file Excel: $e', Colors.red);
     }
   }
 
@@ -196,7 +258,7 @@ class _ReceiveGoodsScreenState extends State<ReceiveGoodsScreen> {
         title: const Text('Nhận hàng'),
         backgroundColor: Colors.blue[800],
         foregroundColor: Colors.white,
-        actions: [IconButton(tooltip: 'Tải lại', icon: const Icon(Icons.refresh), onPressed: _loading ? null : _load)],
+        actions: [IconButton(tooltip: 'Xuất Excel tổng (cả ngày)', icon: const Icon(Icons.download), onPressed: _loading ? null : _exportDay), IconButton(tooltip: 'Tải lại', icon: const Icon(Icons.refresh), onPressed: _loading ? null : _load)],
       ),
       floatingActionButton: FloatingActionButton.extended(
         backgroundColor: Colors.blue[800],
@@ -227,7 +289,7 @@ class _ReceiveGoodsScreenState extends State<ReceiveGoodsScreen> {
               ),
             ),
             const SizedBox(width: 8),
-            IconButton.filledTonal(tooltip: 'Lọc theo ngày', icon: const Icon(Icons.date_range), onPressed: _pickRange),
+            IconButton.filledTonal(tooltip: 'Lọc theo ngày', icon: const Icon(Icons.calendar_month), onPressed: _pickRange),
           ]),
         ),
         if (_range != null)
@@ -235,7 +297,7 @@ class _ReceiveGoodsScreenState extends State<ReceiveGoodsScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 12),
             child: Align(
               alignment: Alignment.centerLeft,
-              child: InputChip(label: Text('${_d(_range!.start)} → ${_d(_range!.end)}'), onDeleted: () { setState(() => _range = null); _load(); }),
+              child: InputChip(label: Text('Ngày ${_d(_range!.start)}'), onDeleted: () { setState(() => _range = null); _load(); }),
             ),
           ),
         if (!_loading && _error == null && _codes.isNotEmpty)
@@ -275,6 +337,7 @@ class _ReceiveGoodsScreenState extends State<ReceiveGoodsScreen> {
                                     ]
                                 ],
                                 total: (c['total'] as num).toInt(),
+                                onExport: () => _exportTable(c),
                                 onDelete: () => _deleteTable(c),
                                 onEdit: () => _editTable(c),
                                 onRowTap: (i) => _rowMenu(Map<String, dynamic>.from((c['entries'] as List)[i] as Map)),
@@ -346,9 +409,9 @@ class _EditTablePageState extends State<_EditTablePage> {
   String _fmt(DateTime a) => '${_two(a.day)}/${_two(a.month)}/${a.year % 100} ${_two(a.hour)}:${_two(a.minute)}';
 
   Future<void> _pickTime(_EditRow r) async {
-    final d = await showDatePicker(context: context, initialDate: r.at, firstDate: DateTime(DateTime.now().year - 3), lastDate: DateTime.now().add(const Duration(days: 1)));
+    final d = await showDatePicker(context: context, initialDate: r.at, firstDate: DateTime(DateTime.now().year - 3), lastDate: DateTime.now().add(const Duration(days: 1)), builder: _blueWhiteDatePicker);
     if (d == null || !mounted) return;
-    final t = await showTimePicker(context: context, initialTime: TimeOfDay.fromDateTime(r.at));
+    final t = await showTimePicker(context: context, initialTime: TimeOfDay.fromDateTime(r.at), builder: _blueWhiteDatePicker);
     if (t == null || !mounted) return;
     setState(() {
       r.at = DateTime(d.year, d.month, d.day, t.hour, t.minute);

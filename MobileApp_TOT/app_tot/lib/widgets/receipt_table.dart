@@ -10,7 +10,8 @@ class ReceiptTable extends StatelessWidget {
   final void Function(int index)? onRowTap;
   final VoidCallback? onDelete; // xóa cả bảng (mọi dòng của mã hàng này)
   final VoidCallback? onEdit; // sửa cả bảng
-  const ReceiptTable({super.key, required this.code, required this.columns, required this.rows, required this.total, this.onRowTap, this.onDelete, this.onEdit});
+  final VoidCallback? onExport; // xuất bảng này ra Excel
+  const ReceiptTable({super.key, required this.code, required this.columns, required this.rows, required this.total, this.onRowTap, this.onDelete, this.onEdit, this.onExport});
 
   // Chỉ cột "Thời gian" bị đẩy xuống cuối (dễ căn chỉnh); các cột còn lại giữ thứ tự gọi vào.
   List<int> _order() {
@@ -128,6 +129,12 @@ class ReceiptTable extends StatelessWidget {
             const Icon(Icons.inventory_2_outlined, size: 16, color: Colors.white),
             const SizedBox(width: 6),
             Expanded(child: Text('Mã hàng: $code', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14))),
+            if (onExport != null)
+              InkWell(
+                onTap: onExport,
+                borderRadius: BorderRadius.circular(16),
+                child: const Padding(padding: EdgeInsets.all(4), child: Tooltip(message: 'Xuất Excel bảng này', child: Icon(Icons.file_download_outlined, size: 20, color: Colors.white))),
+              ),
             if (onEdit != null)
               InkWell(
                 onTap: onEdit,
