@@ -6,25 +6,91 @@ Tài liệu này hướng dẫn cài đặt server AGVmqtt lên 1 máy mới (Wi
 
 ---
 
-## 1. Yêu cầu hệ thống
+## 1. Yêu cầu hệ thống và danh sách phần mềm cần tải
 
-- Python 3.10+ (đã dùng để phát triển; bản mới hơn thường vẫn chạy được)
-- PostgreSQL (đang dùng bản 18, các bản 13+ đều tương thích)
-- Mosquitto (MQTT broker)
-- 2 card mạng (nếu triển khai theo mô hình trung gian internet + local)
+### 1.1. Phần mềm bắt buộc trên máy server
 
+Script cài đặt (mục 3) tự tải những phần mềm này nếu máy chưa có. **Nếu script báo
+lỗi** (máy không có `winget`/`apt-get`, IT khoá cửa hàng ứng dụng, không có internet…)
+thì tải và cài tay theo bảng dưới rồi chạy lại script — script tự bỏ qua phần đã có.
+
+| Phần mềm | Phiên bản | Dùng để | Tải ở đâu |
+|---|---|---|---|
+| **Git** | 2.40+ (đang dùng 2.53) | Lấy và cập nhật mã nguồn từ GitHub | https://git-scm.com/downloads (Windows: Git for Windows; Linux: `sudo apt-get install git`) |
+| **Python** | 3.10 trở lên (máy dev đang dùng 3.10; script tự cài 3.12). Khi cài trên Windows **tick "Add python.exe to PATH"** | Chạy `mqtt_Server` và `Web_UI` | https://www.python.org/downloads/ — winget: `Python.Python.3.12` |
+| **PostgreSQL** | 13 trở lên (máy dev dùng 18, script tự cài 16). Ghi nhớ mật khẩu user `postgres` đặt lúc cài | Cơ sở dữ liệu `TOT_AGV` | https://www.postgresql.org/download/ — winget: `PostgreSQL.PostgreSQL.16` |
+| **Eclipse Mosquitto** | 2.x (máy dev dùng 2.0.22) | MQTT broker nói chuyện với AGV | https://mosquitto.org/download/ — winget: `EclipseFoundation.Mosquitto` — Linux: `sudo apt-get install mosquitto` |
+
+Linux (Debian/Ubuntu) cần thêm `python3-venv` và `python3-pip`. Windows cần
+**PowerShell 5.1 trở lên** (có sẵn từ Windows 10) và quyền Administrator khi cài service.
+
+### 1.2. Phần mềm tự tải về trong quá trình cài (tải tay nếu bị lỗi mạng)
+
+| Phần mềm | Phiên bản | Khi nào cần | Script tự tải từ | Nếu tải lỗi |
+|---|---|---|---|---|
+| **NSSM** (chạy server thành Windows service) | 2.24 | Mục 8, Windows | https://nssm.cc/release/nssm-2.24.zip | Giải nén, copy `win64\nssm.exe` (hoặc `win32`) vào `mqtt_Server\deploy\nssm.exe`, chạy lại script |
+| **frpc** (đường hầm về VPS, chỉ khi dùng app mobile/giám sát từ xa) | 0.62.1 | `cloud_gateway/factory/deploy_frpc.ps1` | https://github.com/fatedier/frp/releases (file `frp_0.62.1_windows_amd64.zip`) | Giải nén `frpc.exe` vào thư mục script chờ, ghi phiên bản vào `.frp_version` |
+| **Thư viện Python** | theo `mqtt_Server/requirements.txt` (FastAPI, uvicorn, Dash, paho-mqtt, asyncpg, psycopg2, Pillow…) | Mục 3/4, script tạo venv rồi `pip install -r requirements.txt` | https://pypi.org | Máy không có internet: tải `wheel` trên máy khác (`pip download -r requirements.txt -d wheels`) rồi `pip install --no-index --find-links wheels -r requirements.txt` |
+
+Thư viện đọc file DXF cho bản vẽ CAD (`dxf-parser`) đã nằm sẵn trong mã nguồn
+(`Web_UI/glass_app/vendor/`) — **không cần tải thêm, không cần internet**.
+
+### 1.3. Phần mềm tuỳ chọn
+
+| Phần mềm | Dùng để |
+|---|---|
+| Trình duyệt Chrome/Edge bản mới | Mở Web UI (nên dùng Chrome; sau khi cập nhật bấm **Ctrl+F5**) |
+| Tài khoản Telegram bot | Báo lỗi qua Telegram (cần card mạng có internet) |
+| Docker + Flutter 3.24.5 (chỉ trên VPS) | Dựng app mobile web — xem `DEPLOY_MOBILE_WEB.md` |
+| `pg_dump`/`psql` (đi kèm PostgreSQL) | Sao lưu và phục hồi cơ sở dữ liệu (mục 4 và `deploy/db_backup/`) |
+
+### 1.4. Phần cứng / mạng
+
+- 2 card mạng nếu triển khai theo mô hình trung gian internet + local.
+- Cổng cần mở: **1883** (MQTT, broker), **8000** (API), **8050** (giao diện web).
 ---
 
 ## 2. Chuẩn bị mạng (2 card mạng)
 
 1. Card **internet**: cắm/kết nối bình thường, dùng cho Web UI từ xa, app mobile,
    Telegram bot (báo lỗi).
-2. Card **local** (nối AGV): đặt **IP tĩnh** cố định, ví dụ `192.168.0.200/24` —
+2. Card **local** (nối AGV): đặt **IP tĩnh** cố định, ví dụ `<IP-tĩnh>/24` —
    **không dùng DHCP**, vì IP đổi mỗi lần cắm lại sẽ làm sai cấu hình broker.
    - Windows: Control Panel → Network Connections → chọn card → Properties →
      IPv4 → Use the following IP address → điền IP tĩnh.
    - Linux: cấu hình qua Netplan/NetworkManager tuỳ distro.
 3. Ghi lại đúng IP tĩnh này — sẽ dùng ở bước 6 và bước 9.
+
+---
+
+## 2A. Lấy mã nguồn (clone nhánh `main`)
+
+Trên GitHub **chỉ có đúng một nhánh `main`** — đây là bản đầy đủ và ổn định, cũng là
+bản được clone về mọi nhà máy và VPS. Các nhánh thử nghiệm chỉ nằm trên máy lập trình,
+không đưa lên GitHub, nên máy nhà máy **không bao giờ** chạy nhánh nào khác `main`.
+
+Lần đầu (kho là private → khi git hỏi đăng nhập, dùng tài khoản GitHub có quyền với tổ
+chức và **Personal Access Token** quyền đọc kho thay cho mật khẩu):
+
+```
+git clone https://github.com/TOT-TNG/AGV_Slam.git AGVmqtt
+cd AGVmqtt
+git branch --show-current          (phải in ra: main)
+```
+
+> Nếu máy đã có sẵn thư mục chạy thật thì **không clone đè**; dùng lệnh cập nhật ở mục 9.
+
+**Các file cấu hình riêng của từng máy** — `git pull` không được ghi đè chúng:
+- `mqtt_Server/mqtt_mode.json` (địa chỉ/tài khoản broker, môi trường nhà máy). File này
+  đang được git theo dõi, nên sau khi chỉnh địa chỉ trên máy nhà máy hãy chạy một lần:
+  ```
+  git update-index --skip-worktree mqtt_Server/mqtt_mode.json
+  ```
+  (hoàn tác bằng `--no-skip-worktree`). Trên máy lập trình **không commit** file này.
+- Thư mục `maps/` (ảnh bản đồ, bản vẽ CAD `.cad.json`) và cơ sở dữ liệu `TOT_AGV` —
+  nằm ngoài git; chuyển sang máy khác bằng cách copy thư mục `maps/` và phục hồi backup
+  (mục 4).
+- `.venv/` và `deploy/nssm.exe` — sinh ra lúc cài, không có trong kho.
 
 ---
 
@@ -117,8 +183,13 @@ khởi động lại dịch vụ:
 - **Linux**: copy vào `/etc/mosquitto/conf.d/agvmqtt.conf`, sau đó
   `sudo systemctl restart mosquitto`.
 
-Nội dung mặc định: lắng nghe port **1883** trên mọi card mạng, **không yêu cầu
-TLS, không yêu cầu username/password** (`allow_anonymous true`).
+Nội dung mặc định: lắng nghe port **1883** trên mọi card mạng, **không TLS**,
+`allow_anonymous true` (cho phép nối ẩn danh).
+
+Server vẫn gửi kèm tài khoản đã cấu hình ở mục 6 khi kết nối; broker ẩn danh chấp
+nhận cả hai cách. **Nếu bạn bật xác thực** (`allow_anonymous false` + `password_file`),
+tạo user trên broker và dùng **cùng một user/mật khẩu** cho server, xe và thang máy —
+mật khẩu chỉ nhập ở `mqtt_mode.json` / màn hình cài đặt, không ghi vào tài liệu hay git.
 
 Kiểm tra broker đã lắng nghe đúng chưa:
 ```powershell
@@ -131,24 +202,27 @@ Test-NetConnection -ComputerName <IP-card-local> -Port 1883
 
 ## 6. Cấu hình server
 
-1. Mở `mqtt_Server/mqtt_client.py`, tìm dòng:
-   ```python
-   return os.getenv("MQTT_BROKER", "192.168.0.200").strip(), int(os.getenv("MQTT_PORT", "1883"))
+Địa chỉ broker phụ thuộc mạng từng nhà máy nên **không nằm trong code**. Thứ tự ưu tiên
+khi server tìm broker: **`mqtt_Server/mqtt_mode.json` (mục `local`) > biến môi trường
+`MQTT_BROKER`/`MQTT_PORT`/`MQTT_USER`/`MQTT_PASS` > mặc định (`localhost:1883`)**.
+
+1. Mở `mqtt_Server/mqtt_mode.json`, đặt mục `local` đúng **IP tĩnh của card local** đã đặt
+   ở mục 2, cổng `1883`, user/mật khẩu nếu broker có xác thực (để trống = nối ẩn danh).
+   Cấu trúc:
+   ```json
+   {"mode": "local", "local": {"host": "<IP-card-local>", "port": 1883, "user": "…", "password": "…"}, "factory": "…"}
    ```
-   Đổi `"192.168.0.200"` thành đúng **IP tĩnh của card local** đã đặt ở bước 2
-   (hoặc để nguyên nếu đã đặt static IP đúng giá trị này).
-   Có thể thay vì sửa code, đặt biến môi trường `MQTT_BROKER`/`MQTT_PORT` — code
-   sẽ ưu tiên biến môi trường nếu có.
+   Chỉ sửa trường cần đổi, giữ nguyên các trường còn lại. Cũng có thể đổi ngay trên giao
+   diện (trang cài đặt) — giá trị được ghi lại vào chính file này.
 
    ⚠️ **Port luôn là `1883`** (plain, không TLS) cho broker local — **không đổi
    thành `8883`**, đó là port riêng cho broker cloud (TLS).
 
-2. Xác nhận `mqtt_Server/mqtt_mode.json` là:
-   ```json
-   {"mode": "local"}
-   ```
-   (script `setup.py` đã tự ghi sẵn; nếu chỉnh tay thì kiểm tra lại file này).
+2. **Khởi động lại server** để đọc lại file (server chỉ đọc file này lúc khởi động).
+   Đổi địa chỉ broker (ví dụ máy server được cấp IP mới) cũng phải làm lại các bước 1–2
+   **và** trỏ lại địa chỉ broker trong cấu hình từng AGV, thang máy (mục 11).
 
+3. Giữ `mqtt_mode.json` ngoài git theo hướng dẫn ở mục 2A.
 ---
 
 ## 7. Chạy thử server
@@ -169,7 +243,8 @@ Log mong đợi (không có dòng `Broker connect error`):
 Nếu thấy `[MQTT] Broker connect error: timed out` hoặc `actively refused` →
 xem mục **11. Xử lý sự cố** bên dưới.
 
-Web UI truy cập qua: `http://<IP-bất-kỳ-của-máy>:8000`
+Giao diện web: `http://<IP-bất-kỳ-của-máy>:8050` (các trang ở `/app/...`). Cổng `8000` là
+API/server điều phối — Web UI (8050) gọi tới đó nên cả hai đều phải chạy.
 
 ---
 
@@ -255,6 +330,13 @@ cd mqtt_Server
 bash deploy/update_linux.sh
 ```
 
+**Trước khi cập nhật:**
+- Chọn lúc xe rảnh (khởi động lại server làm xe mất kết nối tạm thời; hàng đợi lệnh đã
+  lưu trong cơ sở dữ liệu và tự khôi phục sau khi lên lại).
+- Sao lưu cơ sở dữ liệu (`deploy/db_backup/` hoặc `pg_dump`, mục 4).
+- Kiểm tra đang ở nhánh `main` (`git branch --show-current`) và không có sửa đổi dở
+  (`git status`) — script chỉ chạy `git pull` trên nhánh đang đứng.
+
 Cả 2 script đều làm chung 1 quy trình:
 1. `git pull` code mới nhất (nếu thư mục gốc là git repo; nếu cập nhật bằng
    copy file thủ công thì copy đè **trước** khi chạy script)
@@ -265,6 +347,18 @@ Cả 2 script đều làm chung 1 quy trình:
 4. Tự restart 2 service (`AGVmqttServer`/`AGVWebUI` trên Windows,
    `agvmqtt`/`agv-webui` trên Linux) để nạp code mới — bỏ qua service nào
    chưa cài
+
+**Sau khi cập nhật:**
+1. Xác nhận đúng phiên bản: `git log -1 --oneline`.
+2. Server không tự nạp lại code Python — nếu không dùng service thì **dừng và chạy lại**
+   `main.py` (cả `mqtt_Server` lẫn `Web_UI` nếu `Web_UI/*.py` đổi). File giao diện tĩnh
+   (`Web_UI/glass_app/*.html`, `*.js`) không cần restart nhưng trình duyệt phải tải lại
+   bằng **Ctrl+F5**.
+3. Xem log khởi động không có dòng lỗi (`[SUCCESS] TOÀN BỘ HỆ THỐNG SẴN SÀNG!`).
+4. Cột/bảng mới trong cơ sở dữ liệu do server tự tạo khi khởi động — không cần chạy tay.
+5. VPS: chỉ cần `git pull` rồi `bash cloud_gateway/update_vps.sh` khi thay đổi nằm ở
+   `cloud_gateway/` hoặc app mobile; thay đổi chỉ ở `mqtt_Server`/`Web_UI` không cần
+   cập nhật VPS (xem `CLOUD_GATEWAY_DEPLOYMENT.md`).
 
 > Script **không đụng vào dữ liệu AGV/bản đồ/lịch trình đã cấu hình**. Muốn
 > đồng bộ dữ liệu mới từ máy khác (không phải code), dùng riêng mục "Phục hồi
@@ -299,7 +393,7 @@ Sau đó từ máy khác cùng LAN, mở trình duyệt vào:
 
 Nếu vẫn không vào được từ máy khác sau khi mở firewall, kiểm tra theo thứ tự:
 1. `ping <IP-máy-server>` từ máy client — xác nhận thông mạng.
-2. Cả 2 máy cùng subnet (ví dụ cùng dải `192.168.1.x`).
+2. Cả 2 máy cùng subnet (ví dụ cùng dải `x.x.x.*`).
 3. Router/switch trung gian không chặn port nội bộ (hiếm gặp trong LAN thường).
 
 ---
@@ -310,7 +404,7 @@ Với mỗi AGV:
 1. Bật AGV, kết nối WiFi vào access point riêng của AGV (`configAGV`).
 2. Vào `192.168.4.1` trên trình duyệt.
 3. Điền:
-   - **Broker**: đúng IP tĩnh card local ở bước 2 (vd `192.168.0.200`)
+   - **Broker**: đúng IP tĩnh card local ở bước 2 (vd `<IP-tĩnh>`)
    - **Port**: `1883`
    - **TLS**: tắt (nếu màn hình có tuỳ chọn TLS khoá port về 8883, tắt TLS trước)
    - **Username/Password**: để trống
@@ -328,6 +422,13 @@ rơ-moóc...) và lưu bản đồ như bình thường sau khi import.
 
 Sau đó vào **Quản lý AGV** → chọn AGV → tab Cấu hình → gán bản đồ vừa tạo.
 
+**Bản vẽ CAD làm nền (tuỳ chọn):** trong trình soạn bản đồ mở menu **📐 CAD** → *Nhập bản vẽ
+CAD (.dxf)* (cần file DXF, đơn vị mét hoặc chọn hệ số khi nhập). Bản vẽ được lưu theo từng
+tầng trong thư mục `maps/` (file `.cad.json`) — **không nằm trong git**; khi chuyển sang
+máy khác phải copy cả thư mục `maps/`. Nên nhập CAD **trước** rồi mới vẽ node; bản đồ đã có
+node thì kiểm tra lại vị trí so với bản vẽ. Bản vẽ nhà máy là tài liệu nội bộ, không đưa
+lên git hay dịch vụ bên ngoài.
+
 ---
 
 ## 13. Xử lý sự cố thường gặp
@@ -341,3 +442,8 @@ Sau đó vào **Quản lý AGV** → chọn AGV → tab Cấu hình → gán b�
 | `[UNIFIED_MQTT] init warning ... UTF-8 BOM` | File cấu hình có BOM ở đầu file (thường do lưu bằng Notepad trên Windows) | Không chặn hệ thống chạy (non-fatal), có thể bỏ qua |
 | App báo thiếu bảng khi chạy trên DB mới | Chưa chạy `schema_core.sql` (2 bảng `agv_devices`/`agv_tasks` không tự tạo) | Chạy lại `deploy/setup.py` hoặc `psql -f deploy/schema_core.sql` |
 | Máy khác trong LAN không mở được Web UI/Dashboard (nhưng `localhost` trên máy server vẫn vào bình thường) | Firewall chặn port 8000/8050 từ máy khác | Làm theo bước 10 (`New-NetFirewallRule`/`ufw` cho 2 port) |
+| `git pull` báo xung đột/"local changes would be overwritten" ở `mqtt_mode.json` | File cấu hình riêng của máy bị git theo dõi | `git update-index --skip-worktree mqtt_Server/mqtt_mode.json` rồi pull lại (mục 2A); nếu đã sửa dở thì sao lưu file, `git stash`, pull, rồi chép lại giá trị host |
+| Sau cập nhật giao diện vẫn như cũ / thiếu nút mới | Trình duyệt dùng bản cache cũ, hoặc chưa restart server | Ctrl+F5; kiểm tra `git log -1` và restart server (mục 9) |
+| Script cài báo không tìm thấy `winget`/`apt-get` hoặc tải NSSM thất bại | Máy chặn cửa hàng ứng dụng / không có internet | Tải tay theo bảng mục 1, cài xong chạy lại script |
+| `pip install` lỗi khi cài `psycopg2` | Thiếu bản dựng sẵn cho phiên bản Python hoặc thiếu công cụ biên dịch | Dùng Python 3.10–3.12 (có sẵn bản dựng), hoặc cài `psycopg2-binary` thay thế |
+| Bản đồ mất bản vẽ CAD/ảnh sau khi chuyển máy | Thư mục `maps/` không đi theo git | Copy lại thư mục `maps/` từ máy cũ (mục 2A) |
