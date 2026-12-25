@@ -3215,7 +3215,7 @@ document.getElementById('agv-grid').addEventListener('click', (e) => {
 });
 async function askDelete(id) {
   if (!await glassDelete(`${TXT.delTitle} ${id}?`, ['Xe bị gỡ khỏi danh sách. Hành động này không thể hoàn tác.', 'The AGV is removed from the list. This cannot be undone.'])) return;
-  await fetch('/agv-ui/delete', { method: 'POST', body: JSON.stringify({ agv_id: id }) });
+  await fetch('/agv-ui/delete', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ agv_id: id }) });
   loadAgvs();
 }
 function openAdd() {
@@ -3234,7 +3234,7 @@ function closeAdd() {
 async function saveNewAgv() {
   const type = document.querySelector('input[name="add-type"]:checked');
   if (!type) { document.getElementById('add-types').classList.add('missing'); return; }   // the real page needs a type too
-  await fetch('/agv-ui/add', { method: 'POST', body: JSON.stringify({ agv_type: type.value, map_id: document.getElementById('add-map').value, factory: document.getElementById('add-factory').value.trim() || 'tot', can_reverse: !document.getElementById('add-cannot-reverse').checked }) });
+  await fetch('/agv-ui/add', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ agv_type: type.value, map_id: document.getElementById('add-map').value, factory: document.getElementById('add-factory').value.trim() || 'tot', can_reverse: !document.getElementById('add-cannot-reverse').checked }) });
   type.checked = false;
   ['add-factory', 'add-map', 'add-factory-select'].forEach((id) => { document.getElementById(id).value = ''; });
   document.getElementById('add-cannot-reverse').checked = false;

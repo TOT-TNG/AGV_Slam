@@ -1,5 +1,45 @@
 # Hướng dẫn cài đặt AGVmqtt Server
 
+## ⚡ CÀI NHANH — dành cho đội triển khai (Windows)
+
+**Cần có:** máy Windows 10/11 có internet và đã cài **Git**. Không cần biết lập trình.
+
+**Bước 1 — Lấy mã nguồn** (mở PowerShell, chạy 1 lần):
+```
+git clone https://github.com/TOT-TNG/AGV_Slam.git AGVmqtt
+```
+(Kho riêng tư: khi hỏi đăng nhập, dùng tài khoản GitHub được cấp quyền và mã truy cập cá nhân do quản trị viên đưa.)
+
+**Bước 2 — Cài tất cả bằng 1 lần bấm:** mở thư mục `AGVmqtt\mqtt_Server\deploy`, **bấm đúp `CAI_DAT.bat`**,
+bấm **Yes** khi Windows hỏi quyền quản trị rồi chờ khoảng 10–20 phút. Script tự làm hết:
+
+| Việc script tự làm | |
+|---|---|
+| Cài Python, PostgreSQL, Mosquitto (nếu máy chưa có) | ✔ |
+| Cài thư viện, tạo database, **nạp sẵn bản đồ và mẫu quy trình** | ✔ |
+| Ghi địa chỉ máy này làm địa chỉ broker cho xe | ✔ |
+| Đăng ký server + giao diện web chạy nền, tự bật cùng Windows | ✔ |
+| Mở firewall (1883, 8000, 8050) và tự kiểm tra | ✔ |
+
+Chỉ có thể bị hỏi **tối đa 2 câu**: (1) máy có nhiều địa chỉ mạng → gõ **số** của địa chỉ nối với xe;
+(2) máy đã có PostgreSQL từ trước với mật khẩu khác → nhập mật khẩu `postgres` của máy đó.
+
+**Bước 3 — Đọc bảng KẾT QUẢ ở cuối:**
+- Toàn `[OK]` → mở trình duyệt vào **http://localhost:8050**. Xong.
+- Có dòng `[LOI]` → dòng đó **ghi rõ phải tải phần mềm gì ở đâu**. Tải và cài xong, **bấm đúp `CAI_DAT.bat`
+  lần nữa** (phần đã xong tự bỏ qua, chạy lại bao nhiêu lần cũng an toàn). Danh sách phần mềm tải tay: mục 1.
+
+**Sau khi cài:** trỏ từng xe và thang máy tới địa chỉ broker của máy này, cổng 1883 (mục 11).
+
+**Cập nhật lên bản mới:** bấm đúp **`CAP_NHAT.bat`** (cùng thư mục), bấm Yes. Sau đó trên trình duyệt bấm Ctrl+F5.
+
+**Dựng máy mới giống hệt máy cũ** (cả cấu hình đã chỉnh, không chỉ bản đồ mẫu): làm Bước 1–2 rồi theo mục 4B.
+
+> Phần còn lại của tài liệu (từ mục 1) là **tham khảo cho người kỹ thuật**: cài tay từng bước, Linux,
+> xử lý sự cố. Đội triển khai thường không cần đọc.
+
+---
+
 Tài liệu này hướng dẫn cài đặt server AGVmqtt lên 1 máy mới (Windows hoặc Linux),
 đóng vai trò máy trung gian: **1 card mạng có internet** (Web UI/mobile/Telegram)
 + **1 card mạng local không internet** (giao tiếp trực tiếp với AGV qua MQTT).
@@ -96,6 +136,10 @@ git branch --show-current          (phải in ra: main)
 
 ## 3. Cài đặt tự động (khuyến nghị)
 
+> **Windows: dùng `CAI_DAT.bat` (xem phần "Cài nhanh" ở đầu tài liệu)** — nó làm trọn gói mọi việc từ mục 3 đến
+> mục 10 (cài phần mềm, database, dữ liệu mẫu, địa chỉ broker, dịch vụ chạy nền, firewall). `install.bat` bên dưới
+> chỉ là bản rút gọn (không đăng ký dịch vụ, không mở firewall), giữ lại cho người kỹ thuật.
+
 Toàn bộ nằm trong `mqtt_Server/deploy/`. Script tự cài Python/PostgreSQL/Mosquitto
 (nếu máy chưa có), tạo virtualenv, cài package, tạo database + bảng cần thiết.
 
@@ -117,6 +161,22 @@ deploy\install.bat --no-seed
 cd mqtt_Server
 bash deploy/install.sh
 ```
+
+### Dữ liệu mẫu (bản đồ, mẫu quy trình) tự được đẩy vào PostgreSQL
+
+Cuối bước cài (`setup.py`), script **tự nạp dữ liệu mẫu** vào database mới: toàn bộ bản đồ
+(node, cạnh, thẻ, tầng, thang/khu vực lưu trong bản đồ) và mẫu quy trình giao việc. Dữ liệu nằm
+trong `mqtt_Server/deploy/seed/` (`seed_schema.sql` + `seed_data.sql`).
+
+- **Chỉ nạp khi database chưa có bản đồ nào** — chạy lại script hay cập nhật hệ thống **không
+  bao giờ ghi đè** dữ liệu nhà máy đã chỉnh.
+- **Không** gồm dữ liệu riêng từng nhà máy: xe thật (`agv_devices`), lệnh/lịch sử/log, lịch chạy
+  tự động, tài khoản người dùng, tích hợp (khoá API/token), WiFi, danh mục thang máy, và thư
+  mục `maps/` (ảnh nền, bản vẽ CAD).
+- Nạp trong một giao dịch: lỗi thì không có gì được ghi, máy vẫn chạy bình thường (chỉ chưa có
+  bản đồ mẫu) và in cách chạy lại.
+- Bỏ qua bước này: chạy thẳng `python deploy/setup.py --no-map-seed` (thay cho `install.bat`).
+- Cập nhật dữ liệu mẫu (**chỉ làm trên máy lập trình**, sau khi đã xoá bớt bản đồ thử): xem mục 4C.
 
 > Nếu máy không dùng Debian/Ubuntu (không có `apt-get`), tự cài Python3
 > (kèm `python3-venv`, `python3-pip`), PostgreSQL, Mosquitto trước, rồi chạy
@@ -142,6 +202,15 @@ bash deploy/install.sh
    psql -U postgres -d TOT_AGV -f deploy/schema_core.sql
    psql -U postgres -d TOT_AGV -f deploy/seed_agv_devices.sql   (tuỳ chọn — giữ AGV cũ)
    ```
+4. **Nạp dữ liệu mẫu** (bản đồ + mẫu quy trình) — cài PostgreSQL tay thì phải tự chạy lệnh này
+   (đặt mật khẩu `postgres` vào biến `PGPASSWORD` hoặc dùng `pgpass.conf`; `PGDATABASE` nếu
+   không dùng tên `TOT_AGV`):
+   ```
+   python deploy/load_seed.py                       (Windows: .venv\Scripts\python.exe deploy\load_seed.py)
+   ```
+   Hoặc thuần `psql`: `psql -U postgres -d TOT_AGV -f deploy/seed/seed_schema.sql` rồi
+   `psql -U postgres -d TOT_AGV --single-transaction -f deploy/seed/seed_data.sql`.
+   `load_seed.py` tự tìm `psql`, bỏ qua nếu database đã có bản đồ, và nạp trong một giao dịch.
 
 ### Phục hồi nhanh từ bản backup đầy đủ (khuyến nghị nếu đã có sẵn)
 
@@ -163,6 +232,8 @@ từ máy đã cấu hình sẵn AGV/bản đồ/lịch trình/tích hợp...), 
 Sau bước này, máy mới đã có ĐẦY ĐỦ AGV/bản đồ/lịch trình/tích hợp y hệt máy gốc — không
 cần cấu hình lại gì thêm (ngoại trừ IP mạng ở bước 6, luôn phải chỉnh riêng theo từng máy).
 
+> **Khuyến nghị:** dùng sao lưu tự động hằng ngày ở mục **4B** thay vì bản `.sql` tĩnh này.
+
 > **Tạo bản backup mới** (từ máy đang chạy, sau khi đã cấu hình xong, để mang đi cài máy
 > khác): chạy lệnh sau trên máy nguồn (thay đúng đường dẫn `deploy/backup/` của máy đó):
 > ```
@@ -170,6 +241,74 @@ cần cấu hình lại gì thêm (ngoại trừ IP mạng ở bước 6, luôn 
 > ```
 > Lệnh sẽ hỏi mật khẩu Postgres nếu chưa cấu hình `.pgpass`/`pgpass.conf` — nhập bình
 > thường, không ảnh hưởng gì.
+
+---
+
+## 4B. Sao lưu tự động hằng ngày và phục hồi lên server mới
+
+Bộ công cụ nằm trong `mqtt_Server/deploy/db_backup/` (chi tiết đầy đủ: `db_backup/README.md`).
+Mỗi nhà máy tự sao lưu **chỉ database `TOT_AGV` của máy đó** mỗi ngày lúc 02:00 (file
+`<mã-nhà-máy>_TOT_AGV_<ngày>_<giờ>.dump` + file `.json` ghi sha256), giữ bản trên máy
+nhà máy và chép lên VPS vào thư mục + tài khoản SFTP riêng của nhà máy. Dùng bản này để
+dựng **server mới giống hệt server cũ** (AGV, bản đồ, lịch trình, hàng đợi lệnh, tích hợp…).
+
+> Bản `deploy/backup/TOT_AGV_full_backup.sql` ở mục 4 chỉ là ảnh chụp một lần, **đã cũ**.
+> Dựng server mới nên dùng bản `.dump` mới nhất ở đây.
+
+### A. Bật sao lưu tự động trên máy đang chạy (mỗi nhà máy làm một lần)
+
+Trên máy nhà máy, PowerShell Administrator, trong `mqtt_Server\deploy\db_backup`:
+1. `copy backup_config.example.psd1 backup_config.psd1` rồi sửa: `FactorySlug` (mã nhà máy,
+   đúng `frp_host` đã khai trên VPS), `PgBin` (thư mục `bin` của PostgreSQL), `LocalDir`
+   (**nên là ổ khác** ổ cài hệ thống/CSDL), `VpsHost`, `VpsUser` (phải là `bk_<FactorySlug>`)
+   và mật khẩu `postgres`. File này chứa mật khẩu nên **không commit** (đã có trong `.gitignore`).
+2. `powershell -ExecutionPolicy Bypass -File setup_key.ps1` → in ra khoá công khai; gửi cho
+   người quản trị VPS chạy: `sudo bash vps_setup_backup.sh add <mã-nhà-máy> '<khoá công khai>'`.
+3. Chạy thử: `powershell -ExecutionPolicy Bypass -File backup_factory.ps1`, xem
+   `<LocalDir>\backup.log` (mã thoát 0 = xong; 2 = đã sao lưu trên máy nhưng chưa chép được lên VPS).
+4. Đặt lịch mỗi ngày: `powershell -ExecutionPolicy Bypass -File register_backup_task.ps1`
+   (máy tắt lúc 02:00 thì chạy bù khi bật lại).
+5. Kiểm tra trên VPS: `sudo bash vps_setup_backup.sh status` — cảnh báo nếu bản mới nhất quá
+   36 giờ. VPS giữ ít nhất 7 bản mới nhất mỗi nhà máy và xoá bản quá 60 ngày.
+
+### B. Dựng server mới từ bản sao lưu
+
+1. Cài server mới theo mục 3 (script tạo database rỗng) **nhưng chưa chạy server/service**.
+2. Lấy file `.dump` + `.json` mới nhất của đúng nhà máy: trên VPS ở
+   `/srv/agv-backups/bk_<mã-nhà-máy>/`, hoặc từ `LocalDir` của máy cũ nếu còn. Chép vào máy mới
+   (SFTP/ổ USB). Có thể làm bước A (khoá SSH riêng cho máy mới) để máy mới tự tải được.
+3. Trên máy mới tạo `db_backup\backup_config.psd1` với **cùng `FactorySlug` và `DatabaseName`**
+   như máy cũ (công cụ từ chối phục hồi nếu file thuộc nhà máy/database khác, hoặc sha256 không khớp).
+4. **Thử trước** (vào database tạm `tot_agv_restore_test`, không đụng database thật):
+   `powershell -ExecutionPolicy Bypass -File restore_factory.ps1 -DumpFile <đường-dẫn.dump>`
+   rồi xoá database thử khi xong.
+5. **Phục hồi thật** (dừng `mqtt_Server` và Web_UI trước; sẽ phải gõ lại mã nhà máy để xác nhận):
+   `powershell -ExecutionPolicy Bypass -File restore_factory.ps1 -DumpFile <đường-dẫn.dump> -Live`
+6. **Copy thư mục `maps/`** từ máy cũ sang (ảnh bản đồ, bản vẽ CAD `.cad.json`): sao lưu database
+   **không** gồm các file này. Máy cũ hỏng/mất thì phải có bản copy `maps/` từ trước — nên
+   đặt thư mục `maps/` vào lịch sao lưu file riêng của nhà máy.
+7. Chỉnh `mqtt_mode.json` theo mạng của máy mới (mục 6), rồi khởi động server (mục 7/8).
+8. Xác nhận: đăng nhập web, thấy đủ AGV và bản đồ; xe online; `git log -1` đúng phiên bản.
+
+### C. Kiểm tra định kỳ
+
+- **Thử phục hồi** vào database tạm mỗi tháng một lần (bước B.4) để chắc chắn bản sao dùng được.
+- Theo dõi `backup.log` và lệnh `status` trên VPS; bản sao quá 36 giờ là có sự cố.
+- Trước mỗi lần cập nhật hệ thống (mục 9), chạy tay `backup_factory.ps1` để có bản sao mới nhất.
+
+---
+
+## 4C. Cập nhật gói dữ liệu mẫu (chỉ trên máy lập trình)
+
+Khi bản đồ chuẩn thay đổi và muốn các máy cài mới nhận được bản mới:
+1. Trên máy lập trình, **xoá các bản đồ thử** không muốn đóng gói (trong trình soạn bản đồ).
+2. `set PGPASSWORD=...` rồi `python deploy/make_seed.py` — chỉ **đọc** database, ghi lại hai file
+   trong `deploy/seed/`.
+3. Commit hai file đó lên `main`. Kho GitHub phải để **private**: bản đồ là dữ liệu bố trí nhà máy.
+
+Chỉnh bản đồ ở nhà máy khác (không commit) **không ảnh hưởng** gói mẫu, và gói mẫu không bao giờ
+ghi đè bản đồ đang có trên máy nhà máy. Muốn thêm/bớt bảng đóng gói, sửa danh sách `SEED_TABLES`
+trong `deploy/seed_tools.py` (không đưa bảng chứa khoá, mật khẩu hay token).
 
 ---
 

@@ -50,7 +50,7 @@ def phase1_create_venv_and_install():
     _run([str(VENV_PYTHON), "-m", "pip", "install", "-r", str(req_file)])
 
 
-def phase2_setup_db(seed: bool):
+def phase2_setup_db(seed: bool, map_seed: bool = True):
     import psycopg2
 
     pg_host = os.environ.get("PGHOST", "localhost")
@@ -92,11 +92,26 @@ def phase2_setup_db(seed: bool):
     else:
         print("[SETUP] Bo qua seed (--no-seed) - bang agv_devices se trong")
     conn.close()
+
+    # 3) Day du lieu mau (ban do + mau quy trinh) vao PostgreSQL - chi khi DB chua co ban do nao, khong ghi de
+    if map_seed:
+        env = dict(os.environ, PGHOST=str(pg_host), PGPORT=str(pg_port), PGUSER=pg_user,
+                   PGPASSWORD=pg_pass, PGDATABASE=pg_db)
+        res = subprocess.run([sys.executable, str(DEPLOY_DIR / "load_seed.py")], env=env)
+        if res.returncode != 0:
+            print("[SETUP] CANH BAO: nap du lieu mau that bai (khong anh huong phan con lai). "
+                  "Sau khi sua loi chay lai:  python deploy/load_seed.py")
+    else:
+        print("[SETUP] Bo qua du lieu mau ban do (--no-map-seed)")
     print("[SETUP] Database san sang OK")
 
 
 def write_local_mode():
     mode_file = ROOT / "mqtt_mode.json"
+    if mode_file.exists():
+        # KHONG ghi de: file nay giu dia chi/tai khoan broker rieng cua tung may
+        print(f"[SETUP] {mode_file} da co - giu nguyen cau hinh broker")
+        return
     mode_file.write_text('{"mode": "local"}', encoding="utf-8")
     print(f"[SETUP] Da ghi {mode_file} -> mode=local")
 
@@ -105,12 +120,12 @@ def main():
     args = sys.argv[1:]
     if "--phase2" in args:
         seed = "--no-seed" not in args
-        phase2_setup_db(seed)
+        phase2_setup_db(seed, "--no-map-seed" not in args)
         write_local_mode()
         print("\n[SETUP] HOAN TAT OK - chay server bang:")
         print(f'  "{VENV_PYTHON}" "{ROOT / "main.py"}"')
         print("\nDung quen:")
-        print("  - Sua MQTT_BROKER trong mqtt_client.py (hoac bien moi truong) "
+        print("  - Sua dia chi broker trong mqtt_Server/mqtt_mode.json (muc local) "
               "thanh dung IP card mang local cua may nay")
         print("  - Copy deploy/mosquitto.conf.template vao dung vi tri cau hinh "
               "Mosquitto roi khoi dong lai dich vu Mosquitto")
@@ -122,6 +137,8 @@ def main():
     reexec_args = [str(VENV_PYTHON), str(Path(__file__).resolve()), "--phase2"]
     if "--no-seed" in args:
         reexec_args.append("--no-seed")
+    if "--no-map-seed" in args:
+        reexec_args.append("--no-map-seed")
     _run(reexec_args)
 
 
