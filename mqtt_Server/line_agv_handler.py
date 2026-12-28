@@ -619,6 +619,8 @@ class LineAGVState:
     prev_tag:         int            = 0     # tag trước đó
     next_tag:         int            = 0     # tag tiếp theo (từ route đang chạy)
     battery:          int   = 0
+    battery_reported: bool  = False   # xe CÓ gửi % pin (batteryState/battery). False → `battery` = 0 là "không biết", KHÔNG phải 0%
+    battery_flags:    bool  = False   # xe có gửi cờ battery_low (xe không đo được % chỉ báo 2 cờ bool, xem fms-battery.md)
     battery_low:      bool  = False
     battery_blocking: bool  = False
     driving:          bool  = False
@@ -858,7 +860,8 @@ class LineAGVStateStore:
                 "current_tag":     s.current_tag,   # Optional[int]
                 "prev_tag":        s.prev_tag,
                 "next_tag":        s.next_tag,
-                "battery":         s.battery,
+                "battery":         s.battery if s.battery_reported else None,
+                "battery_flags":   s.battery_flags,
                 "battery_low":     s.battery_low,
                 "battery_blocking": s.battery_blocking,
                 "driving":         s.driving,
@@ -2862,6 +2865,8 @@ class LineAGVHandler:
             self._had_error[agv_id] = True   # đánh dấu — cứu-kẹt watchdog sẽ dùng khi lỗi hết
         state.battery_low     = bool(data.get("battery_low", False))
         state.battery_blocking = bool(data.get("battery_blocking", False))
+        if "battery_low" in data or "battery_blocking" in data:
+            state.battery_flags = True
         state.last_update     = time.time()
         state.real_state_seen = True        # đã nhận state THẬT từ xe (khác override_position: vị trí khôi phục từ DB/đặt tay)
 
@@ -2889,9 +2894,12 @@ class LineAGVHandler:
         # Battery (2 format)
         batt_obj = data.get("batteryState") or {}
         if batt_obj:
-            state.battery = int(batt_obj.get("batteryCharge", state.battery) or state.battery)
-        elif "battery" in data:
+            if batt_obj.get("batteryCharge") is not None:   # xe không đo được % thì không gửi trường này
+                state.battery = int(batt_obj.get("batteryCharge", state.battery) or state.battery)
+                state.battery_reported = True
+        elif data.get("battery") is not None:
             state.battery = int(data["battery"] or 0)
+            state.battery_reported = True
 
         # ── ACK ───────────────────────────────────────────────────────────────
         ack_id = str(data.get("ack", "") or "").strip()

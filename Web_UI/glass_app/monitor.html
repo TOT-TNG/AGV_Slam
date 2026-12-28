@@ -1167,7 +1167,7 @@ function renderAgvs(){
       <span class="material-symbols-outlined" style="font-size:12px;color:${bat>30?'#8c909f':'#ef4444'}">${bat>60?'battery_full':bat>30?'battery_horiz_075':'battery_low'}</span>
       <div style="flex:1;height:3px;border-radius:2px;background:rgba(255,255,255,.08)">
         <div style="height:100%;border-radius:2px;width:${bat}%;background:${bat>50?'#adc6ff':bat>20?'#eab308':'#ef4444'};transition:width .3s"></div>
-      </div><span>${bat}%</span></div>`:'';
+      </div><span>${bat}%</span></div>`:_batBadgeHtml(a);
     const alert=a.alert||null;
     const alertHtml=alert?`<div class="agv-alert-row">
       <span class="material-symbols-outlined">warning</span>
@@ -1757,7 +1757,7 @@ function _updateAgvPopLive(){
   const al=a.alert;
   live.innerHTML=
     row('Trạng thái',`<b style="color:${st[1]}">${st[0]}</b>`)+
-    row('Pin',bat==null?'—':`<b style="color:${batCol}">${bat}%</b>`)+
+    row('Pin',bat==null?((_batState(a)||{}).t?`<b style="color:${_batState(a).c}">${_batState(a).t}</b>`:'—'):`<b style="color:${batCol}">${bat}%</b>`)+
     row('Vị trí',_popEsc(_popNodeLabel(cur)))+
     row('Lệnh đang chạy',rc?_popEsc((rc.command_label||rc.command)+(rc.dest_node&&!rc.no_cargo?' → '+rc.dest_node:'')):'—')+
     row('Hàng đợi',a.queue_size>0?`${a.queue_size} lệnh chờ`:'—')+
@@ -1958,7 +1958,7 @@ function _renderMonAgvPanel(){
     if(ghost){ txt='Mất tín hiệu (xe ma)'; dot='#f59e0b'; }
     const alert=ghost?null:(a.alert||null);
     const dest=(a.running_cmd&&a.running_cmd.dest_node&&_monStatus(a)[0]==='run')?' → '+a.running_cmd.dest_node:'';
-    const bat=(a.battery!=null)?Math.round(a.battery)+'%':'';
+    const bat=(a.battery!=null)?Math.round(a.battery)+'%':((_batState(a)&&_batState(a).c==='#ef4444')?_batState(a).t:'');
     return '<div style="padding:5px 9px;border-top:1px solid rgba(255,255,255,.06)'+(alert?';background:rgba(239,68,68,.1)':'')+'">'+
       '<div style="display:flex;align-items:center;gap:6px"><span style="width:7px;height:7px;border-radius:50%;background:'+(alert?'#ef4444':dot)+';flex-shrink:0"></span>'+
       '<b>'+a.agv_id+'</b><span style="color:#8c909f;margin-left:auto">'+bat+'</span></div>'+
@@ -1978,6 +1978,17 @@ function _renderMonAgvPanel(){
     '<div id="mon-log-rows" style="flex:1 1 50%;min-height:0;overflow:auto">'+(logs||'<div style="padding:8px 9px;color:#555;font-size:10px">Chưa có lỗi nào</div>')+'</div>';
   const na=el.querySelector('#mon-agv-rows'), nl=el.querySelector('#mon-log-rows');
   if(na) na.scrollTop=sa; if(nl) nl.scrollTop=sl;
+}
+// Pin: xe không đo được % chỉ gửi 2 cờ battery_low / battery_blocking (fms-battery.md) → hiện trạng thái thay cho thanh %.
+function _batState(a){
+  if(!a||a.battery!=null) return null;
+  if(a.battery_low||a.battery_blocking) return {t:'Pin yếu',c:'#ef4444',i:'battery_alert'};
+  if(a.battery_flags)    return {t:'Pin bình thường',c:'#22c55e',i:'battery_full'};
+  return null;
+}
+function _batBadgeHtml(a){
+  const s=_batState(a); if(!s) return '';
+  return `<div style="margin-top:5px;display:flex;align-items:center;gap:5px;font-size:10px;font-weight:${s.c==='#ef4444'?700:400};color:${s.c}"><span class="material-symbols-outlined" style="font-size:13px">${s.i}</span><span>${s.t}</span></div>`;
 }
 function _isElevNode(n){
   const a=n&&n.action; const lt=(a&&typeof a==='object')?String(a.locationType||'').toUpperCase():'';

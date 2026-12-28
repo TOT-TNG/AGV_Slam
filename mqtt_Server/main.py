@@ -6396,7 +6396,8 @@ async def execute_agv_list():
                 "last_seen":        last_seen_iso,
                 "current_node":     (str(st.current_tag)
                                      if (st and st.current_tag is not None) else None),
-                "battery":          st.battery if st else None,
+                "battery":          st.battery if (st and st.battery_reported) else None,
+                "battery_flags":    st.battery_flags if st else False,
                 "battery_low":      st.battery_low if st else False,
                 "battery_blocking": st.battery_blocking if st else False,
                 "driving":          st.driving if st else False,
@@ -7237,7 +7238,7 @@ async def execute_agv_positions(map_id: str):
                 continue   # xe offline không hiện trên bản đồ theo dõi (xe ma thì vẫn hiện)
             current_node = str(st.current_tag) if (st and st.current_tag is not None and st.current_tag != 0) else None
             driving  = st.driving if st else False
-            battery  = st.battery if st else None
+            battery  = st.battery if (st and st.battery_reported) else None
         else:
             if connection != "ONLINE":
                 continue
@@ -7820,6 +7821,20 @@ async def execute_dispatch(req: ExecuteDispatchRequest):
             status_code=409,
             detail=f"AGV {agv_id} đang bị khóa do pin yếu — chỉ cho phép lệnh 'go_charge'",
         )
+    # Pin yếu (battery_low, chưa khóa sạc): KHÔNG giao đơn mới (fms-battery.md §1). Xe đang chạy/còn lệnh/đang trong lượt gom
+    # thì để xong chuyến hiện tại; về trạm sạc (go_charge), chờ, dừng… vẫn cho. Tắt bằng BATTERY_LOW_BLOCK_ORDERS=0
+    # (vd chân pin yếu chưa đấu cảm biến bị nhiễu → cờ battery_low sai).
+    if (command == CMD_GO_TO and info["agv_state"].get("battery_low")
+            and os.getenv("BATTERY_LOW_BLOCK_ORDERS", "1").strip() != "0"):
+        _st_bl = line_agv_handler.state_store.get(agv_id)
+        _busy_bl = (agv_task_queue.get_running(agv_id) is not None or agv_task_queue.queue_size(agv_id) > 0
+                    or bool(_st_bl and _st_bl.driving)
+                    or bool(req.session_id and (agv_id, req.session_id) in _supply_batch))
+        if not _busy_bl:
+            raise HTTPException(
+                status_code=409,
+                detail=f"AGV {agv_id} pin yếu — không nhận đơn mới, hãy cho xe về trạm sạc (go_charge)",
+            )
 
     # ── TUỲ CHỌN MỞ RỘNG: hướng đi đầu tiên + vị trí hiện tại do người vận hành chọn (chỉ khi xe đã DỪNG, không còn lệnh) ──
     if req.manual_enabled and command in (CMD_GO_TO, "go_charge", "go_wait") and agv_registry.is_line(agv_id):
