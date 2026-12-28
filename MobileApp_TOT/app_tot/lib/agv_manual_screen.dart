@@ -354,6 +354,13 @@ class _AgvManualScreenState extends State<AgvManualScreen> {
                 const Icon(Icons.battery_full, size: 15, color: Colors.grey),
                 Text(' $battery%'),
               ],
+              if (battery == null && !_offline) ...[
+                const SizedBox(width: 14),
+                Icon((_agv['battery_low'] == true || _agv['battery_blocking'] == true) ? Icons.battery_alert : Icons.battery_full,
+                    size: 15,
+                    color: (_agv['battery_low'] == true || _agv['battery_blocking'] == true) ? Colors.red : Colors.grey),
+                Text((_agv['battery_low'] == true || _agv['battery_blocking'] == true) ? ' Pin yếu' : ' Pin bình thường'),
+              ],
             ]),
           ),
 

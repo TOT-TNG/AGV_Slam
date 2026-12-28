@@ -756,7 +756,8 @@ async function loadAgvStatus() {
       const batt   = (a.battery === null || a.battery === undefined) ? null : Math.round(a.battery);
       const badgeCls = !online ? 'off' : (busy ? 'busy' : 'free');
       const badgeTxt = !online ? _t('agv_offline') : (busy ? _t('agv_busy') : _t('agv_free'));
-      const battHtml = batt == null ? '' : `
+      const _lvl = (batt == null && online) ? ((a.battery_low || a.battery_blocking) ? ['Pin yếu', '#f87171'] : ['Pin bình thường', '#4ade80']) : null;
+      const battHtml = batt == null ? (_lvl ? `<div class="agv-batt"><span style="color:${_lvl[1]};font-weight:600">${_lvl[0]}</span></div>` : '') : `
         <div class="agv-batt">
           <div class="agv-batt-bar"><div class="agv-batt-fill" style="width:${batt}%;background:${battColor(batt)}"></div></div>
           <span style="color:${battColor(batt)}">${batt}%</span>

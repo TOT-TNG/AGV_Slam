@@ -2033,7 +2033,7 @@
         async function loadFleet() {
             const d = await getJson('/api/execute/agv-list');
             const list = (d.agvs || []).slice().sort((a, b) => (a.connection === 'ONLINE' ? 0 : 1) - (b.connection === 'ONLINE' ? 0 : 1) || String(a.agv_id).localeCompare(String(b.agv_id), undefined, { numeric: true }));
-            state.fleet = list.map((a) => ({ id: a.agv_id, online: a.connection === 'ONLINE', node: a.current_node ? `Node ${a.current_node}` : '—', battery: Math.max(0, Math.min(100, Math.round(a.battery == null ? 0 : a.battery))),
+            state.fleet = list.map((a) => ({ id: a.agv_id, online: a.connection === 'ONLINE', node: a.current_node ? `Node ${a.current_node}` : '—', battery: a.battery == null ? null : Math.max(0, Math.min(100, Math.round(a.battery))), batLevel: (a.battery == null && a.connection === 'ONLINE') ? ((a.battery_low || a.battery_blocking) ? 'low' : 'ok') : null,
                 task: a.driving ? 'Đang chạy' : (a.is_busy ? 'Đang chờ' : 'Sẵn sàng') }));
             state.online = state.fleet.filter((a) => a.online).length;
             renderFleetCards();
@@ -2431,10 +2431,10 @@
                         <div class="agv-battery-row">
                             <div class="agv-battery-header">
                                 <span>Dung lượng pin</span>
-                                <span>${agv.battery}%</span>
+                                <span style="${agv.batLevel === 'low' ? 'color:#f87171;font-weight:700' : ''}">${agv.battery != null ? agv.battery + '%' : (agv.batLevel === 'low' ? 'Pin yếu' : agv.batLevel === 'ok' ? 'Pin bình thường' : '—')}</span>
                             </div>
-                            <div class="progress-track">
-                                <div class="battery-fill ${agv.online ? '' : 'is-offline'}" style="width: ${agv.battery}%;"></div>
+                            <div class="progress-track" ${agv.battery == null ? 'style="display:none"' : ''}>
+                                <div class="battery-fill ${agv.online ? '' : 'is-offline'}" style="width: ${agv.battery || 0}%;"></div>
                             </div>
                         </div>
                     </div>`;

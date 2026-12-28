@@ -556,6 +556,11 @@ function renderGrid() {
   grid.innerHTML = agvList.map(a => agvCardHTML(a)).join('');
 }
 
+// Xe không đo được % pin: chỉ có 2 cờ battery_low / battery_blocking → 2 mức "Pin bình thường" / "Pin yếu" (fms-battery.md)
+function agvBatLevel(a){
+  if(!a||a.battery!=null||a.connection!=='ONLINE') return null;
+  return (a.battery_low||a.battery_blocking)?{t:'Pin yếu',c:'#f87171'}:{t:'Pin bình thường',c:'#4ade80'};
+}
 function agvCardHTML(a) {
   const online    = a.connection === 'ONLINE';
   const batt      = a.battery;
@@ -591,7 +596,11 @@ function agvCardHTML(a) {
       <span class="material-symbols-outlined" style="font-size:13px;color:${battCol}">battery_4_bar</span>
       <div class="batt-bar"><div class="batt-fill" style="width:${battW};background:${battCol}"></div></div>
       <span style="font-size:11px;color:${battCol};font-family:'JetBrains Mono',monospace;min-width:28px">${Math.round(batt)}%</span>
-    </div>` : ''}
+    </div>` : (agvBatLevel(a) ? `
+    <div style="display:flex;align-items:center;gap:8px">
+      <span class="material-symbols-outlined" style="font-size:13px;color:${agvBatLevel(a).c}">${agvBatLevel(a).t==='Pin yếu'?'battery_alert':'battery_full'}</span>
+      <span style="font-size:11px;color:${agvBatLevel(a).c};font-weight:600">${agvBatLevel(a).t}</span>
+    </div>` : '')}
 
     ${a.current_node ? `
     <div class="info-row">
@@ -734,7 +743,7 @@ function populateConfigTab() {
     ['IP', a.ip || '—'],
     ['Factory', a.factory || '—'],
     ['Kết nối', a.connection || '—'],
-    ['Pin', a.battery != null ? Math.round(a.battery) + '%' : '—'],
+    ['Pin', a.battery != null ? Math.round(a.battery) + '%' : (agvBatLevel(a) ? agvBatLevel(a).t : '—')],
     ['Node hiện tại', a.current_node || '—'],
   ].map(([k,v]) => `
     <div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid rgba(255,255,255,.04)">

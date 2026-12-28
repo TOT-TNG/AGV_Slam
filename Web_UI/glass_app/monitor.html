@@ -1983,7 +1983,7 @@ function _renderMonAgvPanel(){
 function _batState(a){
   if(!a||a.battery!=null) return null;
   if(a.battery_low||a.battery_blocking) return {t:'Pin yếu',c:'#ef4444',i:'battery_alert'};
-  if(a.battery_flags)    return {t:'Pin bình thường',c:'#22c55e',i:'battery_full'};
+  if(a.connection==='ONLINE'||a.battery_flags) return {t:'Pin bình thường',c:'#22c55e',i:'battery_full'};
   return null;
 }
 function _batBadgeHtml(a){

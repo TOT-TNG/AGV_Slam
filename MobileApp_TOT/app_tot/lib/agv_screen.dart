@@ -1109,6 +1109,19 @@ class _AgvCardState extends State<_AgvCard> {
                           Text('$battery%',
                               style: TextStyle(fontSize: 11, color: batteryColor, fontWeight: FontWeight.w600)),
                         ],
+                        // Xe không đo được % pin: chỉ có cờ battery_low / battery_blocking → hiện "Pin yếu" hoặc "Pin bình thường"
+                        if (battery == null && !isOffline) ...[
+                          const SizedBox(width: 8),
+                          Icon((batteryLow || agv['battery_blocking'] == true) ? Icons.battery_alert : Icons.battery_full,
+                              size: 13,
+                              color: (batteryLow || agv['battery_blocking'] == true) ? Colors.red : const Color(0xFF4CAF50)),
+                          const SizedBox(width: 3),
+                          Text((batteryLow || agv['battery_blocking'] == true) ? 'Pin yếu' : 'Pin bình thường',
+                              style: TextStyle(
+                                  fontSize: 11,
+                                  color: (batteryLow || agv['battery_blocking'] == true) ? Colors.red : const Color(0xFF4CAF50),
+                                  fontWeight: FontWeight.w600)),
+                        ],
                       ]),
                     ),
 
