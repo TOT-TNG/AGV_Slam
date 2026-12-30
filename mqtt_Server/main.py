@@ -9596,6 +9596,8 @@ async def statistics_trips(
                     "failed":    int(r[2] or 0),
                     "cancelled": int(r[3] or 0),
                     "running":   int(r[4] or 0),
+                    "queued":    0,
+                    "avg_duration_s": float(r[6]) if r[6] else None,   # cùng tên trường với /tasks để trang dùng chung
                 }
                 total_active_s   = float(r[5]) if r[5] else 0.0
                 avg_trip_s       = float(r[6]) if r[6] else None
@@ -9617,6 +9619,21 @@ async def statistics_trips(
                     {"day": str(r[0]), "total": int(r[1]),
                      "completed": int(r[2]), "failed": int(r[3]),
                      "active_s": float(r[4] or 0)}
+                    for r in cur.fetchall()
+                ]
+
+                # ── 2b. By AGV × day (heatmap trang thống kê) ───────────────────
+                cur.execute(trip_cte + """
+                    SELECT DATE(trip_start) AS day, agv_id,
+                        SUM(CASE WHEN status='completed' THEN 1 ELSE 0 END) AS completed,
+                        SUM(CASE WHEN status IN ('failed','cancelled') THEN 1 ELSE 0 END) AS failed
+                    FROM trips
+                    GROUP BY DATE(trip_start), agv_id
+                    ORDER BY day, agv_id
+                """, base_params)
+                by_agv_day = [
+                    {"day": str(r[0]), "agv_id": r[1],
+                     "completed": int(r[2] or 0), "failed": int(r[3] or 0)}
                     for r in cur.fetchall()
                 ]
 
@@ -9667,6 +9684,7 @@ async def statistics_trips(
                     "avg_steps_per_trip":  avg_steps,
                     "by_day":    by_day,
                     "by_agv":    by_agv,
+                    "by_agv_day": by_agv_day,
                     "by_status": by_status,
                     "by_label":  by_label,
                 }

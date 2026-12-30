@@ -3264,8 +3264,8 @@ function cmdRowHtml(cmd, canCancel, pos){
   const posStr = pos ? `<span style="color:#555;font-size:9px">#${pos}</span> ` : '';
   const age  = cmd.started_at ? `${Math.round(Date.now()/1000 - cmd.started_at)}s` :
                cmd.queued_at  ? `${_t('queue_wait')} ${Math.round(Date.now()/1000 - cmd.queued_at)}s` : '';
-  const cancelBtn = canCancel ?
-    `<button onclick="cancelSingle('${cmd.cmd_id}')"
+  const cancelBtn = (canCancel || cmd.status==='running') ?
+    `<button onclick="${canCancel ? `cancelSingle('${cmd.cmd_id}')` : 'cancelRunning()'}"
       style="padding:2px 8px;border-radius:5px;background:rgba(255,80,80,.1);border:1px solid rgba(255,80,80,.3);color:#ffb4ab;font-size:10px;cursor:pointer;flex-shrink:0">${_t('cancel_btn')}</button>` : '';
   const CMD_LABEL = CMD_LABEL_FN();
   return `<div style="display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:8px;background:rgba(255,255,255,.03);border:1px solid rgba(66,71,84,.3);margin-bottom:5px">

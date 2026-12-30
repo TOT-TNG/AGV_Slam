@@ -1730,7 +1730,7 @@
                     </button>
                     <div>
                         <h1 class="page-title" id="main-page-title">Tổng quan hệ thống</h1>
-                        <p class="page-subtitle" id="main-page-subtitle">Hệ thống điều khiển AGV (ACS) · Nhiệm vụ — Tháng này</p>
+                        <p class="page-subtitle" id="main-page-subtitle">Hệ thống điều khiển AGV (ACS) · Chuyến đi — Tháng này</p>
                     </div>
                 </div>
 
@@ -1777,7 +1777,7 @@
                  ROW 1: 6 KPI METRIC CARDS
                  ============================================================== -->
             <section class="kpi-grid" aria-label="Chỉ số tổng quan">
-                <!-- 1. TỔNG NHIỆM VỤ -->
+                <!-- 1. TỔNG CHUYẾN ĐI -->
                 <article class="kpi-card">
                     <div class="kpi-header">
                         <div class="kpi-icon is-cyan">
@@ -1787,7 +1787,7 @@
                                 <polyline points="2 12 12 17 22 12" />
                             </svg>
                         </div>
-                        <h2 class="kpi-title">TỔNG NHIỆM VỤ</h2>
+                        <h2 class="kpi-title">TỔNG CHUYẾN ĐI</h2>
                     </div>
                     <div class="kpi-footer">
                         <span class="kpi-value" id="kpi-total">269</span>
@@ -1889,8 +1889,8 @@
                 <article class="panel-card">
                     <div class="panel-header">
                         <div>
-                            <h2 class="panel-title">Nhiệm vụ theo ngày</h2>
-                            <p class="panel-subtitle">Thống kê lệnh hoàn thành &amp; thất bại/hủy</p>
+                            <h2 class="panel-title">Chuyến đi theo ngày</h2>
+                            <p class="panel-subtitle">Số chuyến hoàn thành &amp; thất bại/hủy</p>
                         </div>
 
                         <!-- Inset Timeframe Switcher -->
@@ -1942,7 +1942,7 @@
                     <div class="panel-header">
                         <div>
                             <h2 class="panel-title">Phân bổ trạng thái</h2>
-                            <p class="panel-subtitle">Tỷ lệ nhiệm vụ trong kỳ</p>
+                            <p class="panel-subtitle">Tỷ lệ chuyến đi trong kỳ</p>
                         </div>
                     </div>
 
@@ -2011,9 +2011,9 @@
         }
         const getJson = async (path) => { const r = await fetch(API + path); if (!r.ok) throw new Error(r.status); return r.json(); };
         const rangeUrl = (range) => {
-            if (range === 'year') return '/api/statistics/tasks?period=year';
-            if (range === 'week') { const to = new Date(), from = new Date(); from.setDate(to.getDate() - 6); return `/api/statistics/tasks?period=custom&date_from=${isoDay(from)}&date_to=${isoDay(to)}`; }
-            return '/api/statistics/tasks?period=month';
+            if (range === 'year') return '/api/statistics/trips?period=year';
+            if (range === 'week') { const to = new Date(), from = new Date(); from.setDate(to.getDate() - 6); return `/api/statistics/trips?period=custom&date_from=${isoDay(from)}&date_to=${isoDay(to)}`; }
+            return '/api/statistics/trips?period=month';
         };
         // the two charts of the same page: KPIs and ring always show this month (or the year while the month is still empty)
         async function loadKpis() {
@@ -2088,7 +2088,7 @@
                 document.querySelector('.main-workspace').classList.toggle('is-other', !home);
                 document.getElementById('main-page-title').textContent = home ? 'Tổng quan hệ thống' : name;
                 document.getElementById('main-page-subtitle').textContent = home
-                    ? 'Hệ thống điều khiển AGV (ACS) · Nhiệm vụ — Tháng này'
+                    ? 'Hệ thống điều khiển AGV (ACS) · Chuyến đi — Tháng này'
                     : `Hệ thống điều khiển AGV (ACS) · ${btn.dataset.parent || name}`;
                 sidebar.classList.remove('is-open');
                 if (home) renderAreaChart(state.timeframe);
@@ -2484,17 +2484,17 @@
             'Danh sách tác vụ': 'Task List', 'Thực hiện tác vụ': 'Execute Task', 'Mô phỏng Fleet': 'Fleet Simulation', 'Lịch sử hoạt động': 'Activity History', 'Tích hợp hệ thống': 'Integration',
             'Ngôn ngữ': 'Language', 'Kết nối Broker': 'Broker Connection', 'Tỷ lệ hoàn thành': 'Completion rate', 'Quản trị viên': 'Administrator', 'Đăng xuất': 'Logout',
             'Tổng quan hệ thống': 'System Overview', 'Trang này sẽ được thiết kế theo cùng kiểu sau khi bạn duyệt trang chủ.': 'This page will follow the same style once the home page is approved.',
-            'Tìm kiếm lệnh, mã AGV...': 'Search orders, AGV ID...', 'Thông báo': 'Notifications', 'TỔNG NHIỆM VỤ': 'TOTAL TASKS', 'HOÀN THÀNH': 'COMPLETED', 'THẤT BẠI': 'FAILED', 'ĐÃ HỦY': 'CANCELLED',
+            'Tìm kiếm lệnh, mã AGV...': 'Search orders, AGV ID...', 'Thông báo': 'Notifications', 'TỔNG CHUYẾN ĐI': 'TOTAL TRIPS', 'HOÀN THÀNH': 'COMPLETED', 'THẤT BẠI': 'FAILED', 'ĐÃ HỦY': 'CANCELLED',
             'ĐANG CHẠY': 'RUNNING', 'TG TRUNG BÌNH': 'AVG. DURATION', 'Tháng này': 'This month', '0% lỗi': '0% errors', 'Sẵn sàng': 'Ready', 'Đang thực thi': 'Executing', 'mỗi lệnh': 'per command',
-            'Nhiệm vụ theo ngày': 'Tasks by Day', 'Thống kê lệnh hoàn thành & thất bại/hủy': 'Completed and failed/cancelled orders', '7 ngày': '7 days', 'Hôm nay': 'Today', 'Năm này': 'This year',
-            'Hoàn thành': 'Completed', 'Thất bại': 'Failed', 'Đang chạy': 'Running', 'Đang chờ': 'Queued', 'Thất bại/Hủy': 'Failed/Cancelled', 'Phân bổ trạng thái': 'Status Distribution', 'Tỷ lệ nhiệm vụ trong kỳ': 'Share of tasks in the period', 'nhiệm vụ': 'tasks', 'Đã hủy': 'Cancelled',
+            'Chuyến đi theo ngày': 'Trips by Day', 'Số chuyến hoàn thành & thất bại/hủy': 'Completed and failed/cancelled trips', '7 ngày': '7 days', 'Hôm nay': 'Today', 'Năm này': 'This year',
+            'Hoàn thành': 'Completed', 'Thất bại': 'Failed', 'Đang chạy': 'Running', 'Đang chờ': 'Queued', 'Thất bại/Hủy': 'Failed/Cancelled', 'Phân bổ trạng thái': 'Status Distribution', 'Tỷ lệ chuyến đi trong kỳ': 'Share of trips in the period', 'nhiệm vụ': 'tasks', 'Đã hủy': 'Cancelled',
             'Trạng thái AGV': 'AGV Status', 'Bật mô phỏng Online': 'Simulate online', 'Tắt mô phỏng Online': 'Stop simulation', 'Ngoại tuyến': 'Offline', 'Đang chạy lệnh': 'Running order',
             'Vị trí hiện tại': 'Current position', 'Dung lượng pin': 'Battery', 'Tạo tác vụ điều phối AGV': 'Dispatch an AGV task', 'Chọn xe AGV': 'AGV', 'Tuyến di chuyển (Điểm đầu → Điểm đích)': 'Route (from → to)',
             'Ghi chú lệnh (tùy chọn)': 'Note (optional)', 'Ví dụ: Ưu tiên cao - Pallet #14': 'E.g. High priority - Pallet #14', 'Hủy': 'Cancel', 'Phát lệnh ngay': 'Dispatch now', 'Đóng': 'Close', 'Mở menu': 'Open menu'
         };
         const PATTERNS = [
             [/^↑ (.+) tổng$/, '↑ $1 of total'], [/^(.+) tổng$/, '$1 of total'], [/^(\d+) \/ (\d+) nhiệm vụ tháng này$/, '$1 / $2 tasks this month'],
-            [/^Hệ thống điều khiển AGV \(ACS\) · Nhiệm vụ — Tháng này$/, 'AGV Control System (ACS) · Tasks — This month'],
+            [/^Hệ thống điều khiển AGV \(ACS\) · Chuyến đi — Tháng này$/, 'AGV Control System (ACS) · Tasks — This month'],
             [/^● Hoàn thành: (\d+)$/, '● Completed: $1'], [/^\| Hủy: (\d+)$/, '| Cancelled: $1']
         ];
         function translate(text) {

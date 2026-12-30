@@ -3033,6 +3033,7 @@ function renderQueue(d) {
       <div style="display:flex;align-items:center;gap:6px;margin-bottom:3px">
         <span class="queue-badge badge-run">Đang chạy</span>
         <span style="font-weight:600">${esc(c.command_label || CMD_LABELS[c.command] || c.command)}</span>
+        <button onclick="cancelRunning()" title="Hủy lệnh đang chạy" style="margin-left:auto;padding:2px 8px;border-radius:5px;background:rgba(255,80,80,.1);border:1px solid rgba(255,80,80,.3);color:#ffb4ab;font-size:10px;cursor:pointer">Hủy</button>
       </div>
       ${c.dest_node ? `<div style="color:#adc6ff;font-size:10px;font-family:'JetBrains Mono',monospace">→ Node ${esc(String(c.dest_node))}</div>` : ''}
     </div>`;

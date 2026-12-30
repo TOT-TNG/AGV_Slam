@@ -2010,12 +2010,12 @@ const _I = {
     view_tasks:'Nhiệm vụ',view_trips:'Chuyến đi AGV',
     period_week:'Tuần',period_month:'Tháng',period_quarter:'Quý',period_year:'Năm',period_custom:'Tùy chỉnh',
     apply:'Áp dụng',all_agv:'Tất cả AGV',refresh:'Làm mới',
-    kpi_total_tasks:'Tổng nhiệm vụ',kpi_done:'Hoàn thành',kpi_fail:'Thất bại',kpi_cancel:'Đã hủy',
+    kpi_total_tasks:'Tổng chuyến đi',kpi_done:'Hoàn thành',kpi_fail:'Thất bại',kpi_cancel:'Đã hủy',
     kpi_running:'Đang chạy',kpi_avg:'TG trung bình',kpi_per_cmd:'mỗi lệnh',
     kpi_total_trips:'Tổng chuyến đi',kpi_fail_cancel:'Thất bại / Hủy',
     kpi_active_time:'Tổng TG hoạt động',kpi_active_sub:'xe đang di chuyển',
     kpi_avg_trip:'TG TB / chuyến',
-    chart_tasks_by_day:'Nhiệm vụ theo ngày',chart_status_dist:'Phân bổ trạng thái',
+    chart_tasks_by_day:'Chuyến đi theo ngày',chart_status_dist:'Phân bổ trạng thái',
     chart_agv_perf:'Hiệu suất AGV',chart_top_dest:'Top Tổ nhận hàng',team_prefix:'Tổ',
     chart_trips_by_day:'Chuyến đi theo ngày',chart_trip_status:'Trạng thái chuyến',
     chart_agv_trips:'Hiệu suất AGV (chuyến)',chart_top_wf:'Top loại workflow',
@@ -2033,12 +2033,12 @@ const _I = {
     view_tasks:'Tasks',view_trips:'AGV Trips',
     period_week:'Week',period_month:'Month',period_quarter:'Quarter',period_year:'Year',period_custom:'Custom',
     apply:'Apply',all_agv:'All AGVs',refresh:'Refresh',
-    kpi_total_tasks:'Total Tasks',kpi_done:'Completed',kpi_fail:'Failed',kpi_cancel:'Cancelled',
+    kpi_total_tasks:'Total Trips',kpi_done:'Completed',kpi_fail:'Failed',kpi_cancel:'Cancelled',
     kpi_running:'Running',kpi_avg:'Avg. Duration',kpi_per_cmd:'per command',
     kpi_total_trips:'Total Trips',kpi_fail_cancel:'Failed / Cancelled',
     kpi_active_time:'Total Active Time',kpi_active_sub:'vehicle moving',
     kpi_avg_trip:'Avg. per Trip',
-    chart_tasks_by_day:'Tasks by Day',chart_status_dist:'Status Distribution',
+    chart_tasks_by_day:'Trips by Day',chart_status_dist:'Status Distribution',
     chart_agv_perf:'AGV Performance',chart_top_dest:'Top Delivery Teams',team_prefix:'Team',
     chart_trips_by_day:'Trips by Day',chart_trip_status:'Trip Status',
     chart_agv_trips:'AGV Performance (Trips)',chart_top_wf:'Top Workflow Types',
@@ -2107,7 +2107,7 @@ async function loadAll() {
   icon.classList.add('spinning');
   hideError();
   try {
-    const endpoint = 'tasks';
+    const endpoint = 'trips';   // thống kê theo CHUYẾN (1 chuyến = cả lượt giao việc gồm nhiều lệnh), không đếm từng lệnh
     const res = await fetch(buildParams(endpoint));
     if (!res.ok) {
       const body = await res.text();
