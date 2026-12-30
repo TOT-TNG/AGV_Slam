@@ -1844,8 +1844,16 @@ async function _popSend(cmd){
         label=`Tổ ${x} (chu trình rơ-moóc)`;
       }else{
         const dest=kind==='team'?y:x;
-        d=await post('/api/execute/dispatch',{agv_id:id,command:'go_to',dest_node:dest,session_label:'Lệnh từ bản đồ',mission:'point',...manual()});
-        label=`đi tới node ${dest}`;
+        if(kind==='team'){                    // điểm cấu hình Tổ = lệnh GIAO HÀNG đầy đủ (lấy hàng → giao → về trạm), cùng một lượt
+          const sid=(crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2));
+          const lbl=`Giao hàng Tổ ${x} (bản đồ)`;
+          d=await post('/api/execute/dispatch',{agv_id:id,command:'go_to',dest_node:dest,session_id:sid,session_label:lbl,mission:'delivery',...manual()});
+          await post('/api/execute/dispatch',{agv_id:id,command:'go_charge',session_id:sid,session_label:lbl,mission:'delivery'});
+          label=`giao hàng Tổ ${x} → node ${dest}, rồi về trạm`;
+        }else{                                // điểm thường = chỉ đi từ điểm tới điểm, tới đích là dừng
+          d=await post('/api/execute/dispatch',{agv_id:id,command:'go_to',dest_node:dest,session_label:'Lệnh từ bản đồ',mission:'point',...manual()});
+          label=`đi tới node ${dest}`;
+        }
       }
     }else{
       const noCargo=(cmd==='go_charge_nocargo');
