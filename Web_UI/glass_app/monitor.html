@@ -1723,10 +1723,21 @@ function _buildAgvPop(){
       <label style="display:flex;align-items:center;gap:5px;margin-top:5px;font-size:10px;color:#cbd5e1;cursor:pointer" title="Dùng khi lệnh trước bị huỷ giữa đường và xe ĐÃ lấy hàng: xe đi thẳng tới điểm giao rồi về trạm, không ghé điểm lấy hàng">
         <input type="checkbox" id="agv-pop-loaded"> Xe đã có hàng (lệnh dở — bỏ bước lấy hàng)
       </label>
+      <label style="display:flex;align-items:center;gap:5px;margin-top:5px;font-size:10px;color:#cbd5e1;cursor:pointer" title="Tự chọn hướng đi đầu tiên và vị trí xe đang đứng (dùng sau khi hủy lệnh / đẩy xe sang chỗ khác). Không tích thì xe đi như cũ.">
+        <input type="checkbox" id="agv-pop-manual" onchange="document.getElementById('agv-pop-manual-box').style.display=this.checked?'block':'none'"> Tùy chọn mở rộng (chiều đi / vị trí xe)
+      </label>
+      <div id="agv-pop-manual-box" style="display:none;margin-top:4px;padding:6px 8px;border-radius:6px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1)">
+        <div style="font-size:10px;color:#cbd5e1;margin-bottom:3px">Hướng đi đầu tiên</div>
+        <select id="agv-pop-mdir" style="width:100%;background:#fff;color:#111;border:1px solid #c0c8d8;border-radius:6px;padding:4px 6px;font-size:11px"><option value="fwd">Tiến</option><option value="bwd">Lùi</option></select>
+        <div style="font-size:10px;color:#cbd5e1;margin:6px 0 3px">Vị trí hiện tại của xe (không chọn = giữ nguyên)</div>
+        <select id="agv-pop-mnode" style="width:100%;background:#fff;color:#111;border:1px solid #c0c8d8;border-radius:6px;padding:4px 6px;font-size:11px"><option value="">— giữ nguyên —</option>${(mapNodes||[]).map(n=>`<option value="${_popEsc(n.name_id)}">${_popEsc(n.name&&String(n.name)!==String(n.name_id)?n.name_id+' — '+n.name:n.name_id)}</option>`).join('')}</select>
+        <div style="font-size:9px;color:#fb923c;margin-top:4px">Xe phải đã dừng (đã hủy lệnh). Chọn sai node thì xe chạy theo vị trí sai.</div>
+      </div>
       <button onclick="_popSend('go_to')" style="margin-top:6px;width:100%;padding:7px;border-radius:6px;border:1px solid #4ade8077;background:#4ade8026;color:#4ade80;font-size:11px;font-weight:700;cursor:pointer;font-family:inherit">▶ Đi tới điểm / tổ này</button>
       <div style="display:flex;gap:4px;margin-top:5px">${btn('go_charge','⚡','Sạc (có hàng)','#fbbf24')}${btn('go_charge_nocargo','⚡','Sạc (không hàng)','#fde047')}</div>
       <div style="font-size:9px;color:#64748a;margin:2px 0 0">Có hàng: theo quy trình cấu hình (có thể ghé điểm thả/tập kết trước). Không hàng: về thẳng trạm.</div>
       <div style="display:flex;gap:4px;margin-top:5px">${btn('go_wait','⏸','Về chờ','#60a5fa')}${btn('stop','■','Dừng','#f87171')}${btn('resume','↻','Tiếp','#a3e635')}</div>
+      <button onclick="_popSend('cancel_running')" title="Hủy lệnh xe đang chạy (và dừng xe), giải phóng hàng đợi để gửi lệnh mới" style="margin-top:5px;width:100%;padding:7px;border-radius:6px;border:1px solid #f8717177;background:#f871711f;color:#f87171;font-size:11px;font-weight:700;cursor:pointer;font-family:inherit">✕ Hủy lệnh hiện tại</button>
       <button onclick="_popSend('resume_cmd')" title="Làm tiếp lệnh CHƯA bị huỷ từ vị trí xe đang đứng (xe lỗi/đi sai/dừng giữa đường)" style="margin-top:5px;width:100%;padding:7px;border-radius:6px;border:1px solid #a3e63577;background:#a3e63522;color:#a3e635;font-size:11px;font-weight:700;cursor:pointer;font-family:inherit">⏯ Tiếp tục lệnh dang dở</button>
       <div id="agv-pop-msg" style="min-height:14px;margin-top:6px;font-size:10px"></div>
     </div>`;
@@ -1790,8 +1801,23 @@ async function _popSend(cmd){
     if(!r.ok) throw new Error(d.detail||('HTTP '+r.status));
     return d;
   };
+  const manual=()=>{                                   // tùy chọn mở rộng: chỉ gắn vào lệnh ĐẦU của lượt
+    if(!(document.getElementById('agv-pop-manual')||{}).checked) return {};
+    const o={manual_enabled:true,manual_dir:(document.getElementById('agv-pop-mdir')||{}).value||'fwd'};
+    const n=(document.getElementById('agv-pop-mnode')||{}).value; if(n) o.manual_node=n;
+    return o;
+  };
   try{
     let d, label;
+    if(cmd==='cancel_running'){
+      if(!await glassDelete([`Hủy lệnh đang chạy của ${id}?`,`Cancel the running command of ${id}?`],['Xe sẽ dừng, hàng đợi được giải phóng.','The vehicle stops and the queue is released.'],{ok:['Hủy lệnh','Cancel command'],cancel:['Đóng','Close']})) return;
+      const r=await fetch(`${API}/api/execute/cancel-running/${encodeURIComponent(id)}`,{method:'DELETE'});
+      const j=await r.json().catch(()=>({}));
+      if(!r.ok) throw new Error(j.detail||('HTTP '+r.status));
+      say(j.cancelled?`✓ ${id}: đã hủy lệnh đang chạy`:`${id}: không có lệnh đang chạy`,true);
+      setTimeout(loadAgvs,500);
+      return;
+    }
     if(cmd==='resume_cmd'){
       d=await post('/api/agv/resume-command',{agv_id:id});
       say(`✓ ${id}: tiếp tục lệnh từ node ${d.from_node}`+(d.dest_node?` → ${d.dest_node}`:''),true);
@@ -1805,7 +1831,7 @@ async function _popSend(cmd){
       if((document.getElementById('agv-pop-loaded')||{}).checked){       // LỆNH DỞ: xe đã có hàng → đi thẳng tới điểm giao rồi về trạm
         const dest=kind==='team'?y:x;
         const sid=(crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2));
-        d=await post('/api/execute/dispatch',{agv_id:id,command:'go_to',dest_node:dest,session_id:sid,session_label:'Lệnh dở (xe đã có hàng)',loaded:true,mission:'delivery'});
+        d=await post('/api/execute/dispatch',{agv_id:id,command:'go_to',dest_node:dest,session_id:sid,session_label:'Lệnh dở (xe đã có hàng)',loaded:true,mission:'delivery',...manual()});
         await post('/api/execute/dispatch',{agv_id:id,command:'go_charge',session_id:sid,session_label:'Lệnh dở (xe đã có hàng)',loaded:true,mission:'delivery'});
         say(`✓ ${id}: lệnh dở — đi thẳng tới node ${dest} rồi về trạm`,true);
         setTimeout(loadAgvs,800);
@@ -1818,13 +1844,14 @@ async function _popSend(cmd){
         label=`Tổ ${x} (chu trình rơ-moóc)`;
       }else{
         const dest=kind==='team'?y:x;
-        d=await post('/api/execute/dispatch',{agv_id:id,command:'go_to',dest_node:dest,session_label:'Lệnh từ bản đồ',mission:'point'});
+        d=await post('/api/execute/dispatch',{agv_id:id,command:'go_to',dest_node:dest,session_label:'Lệnh từ bản đồ',mission:'point',...manual()});
         label=`đi tới node ${dest}`;
       }
     }else{
       const noCargo=(cmd==='go_charge_nocargo');
       const payload={agv_id:id,command:noCargo?'go_charge':cmd,session_label:'Lệnh từ bản đồ'};
       if(noCargo) payload.cargo=false; else if(cmd==='go_charge') payload.cargo=true;
+      if(cmd==='go_charge'||noCargo) Object.assign(payload,manual());
       d=await post('/api/execute/dispatch',payload);
       label={go_charge:'về trạm sạc (có hàng)',go_charge_nocargo:'về thẳng trạm sạc (không hàng)',go_wait:'về node chờ',stop:'dừng / huỷ lệnh',resume:'tiếp tục'}[cmd]||cmd;
     }
