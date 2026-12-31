@@ -5670,6 +5670,12 @@ def _dispatch_go_to(agv_id: str, dest_node: str, start_node: str | None = None,
                     initial_prev_tag=None)
                 send_order(agv_id, bwd_plan)
                 from task_queue import agv_task_queue as _atq, CMD_GO_TO as _CGT
+                # Đích ở đây chỉ là node STAGING tạm (đích thật đang bị xe khác chiếm) → đánh dấu để lần dispatch
+                # kế tiếp tới đó dùng task=transit. Thiếu dấu này (như các nhánh đỗ-né/tách route khác đã có),
+                # xe tới node staging bị coi là điểm giao/lấy thật → vào "picking", đòi xác nhận lấy hàng
+                # (log 2026-12-31 16:18–16:20: AGV05 staging 17 → "chờ xác nhận HMI").
+                if _is_staging_dispatch:
+                    _pending_staging_transits.add((agv_id, str(dest_node)))
                 _atq.insert_next(agv_id, _CGT, dest_node=str(dest_node))
                 return True
 
