@@ -1699,7 +1699,7 @@ function _popDestOptions(){
   if((teamNodes||[]).length) o.push('<optgroup label="Tổ (giao hàng)">'+teamNodes.map(t=>
     `<option value="team|${_popEsc(t.team)}|${_popEsc(t.node_id)}">Tổ ${_popEsc(t.team)}${t.name?' — '+_popEsc(t.name):''} → node ${_popEsc(t.node_id)}</option>`).join('')+'</optgroup>');
   if((supplyGroupNodes||[]).length) o.push('<optgroup label="Điểm lấy hàng theo tổ">'+supplyGroupNodes.map(g=>
-    `<option value="node|${_popEsc(g.node_id)}">📦 ${_popEsc(g.supply_group)} → node ${_popEsc(g.node_id)}</option>`).join('')+'</optgroup>');
+    `<option value="supply|${_popEsc(g.supply_group)}|${_popEsc(g.node_id)}">📦 ${_popEsc(g.supply_group)} → node ${_popEsc(g.node_id)}</option>`).join('')+'</optgroup>');
   o.push('<optgroup label="Tất cả node">'+(mapNodes||[]).map(n=>
     `<option value="node|${_popEsc(n.name_id)}">${_popEsc(n.name&&String(n.name)!==String(n.name_id)?n.name_id+' — '+n.name:n.name_id)}</option>`).join('')+'</optgroup>');
   return o.join('');
@@ -1734,6 +1734,18 @@ function _buildAgvPop(){
         <div style="font-size:9px;color:#fb923c;margin-top:4px">Xe phải đã dừng (đã hủy lệnh). Chọn sai node thì xe chạy theo vị trí sai.</div>
       </div>
       <button onclick="_popSend('go_to')" style="margin-top:6px;width:100%;padding:7px;border-radius:6px;border:1px solid #4ade8077;background:#4ade8026;color:#4ade80;font-size:11px;font-weight:700;cursor:pointer;font-family:inherit">▶ Đi tới điểm / tổ này</button>
+      <label style="display:flex;align-items:center;gap:5px;margin-top:8px;font-size:10px;color:#cbd5e1;cursor:pointer" title="Chọn nhiều Tổ để giao trong 1 chuyến (lấy hàng → giao lần lượt các Tổ → về trạm)">
+        <input type="checkbox" id="agv-pop-multi-on" onchange="document.getElementById('agv-pop-multi-box').style.display=this.checked?'block':'none';_popMultiRender()"> Giao nhiều Tổ trong 1 chuyến
+      </label>
+      <div id="agv-pop-multi-box" style="display:none;margin-top:4px;padding:6px 8px;border-radius:6px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1)">
+        <div style="font-size:10px;color:#cbd5e1;margin-bottom:4px">Bấm lần lượt các Tổ theo thứ tự cần giao (bấm lại để bỏ chọn)</div>
+        <div id="agv-pop-multi-list" style="display:flex;flex-wrap:wrap;gap:4px"></div>
+        <div id="agv-pop-multi-prev" style="font-size:10px;color:#94a3b8;margin-top:5px"></div>
+        <div style="display:flex;gap:4px;margin-top:5px">
+          <button onclick="_popMultiSend()" style="flex:1;padding:6px;border-radius:6px;border:1px solid #60a5fa77;background:#60a5fa26;color:#60a5fa;font-size:11px;font-weight:700;cursor:pointer;font-family:inherit">▶ Giao các Tổ đã chọn</button>
+          <button onclick="_popMulti=[];_popMultiRender()" style="padding:6px 8px;border-radius:6px;border:1px solid rgba(255,255,255,.2);background:transparent;color:#cbd5e1;font-size:11px;cursor:pointer;font-family:inherit">Xóa</button>
+        </div>
+      </div>
       <div style="display:flex;gap:4px;margin-top:5px">${btn('go_charge','⚡','Sạc (có hàng)','#fbbf24')}${btn('go_charge_nocargo','⚡','Sạc (không hàng)','#fde047')}</div>
       <div style="font-size:9px;color:#64748a;margin:2px 0 0">Có hàng: theo quy trình cấu hình (có thể ghé điểm thả/tập kết trước). Không hàng: về thẳng trạm.</div>
       <div style="display:flex;gap:4px;margin-top:5px">${btn('go_wait','⏸','Về chờ','#60a5fa')}${btn('stop','■','Dừng','#f87171')}${btn('resume','↻','Tiếp','#a3e635')}</div>
@@ -1742,6 +1754,7 @@ function _buildAgvPop(){
       <div id="agv-pop-msg" style="min-height:14px;margin-top:6px;font-size:10px"></div>
     </div>`;
   el.style.display='block';
+  _popMultiRender();
   _updateAgvPopLive();
 }
 function _updateAgvPopLive(){
@@ -1790,6 +1803,66 @@ function totoAskAlert(id){
   const msg=a.alert&&a.alert.message?String(a.alert.message).replace(/[\r\n]+/g,' ').slice(0,200):'';
   window.TOTO_ASK(en?`Diagnose ${id}: ${msg||'it stopped or reported an error'}. Why did it happen and how do I fix it quickly?`:`Chẩn đoán ${id}: ${msg||'xe đang dừng hoặc báo lỗi'}. Vì sao xảy ra và cách xử lý nhanh là gì?`);
 }
+let _popMulti=[];                                   // thứ tự các Tổ đã chọn trong popup xe (số Tổ)
+function _popMultiTeams(){ const o=[]; (teamNodes||[]).forEach(t=>{ if(!o.includes(t.team)) o.push(t.team); }); return o.sort((x,y)=>(parseInt(x,10)||0)-(parseInt(y,10)||0)); }
+function _popMultiRender(){
+  const el=document.getElementById('agv-pop-multi-list'); if(!el) return;
+  const teams=_popMultiTeams();
+  _popMulti=_popMulti.filter(t=>teams.includes(t));
+  el.innerHTML=teams.length?teams.map((t,idx)=>{
+    const i=_popMulti.indexOf(t), on=i>=0;
+    return `<button onclick="_popMultiToggle(${idx})" style="padding:4px 9px;border-radius:999px;font-size:11px;font-weight:700;cursor:pointer;font-family:inherit;border:1px solid ${on?'#60a5fa':'rgba(255,255,255,.2)'};background:${on?'#60a5fa33':'transparent'};color:${on?'#93c5fd':'#cbd5e1'}">${on?(i+1)+'· ':''}Tổ ${_popEsc(t)}</button>`;
+  }).join(''):'<span style="font-size:10px;color:#8c909f">Bản đồ chưa có Tổ nào.</span>';
+  const pv=document.getElementById('agv-pop-multi-prev');
+  if(pv) pv.textContent=_popMulti.length?('Thứ tự: '+_popMulti.map(t=>'Tổ '+t).join(' → ')+' → về trạm'):'';
+}
+function _popMultiToggle(idx){
+  const t=_popMultiTeams()[idx]; if(t===undefined) return;
+  const i=_popMulti.indexOf(t);
+  if(i>=0) _popMulti.splice(i,1); else _popMulti.push(t);
+  _popMultiRender();
+}
+async function _popMultiSend(){
+  const id=_selRouteAgv; if(!id) return;
+  const a=(agvs||[]).find(x=>x.agv_id===id)||{};
+  const msg=document.getElementById('agv-pop-msg');
+  const say=(t,ok)=>{ if(msg){ msg.textContent=t; msg.style.color=ok?'#4ade80':'#f87171'; } };
+  if(!_popMulti.length){ say('Chưa chọn Tổ nào.',false); return; }
+  const post=async(url,body)=>{
+    const r=await fetch(`${API}${url}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    const d=await r.json().catch(()=>({}));
+    if(!r.ok) throw new Error(d.detail||('HTTP '+r.status));
+    return d;
+  };
+  const saved=multiTeamOrder; multiTeamOrder=[..._popMulti];
+  try{
+    const carry=a.op_mode==='carry_hook'||a.op_mode==='carry_fixed';
+    const towLike=!carry&&(a.agv_type_raw==='trailer'||a.agv_type_raw==='tow');
+    if(towLike){                                       // rơ-moóc: 1 Tổ = chu trình đầy đủ; nhiều Tổ = gom hàng nhiều Tổ
+      if(_popMulti.length===1) await post('/api/execute/trailer-roundtrip',{agv_id:id,team:_popMulti[0]});
+      else await post('/api/execute/trailer-multi-pickup',{agv_id:id,teams:[..._popMulti]});
+      say(`✓ ${id}: giao ${_popMulti.length} Tổ (${_popMulti.join(', ')}) theo chu trình rơ-moóc`,true);
+    }else{
+      const steps=multiBuildSteps().filter(s=>s.node);
+      if(!steps.length){ say('Các Tổ đã chọn chưa có node để đi.',false); return; }
+      const sid=(crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2));
+      const lbl=`Giao hàng Tổ ${_popMulti.join(', ')} (bản đồ)`;
+      let man={};
+      if((document.getElementById('agv-pop-manual')||{}).checked){
+        man={manual_enabled:true,manual_dir:(document.getElementById('agv-pop-mdir')||{}).value||'fwd'};
+        const n=(document.getElementById('agv-pop-mnode')||{}).value; if(n) man.manual_node=n;
+      }
+      let k=0;
+      for(const st of steps){
+        await post('/api/execute/dispatch',{agv_id:id,command:'go_to',dest_node:st.node,map_id:currentMapId,session_id:sid,session_label:lbl,mission:'delivery',...(k++===0?man:{})});
+      }
+      await post('/api/execute/dispatch',{agv_id:id,command:'go_charge',map_id:currentMapId,session_id:sid,session_label:lbl,mission:'delivery'});
+      say(`✓ ${id}: đã xếp ${steps.length} điểm (Tổ ${_popMulti.join(', ')}) rồi về trạm`,true);
+    }
+    setTimeout(loadAgvs,800);
+  }catch(e){ say('✗ '+e.message,false); }
+  finally{ multiTeamOrder=saved; }
+}
 async function _popSend(cmd){
   const id=_selRouteAgv; if(!id) return;
   const a=(agvs||[]).find(x=>x.agv_id===id)||{};
@@ -1827,7 +1900,12 @@ async function _popSend(cmd){
     if(cmd==='go_to'){
       const v=(document.getElementById('agv-pop-dest')||{}).value||'';
       if(!v){ say('Chưa chọn điểm đến.',false); return; }
-      const [kind,x,y]=v.split('|');
+      let [kind,x,y]=v.split('|');
+      if(kind==='supply'){                    // điểm lấy hàng theo Tổ: cũng là quy trình ĐẦY ĐỦ (lấy → giao → về trạm)
+        const tn=(teamNodes||[]).find(t=>String(t.team)===String(x));
+        if(tn){ kind='team'; y=String(tn.node_id); }          // có node giao của Tổ → như chọn Tổ đó
+        else{ kind='team'; y=String(y); }                      // chưa khai node giao → đi tới điểm cấp rồi về trạm
+      }
       if((document.getElementById('agv-pop-loaded')||{}).checked){       // LỆNH DỞ: xe đã có hàng → đi thẳng tới điểm giao rồi về trạm
         const dest=kind==='team'?y:x;
         const sid=(crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2));
