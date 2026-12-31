@@ -5263,7 +5263,28 @@ def _dispatch_go_to(agv_id: str, dest_node: str, start_node: str | None = None,
                 _park_ts_ho and _park_ts_ho[1] == _ho_other
                 and time.monotonic() - _park_ts_ho[0] < _PARKING_COOLDOWN_HO
             )
-            if _cooldown_active_ho:
+            # ĐỨNG CHỜ TẠI CHỖ nếu vị trí hiện tại KHÔNG nằm trên đường còn lại của bất kỳ xe
+            # nào khác và xung đột còn ở phía trước (idx>=1): xe đã ở ngoài đường của xe kia
+            # rồi, đỗ-né thêm chỉ khiến xe lùi dần về trạm (log 2026-12-31: AGV05 né
+            # 98→6→7→8→1 mỗi lần tính lại đường) rồi kẹt ở đó. Chỉ dừng chờ, xe kia đi
+            # qua thì _check_waiting_agvs tự kích lại lệnh (pending_retry).
+            _wait_in_place_ho = False
+            if (not _cooldown_active_ho and not _in_nested_yield_ho and _cur_tag_ho
+                    and path and str(path[0]) == _cur_tag_ho and _ho_idx >= 1):
+                _cur_busy_ho = False
+                for _oid_ho, _reg_ho in _tc_dispatch._registered.items():
+                    if _oid_ho == agv_id:
+                        continue
+                    _fut_ho = {str(x) for x in (_reg_ho.get('path') or [])[_reg_ho.get('current_idx', 0):]}
+                    if _cur_tag_ho in _fut_ho:
+                        _cur_busy_ho = True
+                        break
+                _wait_in_place_ho = not _cur_busy_ho
+            if _wait_in_place_ho:
+                print(f"[DISPATCH] {agv_id}: HEAD-ON với {_ho_other} nhưng node {_cur_tag_ho} "
+                      f"không nằm trên đường xe nào khác → ĐỨNG CHỜ tại chỗ, không đỗ-né lùi xa")
+                _parking = None
+            elif _cooldown_active_ho:
                 print(f"[DISPATCH] {agv_id}: vừa đỗ-né HEAD-ON với {_ho_other} "
                       f"< {_PARKING_COOLDOWN_HO:.0f}s → KHÔNG đỗ-né tiếp (chống dao "
                       f"động), dừng chờ tại chỗ cho tới khi xe kia rời hẳn")
@@ -5325,7 +5346,7 @@ def _dispatch_go_to(agv_id: str, dest_node: str, start_node: str | None = None,
             # Không có nhánh phụ: dừng tại node cuối trước conflict trên đường chính.
             # Quan trọng: safe_wait node KHÔNG được nằm trong future path của xe kia
             # (nếu nằm trong đó thì sẽ gây conflict mới tại chính safe_wait node đó)
-            _safe_wait = None if _cooldown_active_ho else _tc_dispatch.find_safe_wait_node(path, _ho_idx)
+            _safe_wait = None if (_cooldown_active_ho or _wait_in_place_ho) else _tc_dispatch.find_safe_wait_node(path, _ho_idx)
             _other_reg_sw  = _tc_dispatch._registered.get(_ho_other, {})
             _other_fut_sw  = set(_other_reg_sw.get('path', [])[_other_reg_sw.get('current_idx', 0):])
             if _safe_wait and _safe_wait != path[0] and _safe_wait != path[-1] \
@@ -5361,7 +5382,7 @@ def _dispatch_go_to(agv_id: str, dest_node: str, start_node: str | None = None,
             # Không tìm được parking/safe_wait → thử tìm side node của vị trí hiện tại
             # (conflict_idx=0 nghĩa là xe đang đứng ngay tại điểm xung đột)
             _side_found = False
-            if _cur_tag_ho and not _cooldown_active_ho:
+            if _cur_tag_ho and not _cooldown_active_ho and not _wait_in_place_ho:
                 try:
                     from mqtt_client import map_manager as _mm_side
                     _g_side = _mm_side.line_graph if _mm_side.line_graph else _mm_side.graph

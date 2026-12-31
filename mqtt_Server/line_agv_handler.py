@@ -1201,10 +1201,23 @@ class TrafficCoordinator:
         if len(self._registered) < 2:
             return None
         now = time.monotonic()
-        stalled = [aid for aid, r in self._registered.items()
-                   if now - r.get('last_progress_ts', now) > GLOBAL_STALL_SEC]
-        if len(stalled) < len(self._registered):
+        # Xe ĐÃ TỚI node cuối route (đang chờ xác nhận lấy/thả hàng...) KHÔNG bị chặn bởi ai — không tính
+        # vào "hệ thống bí" (log 2026-12-31 15:59: AGV03 đứng ở đích 99 bị coi là bí chung với AGV05 rồi bị đuổi đi).
+        _active = {aid: r for aid, r in self._registered.items()
+                   if int(r.get('current_idx', 0) or 0) < len(r.get('path') or []) - 1}
+        if len(_active) < 2:
             return None
+        stalled = [aid for aid, r in _active.items()
+                   if now - r.get('last_progress_ts', now) > GLOBAL_STALL_SEC]
+        if len(stalled) < len(_active):
+            return None
+        # Phải có VÒNG chờ-nhau thật (xe này đợi node xe kia giữ, và ngược lại). Chỉ "đứng im lâu" chưa đủ:
+        # có thể chỉ là 1 xe đang chờ xe kia đi qua / chờ người xác nhận.
+        _cyc = self.find_stall_cycles(GLOBAL_STALL_SEC)
+        _members = [aid for cyc in _cyc for aid in cyc]
+        if not _members:
+            return None
+        stalled = [aid for aid in stalled if aid in set(_members)] or stalled
         # Chống gọi lại liên tục mỗi vài giây trong khi 1 lượt "đi vào node chờ"
         # đã được kích hoạt và còn đang xử lý (chưa kịp giải toả bế tắc).
         if now - self._last_stall_dispatch_ts < GLOBAL_STALL_SEC:
@@ -2454,6 +2467,9 @@ class LineAGVHandler:
         self._backup_ts: dict[str, float] = {}
         # Lần cuối xe REROUTE-do-obstacle (avoid_all) — chống flip-flop lật nhánh vòng.
         self._reroute_ts: dict[str, float] = {}
+        # Route gần nhất đã đặt cho từng xe: (full_path, node cuối, thời điểm) — để planner GIỮ đường cũ khi tính lại
+        # (off_route/re-dispatch) thay vì lật sang đường vòng khác mỗi lần giao thông đổi.
+        self._route_memo: dict[str, tuple] = {}
         self._reroute_hist: dict[str, list] = {}   # lịch sử mốc reroute (chống lật nhánh dài hạn)
         self._reroute_left: dict[str, list] = {}   # [(ts, 4 node đầu nhánh vừa BỎ)] — chống quay lại nhánh cũ
         # Đếm số lần gửi lại plan liên tiếp tại CÙNG 1 node trung gian mà tag không
@@ -2560,6 +2576,8 @@ class LineAGVHandler:
             is_complete=(w_end == len(str_path) - 1),
         )
         self._routes[agv_id] = route
+        if task_type != 'transit' and len(str_path) >= 2:
+            self._route_memo[agv_id] = (list(str_path), str_path[-1], time.monotonic())
         # Lớp chặn cuối: đường nào (kể cả đường né/thay thế tự tính) đi NGƯỢC hướng riêng theo loại xe
         # (type_directions) thì báo to — chỉ log, không huỷ (huỷ giữa chừng có thể làm xe kẹt tại chỗ).
         try:

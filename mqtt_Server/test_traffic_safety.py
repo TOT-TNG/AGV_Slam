@@ -1734,15 +1734,15 @@ def test_check_global_stall_detects_n_way():
     _fresh = _t.monotonic()
 
     # (1) Chỉ 1 xe active → không thể gọi là "khoá chéo nhau", luôn None.
-    tc._registered["AGV01"] = {"priority": 1, "last_progress_ts": _old}
+    tc._registered["AGV01"] = {"priority": 1, "last_progress_ts": _old, "path": ["1", "2", "3"], "current_idx": 0}
     if tc.check_global_stall() is None:
         _ok("chỉ 1 xe active → None (không phải bí do giao thông)")
     else:
         _bad("chỉ 1 xe mà vẫn báo bí toàn hệ thống")
 
     # (2) 3 xe, 1 xe vẫn còn tiến được gần đây → KHÔNG phải bí toàn hệ thống → None.
-    tc._registered["AGV02"] = {"priority": 3, "last_progress_ts": _old}
-    tc._registered["AGV03"] = {"priority": 2, "last_progress_ts": _fresh}
+    tc._registered["AGV02"] = {"priority": 3, "last_progress_ts": _old, "path": ["4", "5", "6"], "current_idx": 0}
+    tc._registered["AGV03"] = {"priority": 2, "last_progress_ts": _fresh, "path": ["7", "8", "9"], "current_idx": 0}
     if tc.check_global_stall() is None:
         _ok("3 xe nhưng 1 xe vẫn tiến được gần đây → None (không phải bí toàn hệ thống)")
     else:
@@ -1750,7 +1750,28 @@ def test_check_global_stall_detects_n_way():
 
     # (3) CẢ 3 xe đều đứng im quá GLOBAL_STALL_SEC → phải trả đủ 3 agv_id.
     tc._registered["AGV03"]["last_progress_ts"] = _old
+    # (3a) Đứng im lâu nhưng KHÔNG có vòng chờ-nhau thật → không phải bí (chỉ đang chờ nhau/chờ xác nhận).
+    _orig_cyc = tc.find_stall_cycles
+    tc.find_stall_cycles = lambda _s: []
+    if tc.check_global_stall() is None:
+        _ok("đứng im lâu nhưng không có vòng chờ-nhau → None (không đuổi xe đi nhường nhầm)")
+    else:
+        _bad("không có vòng chờ-nhau mà vẫn báo bí toàn hệ thống")
+    tc._last_stall_dispatch_ts = 0.0
+    # (3b) Xe đã tới node cuối route (đang chờ xác nhận) không tính vào nhóm bí.
+    tc._registered["AGV03"]["current_idx"] = 2
+    tc.find_stall_cycles = lambda _s: [["AGV01", "AGV02"]]
+    _r3b = tc.check_global_stall()
+    if _r3b is not None and set(_r3b) == {"AGV01", "AGV02"}:
+        _ok("xe đã ở đích bị loại khỏi nhóm bí; 2 xe còn lại trong vòng chờ vẫn được phát hiện")
+    else:
+        _bad(f"xe ở đích vẫn bị tính vào nhóm bí: {_r3b}")
+    tc._registered["AGV03"]["current_idx"] = 0
+    tc._last_stall_dispatch_ts = 0.0
+    # (3) Có vòng chờ-nhau cả 3 xe → phải trả đủ 3 agv_id.
+    tc.find_stall_cycles = lambda _s: [["AGV01", "AGV02", "AGV03"]]
     stalled = tc.check_global_stall()
+    tc.find_stall_cycles = _orig_cyc
     if stalled is not None and set(stalled) == {"AGV01", "AGV02", "AGV03"}:
         _ok("cả 3 xe cùng đứng im quá lâu → phát hiện ĐÚNG bí toàn hệ thống (N-xe)")
     else:

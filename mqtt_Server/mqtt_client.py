@@ -3419,6 +3419,37 @@ async def _plan_path_async_impl(agv_id: str, start_node_id: str | None, end_node
         except Exception as _e_pen:
             print(f"[PLAN] {agv_id}: traffic-aware routing lỗi ({_e_pen}) — dùng path gốc")
 
+        # ── Phase 1a: GIỮ ĐƯỜNG CŨ (chống lật đường) ───────────────────────────
+        # Tính lại đường (off_route/re-dispatch) mỗi lần giao thông đổi dễ lật qua lại giữa 2 đường vòng
+        # (log 2026-12-31: AGV03/AGV05 đổi lộ trình 4-5 lần trong 3 phút rồi lại đi ngược). Nếu xe còn ở trên
+        # đường vừa đặt cho CÙNG đích (trong 90s) và phần còn lại vẫn thông (không head-on, không xe đứng yên
+        # chắn) thì giữ nguyên phần còn lại của đường đó.
+        try:
+            from line_agv_handler import line_agv_handler as _lah_keep, traffic_coordinator as _tc_keep
+            _memo_k = _lah_keep._route_memo.get(agv_id)
+            if (_memo_k and time.monotonic() - _memo_k[2] < 90.0
+                    and str(_memo_k[1]) == str(end_node) and str(start_node) in _memo_k[0]):
+                _cand_k = [str(x) for x in _memo_k[0][_memo_k[0].index(str(start_node)):]]
+                if len(_cand_k) >= 2 and _cand_k != [str(x) for x in node_path]:
+                    _gk = map_manager.line_graph if map_manager.line_graph else map_manager.graph
+                    _ok_k = all(_gk.has_edge(a, b) for a, b in zip(_cand_k, _cand_k[1:]))
+                    if _ok_k:
+                        for _oid_k, _ost_k in _lah_keep.state_store._states.items():
+                            if (_oid_k == agv_id or _ost_k is None or _ost_k.current_tag is None
+                                    or getattr(_ost_k, 'driving', False)):
+                                continue
+                            if str(_ost_k.current_tag) in _cand_k[1:]:
+                                _ok_k = False      # có xe đứng yên chắn trên đường cũ
+                                break
+                    if _ok_k and isinstance(_tc_keep.find_head_on(agv_id, _cand_k, near_only=False), tuple):
+                        _ok_k = False
+                    if _ok_k:
+                        node_path = _cand_k
+                        print(f"[PLAN] {agv_id}: GIỮ đường cũ tới {end_node} (còn thông) → {node_path} "
+                              f"— không đổi đường vòng giữa chừng")
+        except Exception as _e_keep:
+            print(f"[PLAN] {agv_id}: giữ đường cũ lỗi ({_e_keep}) — dùng đường vừa tính")
+
         # ── Phase 1b: Buộc đi qua supply node nếu chưa có trên path ─────────
         # Trường hợp supply node không nằm trên đường ngắn nhất start→dest,
         # xây dựng 2-leg route: start → supply → dest để đảm bảo quy trình lấy hàng.
@@ -3482,6 +3513,20 @@ async def _plan_path_async_impl(agv_id: str, start_node_id: str | None, end_node
                         _g2.remove_edge(_fn2, _tn2)
                     if _g2.has_edge(_tn2, _fn2):
                         _g2.remove_edge(_tn2, _fn2)
+                # Xe kia đang ĐỨNG YÊN (chờ lấy hàng/kẹt): node nó đứng cũng phải né, nếu không
+                # đường "thay thế" vẫn đi xuyên node đó rồi lại va (log 2026-12-31: AGV03 đứng ở 15,
+                # đường vòng 6→10→13→15 của AGV05 vẫn qua 15 → bị đỗ-né lùi về trạm).
+                try:
+                    from line_agv_handler import line_agv_handler as _lah_alt
+                    _ost_alt = _lah_alt.state_store.get(_other_agv)
+                    _cn_alt = str(getattr(_ost_alt, 'current_tag', '') or '').strip()
+                    if (_ost_alt is not None and not getattr(_ost_alt, 'driving', False)
+                            and _cn_alt and _cn_alt in _g2
+                            and _cn_alt not in (str(start_node), str(end_node))):
+                        _g2.remove_node(_cn_alt)
+                        print(f"[PLAN] {agv_id}: {_other_agv} đứng yên tại {_cn_alt} → loại node này khi tìm đường vòng")
+                except Exception:
+                    pass
                 try:
                     _alt2 = _nx.shortest_path(_g2, source=start_node, target=end_node, weight="weight")
                     # Kiểm tra: alternate path có còn đi qua supply node bắt buộc không?
@@ -3507,13 +3552,12 @@ async def _plan_path_async_impl(agv_id: str, start_node_id: str | None, end_node
                                 return float('inf')
                         _cur_dist2 = _path_dist_p2(node_path)
                         _alt_dist2 = _path_dist_p2(_alt2)
-                        if _cur_dist2 > 0 and _alt_dist2 > _cur_dist2 * (1 + _REROUTE_RATIO):
-                            print(f"[PLAN] {agv_id}: đường thay thế HEAD-ON dài hơn quá "
-                                  f"{_REROUTE_RATIO*100:.0f}% ({_alt_dist2:.1f}m vs {_cur_dist2:.1f}m) "
-                                  f"— giữ đường thẳng, chờ tại điểm an toàn thay vì đi vòng quá xa")
-                        else:
-                            node_path = list(_alt2)
-                            print(f"[PLAN] {agv_id}: đường thay thế tránh HEAD-ON → {node_path}")
+                        # Theo yêu cầu vận hành (2026-12-31): KHÔNG giới hạn độ dài đường vòng ở lưới an
+                        # toàn cuối này — đi vòng xa còn hơn đứng kẹt lâu. (Phase 1 phạt mềm vẫn giữ ngưỡng.)
+                        node_path = list(_alt2)
+                        _long_note = (f" (dài {_alt_dist2:.1f}m vs {_cur_dist2:.1f}m, vượt {_REROUTE_RATIO*100:.0f}% nhưng vẫn đi vòng để tránh kẹt)"
+                                      if _cur_dist2 > 0 and _alt_dist2 > _cur_dist2 * (1 + _REROUTE_RATIO) else "")
+                        print(f"[PLAN] {agv_id}: đường thay thế tránh HEAD-ON → {node_path}{_long_note}")
                 except Exception:
                     # Không có đường thay thế: giữ path gốc, _dispatch_go_to sẽ
                     # truncate tại điểm chờ an toàn và queue phần còn lại
