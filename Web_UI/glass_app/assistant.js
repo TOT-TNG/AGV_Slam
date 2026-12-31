@@ -20,13 +20,13 @@
   const SUGGEST = {
     vi: { map: ['Kiểm tra giúp mình cấu hình trước khi chạy', 'Làm sao vẽ khu vực và căn ngang các khối?', 'Cấm một loại xe đi vào khu vực thế nào?'], agv: ['Kiểm tra giúp mình cấu hình trước khi chạy', 'Xe nào đang offline?', 'Thêm một AGV mới thế nào?'],
       tasklist: ['Quy trình đã lưu có chứa điểm đến không?', 'Làm sao sửa hoặc xóa một quy trình?'], taskcreate: ['Tạo quy trình tác vụ thế nào?', 'Có những bước nào trong quy trình?'],
-      statistics: ['Tháng này bao nhiêu lệnh thất bại?', 'Đọc biểu đồ thống kê thế nào?'], journal: ['Xem lại lịch sử lệnh ở đâu?', 'Logs dùng để làm gì?'],
+      statistics: ['Tháng này xe chạy được bao nhiêu chuyến?', 'Đọc biểu đồ thống kê thế nào?'], journal: ['Xem lại lịch sử lệnh ở đâu?', 'Logs dùng để làm gì?'],
       settings: ['Kết nối WMS/ERP thế nào?', 'Chọn broker cục bộ hay đám mây?'], elevator: ['Thang máy hiện đang ở trạng thái nào?', 'Thang báo lỗi thì làm gì?'],
       simfleet: ['Hướng dẫn mình thực hành với mô phỏng', 'Mô phỏng Fleet dùng để làm gì?', 'Mô phỏng có ghi vào dữ liệu thật không?'],
       def: ['Kiểm tra giúp mình cấu hình trước khi chạy', 'Hiện giờ xe nào đang chạy?', 'Xe nào pin thấp?', 'Hôm nay có lệnh nào thất bại không?'] },
     en: { map: ['Check my configuration before running', 'How do I draw zones and align shapes?', 'How do I keep a vehicle type out of an area?'], agv: ['Check my configuration before running', 'Which vehicles are offline?', 'How do I add a new AGV?'],
       tasklist: ['Does a saved workflow contain destinations?', 'How do I rename or delete a workflow?'], taskcreate: ['How do I create a task workflow?', 'Which steps can a workflow have?'],
-      statistics: ['How many commands failed this month?', 'How do I read the statistics charts?'], journal: ['Where is the command history?', 'What are the Logs for?'],
+      statistics: ['How many trips did the vehicles run this month?', 'How do I read the statistics charts?'], journal: ['Where is the command history?', 'What are the Logs for?'],
       settings: ['How do I connect WMS/ERP?', 'Local or cloud broker?'], elevator: ['What state are the elevators in right now?', 'What if the elevator shows an error?'],
       simfleet: ['Guide me through practicing with the simulation', 'What is Fleet Simulation for?', 'Does simulation write real data?'],
       def: ['Check my configuration before running', 'Which vehicles are running now?', 'Which vehicles have low battery?', 'Did any command fail today?'] },
@@ -62,11 +62,16 @@
     } },
     get_task_stats: { vi: 'Đang xem thống kê…', en: 'Checking statistics…', run: async (a) => {
       const p = String((a && a.period) || 'month'); let url;
-      if (p === 'today') { const t = iso(new Date()); url = '/api/statistics/tasks?period=custom&date_from=' + t + '&date_to=' + t; }
-      else if (['week', 'month', 'quarter', 'year'].includes(p)) url = '/api/statistics/tasks?period=' + p;
+      if (p === 'today') { const t = iso(new Date()); url = '/api/statistics/trips?period=custom&date_from=' + t + '&date_to=' + t; }
+      else if (['week', 'month', 'quarter', 'year'].includes(p)) url = '/api/statistics/trips?period=' + p;
       else throw new Error('period không hợp lệ');
       const d = await getJson(url);
-      return { tu_ngay: d.date_from, den_ngay: d.date_to, tong_quan: d.summary, theo_trang_thai: d.by_status, theo_xe: d.by_agv };
+      // Đơn vị là CHUYẾN ĐI (1 chuỗi lệnh cùng session hoàn tất), KHÔNG phải số lệnh lẻ
+      const sm = d.summary || {};
+      return { don_vi: 'chuyến đi (mỗi chuyến = 1 chuỗi lệnh cùng lượt; không phải số lệnh lẻ)', tu_ngay: d.date_from, den_ngay: d.date_to,
+        tong_chuyen: sm.total, chuyen_hoan_thanh: sm.completed, chuyen_that_bai: sm.failed, chuyen_da_huy: sm.cancelled, chuyen_dang_chay: sm.running,
+        thoi_gian_TB_1_chuyen_giay: d.avg_trip_duration_s, so_lenh_TB_moi_chuyen: d.avg_steps_per_trip,
+        theo_trang_thai_chuyen: d.by_status, theo_xe: (d.by_agv || []).map((x) => ({ agv_id: x.agv_id, tong_chuyen: x.total, hoan_thanh: x.completed, that_bai: x.failed })) };
     } },
     get_elevators: { vi: 'Đang xem thang máy…', en: 'Checking elevators…', run: async () => {
       const d = await getJson('/api/execute/elevators');
@@ -872,13 +877,13 @@ ${compact ? '' : `<g transform="translate(128,30)"><circle cx="22" cy="22" r="24
   const TIPS = {
     vi: { hello: 'Xin chào! TOT có thể giúp gì cho bạn không?',
       def: ['Xe nào đang offline ngay lúc này?', 'Hôm nay có lệnh nào thất bại không?', 'Giao lệnh trực tiếp cho một xe thế nào?', 'Tìm nhanh một tác vụ, AGV hay node thế nào?', 'Có phím tắt nào dùng cho nhanh không?', 'Đổi giao diện sáng/tối ở đâu?', 'Xe đang offline thì lệnh đã giao có mất không?'],
-      agv: ['Xe hiện cảnh báo đỏ thì tôi làm gì?', 'Thêm hoặc sửa thông tin một AGV thế nào?'], statistics: ['Đọc biểu đồ trong trang Thống kê thế nào?', 'Tháng này bao nhiêu lệnh thất bại?'],
+      agv: ['Xe hiện cảnh báo đỏ thì tôi làm gì?', 'Thêm hoặc sửa thông tin một AGV thế nào?'], statistics: ['Đọc biểu đồ trong trang Thống kê thế nào?', 'Tháng này xe chạy được bao nhiêu chuyến?'],
       elevator: ['Thang máy báo lỗi, xe bị kẹt giữa đường thì sao?', 'Xe đi sang tầng khác bằng thang máy thế nào?'], journal: ['Xem lại lịch sử các lệnh đã chạy ở đâu?'],
       tasklist: ['Quy trình đã lưu có chứa điểm đến không?'], taskcreate: ['Tạo một quy trình tác vụ thế nào?'], settings: ['Kết nối WMS/ERP thế nào?'],
       simfleet: ['Thử nghiệm mà không ảnh hưởng hệ thống thật thế nào?'], home: ['Số liệu trang chủ hoặc Thống kê bị trống thì sao?', 'Xe nào đang pin thấp?'] },
     en: { hello: 'Hi! Can TOT help you with anything?',
       def: ['Which vehicles are offline right now?', 'Did any command fail today?', 'How do I send a command straight to a vehicle?', 'How do I quickly find a task, AGV or node?', 'Are there keyboard shortcuts?', 'Where do I switch the light/dark theme?', 'If a vehicle is offline, are its commands lost?'],
-      agv: ['A vehicle shows a red alert, what do I do?', 'How do I add or edit an AGV?'], statistics: ['How do I read the Statistics charts?', 'How many commands failed this month?'],
+      agv: ['A vehicle shows a red alert, what do I do?', 'How do I add or edit an AGV?'], statistics: ['How do I read the Statistics charts?', 'How many trips did the vehicles run this month?'],
       elevator: ['The elevator shows an error and a vehicle is stuck, what now?', 'How does a vehicle change floors by elevator?'], journal: ['Where can I see the history of past commands?'],
       tasklist: ['Does a saved workflow contain destinations?'], taskcreate: ['How do I create a task workflow?'], settings: ['How do I connect WMS/ERP?'],
       simfleet: ['How do I test without affecting the real system?'], home: ['The home or Statistics numbers are empty, why?', 'Which vehicles have low battery?'] },
